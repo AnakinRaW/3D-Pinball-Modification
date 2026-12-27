@@ -277,8 +277,9 @@ struct LampGroups {
     LampRange playfield;
 };
 
-/// The machine's lamps, each lamp and each strip with up to five effects at once
-class Lamps {
+/// The machine's lamps, each lamp and each strip with up to five effects at once. It reports the
+/// faults of the lights as a whole, the lighting driver's and a lack of room for the lamps.
+class Lamps : public FaultSource {
 public:
     /// The lighting model's t_frame, lamps.md, Frames
     static constexpr uint32_t FRAME_US = 10000;
@@ -346,6 +347,21 @@ public:
         GroupSettings& of(Group g) { return groups[uint8_t(g)]; }
     };
 
+    /// What a machine config names, which sizes the room begin() takes
+    struct RoomCounts {
+        uint16_t left;         // the left perimeter's LEDs
+        uint16_t right;        // the right perimeter's LEDs
+        uint16_t ceiling;      // the ceiling's LEDs
+        uint16_t lamps;        // the playfield's lamps
+        uint16_t lampLeds;     // the LEDs of all lamps
+        uint16_t nameBytes;    // the names of the lamps and the named groups, each with its end
+        uint16_t groups;       // the named groups
+        uint16_t groupLamps;   // the names in all named groups
+    };
+
+    /// Gets what begin() takes from the heap for a config that names @p counts.
+    static constexpr size_t roomBytes(const RoomCounts& counts);
+
     /// Writes the LEDs of each chain that the groups take into @p leds, for the lighting driver's
     /// configure().
     ///
@@ -374,9 +390,14 @@ public:
     /// group's, and a name in it that names no lamp is left out of it. Each kind of mistake writes
     /// one line to the log, with how many it concerns and the first of them.
     ///
-    /// @return  False when the heap has no room.
+    /// @return  False when the heap has no room. Every group then holds no lamps, and no effect
+    ///          shows.
     /// @note    The main task calls it once, after the driver's begin().
     bool begin();
+
+    /// Gets the lights as failed once the driver's begin() or begin() has returned false, with the
+    /// driver's error codes.
+    Fault failed() const override;
 
     /// Gets the groups to which the effects of a layer go.
     ///
@@ -518,6 +539,8 @@ private:
     bool placeLamps();
     bool placeGroups();
     uint16_t findLamp(const char* name, uint16_t lamps) const;
+    bool place();
+    void release();
 
     /// Where a strip's lamp lies: its LED in the ambient frame, and its position along the strip
     struct Place {
@@ -568,6 +591,7 @@ private:
 
     Lighting& lighting;
     Settings settings;
+    bool roomless = false;   // the last begin() found no room on the heap
     uint8_t groupChain[GROUPS] = {NO_CHAIN, NO_CHAIN, NO_CHAIN, NO_CHAIN, NO_CHAIN, NO_CHAIN};
     uint16_t groupLeds[GROUPS] = {};   // the driver's LEDs on each group's chain at begin()
     /// From the heap in begin(): each strip group's LEDs outside its gaps, in the chain's order
@@ -601,6 +625,15 @@ private:
     ambient::PlayfieldReserve reserve;
     uint8_t ambientLeft = ambient::FULL;
 };
+
+constexpr size_t Lamps::roomBytes(const RoomCounts& counts) {
+    const size_t sides = size_t(counts.left) + counts.right;
+    const size_t ambient = sides + counts.ceiling;
+    return ambient * (sizeof(uint16_t) + sizeof(CRGB)) + sides * sizeof(uint32_t) +
+           counts.lamps * (sizeof(Effects) + sizeof(CRGB) + sizeof(Span) + sizeof(const char*)) +
+           counts.lampLeds * (sizeof(uint16_t) + sizeof(bool)) + counts.nameBytes +
+           counts.groups * sizeof(NamedGroup) + (counts.groupLamps + size_t(1)) * sizeof(uint16_t);
+}
 
 template <typename E>
 Lamps::Entry* Lamps::start(Effects& effects, uint8_t key, uint8_t priority, Paint from, Paint to,

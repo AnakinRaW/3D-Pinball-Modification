@@ -28,6 +28,7 @@
 //
 // Run: pio test -e computer, which runs in CI as well.
 
+#include "core/pins.h"
 #include "drivers/contacts.h"
 #include "logging/logger.h"
 #include <string>
@@ -40,7 +41,6 @@ constexpr uint8_t SET_UP_TRANSFERS = 8;
 constexpr uint8_t FIRST_READ = 6;    // the first chip's read among the set-up's transfers
 constexpr uint8_t SECOND_READ = 7;   // the second chip's read
 constexpr uint8_t CHIP_PINS = 8;
-constexpr uint8_t INT_PIN = 1;   // pin-assignment.md: Interrupt from the port expander
 constexpr uint16_t EVERY_PIN = 0xFFFF;
 constexpr uint8_t READ_BYTES = 3;   // INTF, INTCAP and GPIO
 constexpr uint32_t NO_ANSWER = LPI2C_MSR_NDF;
@@ -140,8 +140,8 @@ static void endRead(io::I2cTransfer& read, uint8_t chip, uint16_t atFall, uint16
 static void change(uint32_t timeUs, uint16_t atFall, uint16_t atRead, uint32_t firstErrors = 0,
                    uint32_t secondErrors = 0) {
     GPT2_CNT = timeUs;
-    TEST_ASSERT_NOT_NULL(fakePins[INT_PIN].isr);
-    fakePins[INT_PIN].isr();
+    TEST_ASSERT_NOT_NULL(fakePins[pins::EXPANDER_INT].isr);
+    fakePins[pins::EXPANDER_INT].isr();
     GPT2_CNT = timeUs + READ_US;
     endRead(*firstRead, 0, atFall, atRead, firstErrors);
     endRead(*secondRead, 1, atFall, atRead, secondErrors);
@@ -291,7 +291,7 @@ static void testReadsFail() {
     const uint32_t lastGoodUs = goodUs + READ_US;
     // Every read of the first chip after it fails, and the second chip reads on.
     GPT2_CNT = lastGoodUs + FAIL_US / 2;
-    fakePins[INT_PIN].isr();
+    fakePins[pins::EXPANDER_INT].isr();
     bus.end(*firstRead, nullptr, NO_ANSWER);
     endRead(*secondRead, 1, EVERY_PIN, EVERY_PIN);
     GPT2_CNT = lastGoodUs + FAIL_US - 1;
@@ -370,7 +370,7 @@ static void testMissingChip() {
     TEST_ASSERT_EQUAL_UINT16(0, blind.failed().parts);
     TEST_ASSERT_EQUAL_UINT16(0, blind.fitted());
     TEST_ASSERT_EQUAL_UINT16(0, blind.closed());
-    TEST_ASSERT_NULL(fakePins[INT_PIN].isr);
+    TEST_ASSERT_NULL(fakePins[pins::EXPANDER_INT].isr);
 }
 
 // Only the second chip answers. The driver tick refuses the port expander's read, so INT stays
@@ -393,7 +393,7 @@ static void testNoFirstChip() {
         1, lines("I", "contacts", "no MCP23008 reads E-1 to E-8, so no contact there is seen"));
     TEST_ASSERT_EQUAL_UINT32(refusals + 1,
                              warnings("contacts", "the port expander refused the contacts' pins"));
-    TEST_ASSERT_NULL(fakePins[INT_PIN].isr);
+    TEST_ASSERT_NULL(fakePins[pins::EXPANDER_INT].isr);
 }
 
 // Only the first chip answers. The driver tick refuses the port expander's read, so INT stays free
@@ -414,7 +414,7 @@ static void testNoSecondChip() {
     TEST_ASSERT_EQUAL_UINT32(
         1, lines("I", "contacts", "no MCP23008 reads E-9 to E-16, so no contact there is seen"));
     TEST_ASSERT_TRUE(warned("contacts", "the port expander refused the contacts' pins"));
-    TEST_ASSERT_NULL(fakePins[INT_PIN].isr);
+    TEST_ASSERT_NULL(fakePins[pins::EXPANDER_INT].isr);
 }
 
 // An event queue that takes no further queue.

@@ -2,7 +2,7 @@
 //
 //   ends  the seesaw reaches both end positions without straining (asks at the bench)
 //
-// Wiring: the SER0049 on pin 0.
+// Wiring: the SER0049 on pin 1.
 
 #include <Arduino.h>
 #include "test-harness.h"

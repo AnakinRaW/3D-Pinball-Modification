@@ -24,6 +24,7 @@
 #pragma GCC diagnostic push
 #include <FastLED.h>
 #pragma GCC diagnostic pop
+#include "core/pins.h"
 #include "core/event-queue.h"
 #include "drivers/audio.h"
 #include "drivers/backlight.h"
@@ -66,7 +67,6 @@ constexpr uint32_t TOO_SLOW_DEG_S = 0;
 constexpr uint32_t TOO_FAST_DEG_S = 5000;
 // the scoop's coil, whose trigger pin the solenoid cases pull, and pull times past both ends
 constexpr uint8_t SOLENOID_COIL = SolenoidDriver::COILS - 1;
-constexpr uint8_t SOLENOID_TRIGGER = 30;   // pin-assignment.md: Solenoid trigger 4
 constexpr uint32_t TOO_SHORT_PULL_MS = 0;
 constexpr uint32_t TOO_LONG_PULL_MS = 1000;
 constexpr uint32_t US_PER_MS = 1000;
@@ -379,8 +379,8 @@ static bool displayBeginFails(Verdict& v) {
 // ---- the touch driver
 
 static EventQueue touchQueue;
-static Touch touchFresh(io::wire2Bus, touchQueue, driverTick);     // before-begin: never begun
-static Touch touchStarved(io::wire2Bus, touchQueue, driverTick);   // begin-fails
+static Touch touchFresh(io::wireBus, touchQueue, driverTick);     // before-begin: never begun
+static Touch touchStarved(io::wireBus, touchQueue, driverTick);   // begin-fails
 
 // Gets whether a touch driver answers every call at once with empty data.
 static bool touchEmpty(Touch& touch, Verdict& v) {
@@ -399,8 +399,8 @@ static bool touchBeforeBegin(Verdict& v) {
 }
 
 // out-of-range: readings above the range, beside a twin configured at the top of the range
-static Touch touchPast(io::wire2Bus, touchQueue, driverTick);
-static Touch touchNearer(io::wire2Bus, touchQueue, driverTick);
+static Touch touchPast(io::wireBus, touchQueue, driverTick);
+static Touch touchNearer(io::wireBus, touchQueue, driverTick);
 
 static bool touchOutOfRange(Verdict& v) {
     constexpr uint16_t ABOVE = Touch::RAW_MAX + 1;
@@ -429,10 +429,10 @@ static bool touchBeginFails(Verdict& v) {
 
 // A port expander whose set-up failed refuses every later attach(), so begin-fails runs the
 // contact driver on the port expander that the port expander's case left with the driver tick full.
-static io::PortExpander expanderFresh(io::wireBus, driverTick);     // before-begin: never attached
-static io::PortExpander expanderStarved(io::wireBus, driverTick);   // begin-fails
-static ContactDriver contactsFresh(expanderFresh, events);          // before-begin: never begun
-static ContactDriver contactsStarved(expanderStarved, events);      // begin-fails
+static io::PortExpander expanderFresh(io::wire2Bus, driverTick);     // before-begin: never attached
+static io::PortExpander expanderStarved(io::wire2Bus, driverTick);   // begin-fails
+static ContactDriver contactsFresh(expanderFresh, events);           // before-begin: never begun
+static ContactDriver contactsStarved(expanderStarved, events);       // begin-fails
 
 // Gets whether a port expander answers every call at once with empty data: every pin high, no
 // working read and no failed one. A set-up that ran leaves the error flags of its unanswered write
@@ -675,22 +675,21 @@ static bool flippersBeginFails(Verdict& v) {
 
 // ---- the backlight driver
 
-constexpr uint8_t BACKLIGHT_PIN = 5;   // pin-assignment.md: Backlight
-static Backlight backlightFresh;       // before-begin: never begun
+static Backlight backlightFresh;   // before-begin: never begun
 
 // set() before begin() leaves the pin as it is, and brightness() gives 0. begin() needs no slot of
 // the driver tick and cannot fail, so the driver has no begin-fails case.
 static bool backlightBeforeBegin(Verdict& v) {
-    const uint32_t mux = *portConfigRegister(BACKLIGHT_PIN);
+    const uint32_t mux = *portConfigRegister(pins::BACKLIGHT);
     uint8_t percent = 1;
     const uint32_t us = timedUs([&] {
         backlightFresh.set(Backlight::FULL_PERCENT / 2);
         percent = backlightFresh.brightness();
     });
-    if (percent != 0 || *portConfigRegister(BACKLIGHT_PIN) != mux) {
+    if (percent != 0 || *portConfigRegister(pins::BACKLIGHT) != mux) {
         return v.want("brightness 0, the pin's mux 0x%08lx", mux)
             .saw("brightness %u, the pin's mux 0x%08lx", percent,
-                 *portConfigRegister(BACKLIGHT_PIN));
+                 *portConfigRegister(pins::BACKLIGHT));
     }
     return atOnce(us, "set() and brightness()", v);
 }
@@ -739,7 +738,7 @@ FASTRUN static uint32_t pullUs(uint32_t pullMs) {
     if (!solenoids.fire(SOLENOID_COIL)) {
         return 0;
     }
-    while (digitalReadFast(SOLENOID_TRIGGER) == HIGH && micros() - t0Us < PULL_WAIT_US) {
+    while (digitalReadFast(pins::SOLENOID_TRIGGERS[3]) == HIGH && micros() - t0Us < PULL_WAIT_US) {
     }
     return micros() - t0Us;
 }
@@ -779,7 +778,7 @@ static bool solenoidAtOnce(Verdict& v) {
     delayMicroseconds(SolenoidDriver::COOL_US);
     bool fired = false;
     const uint32_t us = timedUs([&] { fired = solenoids.fire(SOLENOID_COIL); });
-    if (!fired || digitalReadFast(SOLENOID_TRIGGER) != HIGH) {
+    if (!fired || digitalReadFast(pins::SOLENOID_TRIGGERS[3]) != HIGH) {
         return v.want("a pull that still runs").saw("fire() %d, the pin low", fired);
     }
     delayMicroseconds(PULL_WAIT_US);
@@ -801,9 +800,9 @@ static bool solenoidBeginFails(Verdict& v) {
 // ---- the magnetic rotary sensor driver
 
 // before-begin: never begun
-static MagneticRotaryDriver rotaryFresh(io::wireBus, events, driverTick);
+static MagneticRotaryDriver rotaryFresh(io::wire2Bus, events, driverTick);
 // begin-fails: begins with the driver tick full
-static MagneticRotaryDriver rotaryStarved(io::wireBus, events, driverTick);
+static MagneticRotaryDriver rotaryStarved(io::wire2Bus, events, driverTick);
 
 // Gets whether a rotary driver answers every call at once with empty data.
 static bool rotaryEmpty(MagneticRotaryDriver& rotary, Verdict& v) {

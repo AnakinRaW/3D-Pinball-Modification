@@ -1,5 +1,6 @@
 #include "fault-causes.h"
 #include "drivers/ir-sensing.h"
+#include "drivers/lighting.h"
 #include "io/i2c-bus.h"
 #include <stdio.h>
 
@@ -87,7 +88,8 @@ bool faultCause(Device d, uint32_t code, char (&out)[FAULT_CAUSE_BYTES]) {
         text = "No answer from the amplifier";
         break;
     case Device::LED_CHAINS:
-        text = "The light output did not start";
+        text = (code & Lighting::NO_ROOM) != 0 ? "Too little memory"
+                                               : "The light output did not start";
         break;
     case Device::COUNT:
         break;

@@ -2419,6 +2419,8 @@ static void testFaultCauses() {
     TEST_ASSERT_EQUAL_STRING("Sensor far from build values", cause);
     TEST_ASSERT_TRUE(faultCause(Device::BREAK_BEAM, 0, cause));
     TEST_ASSERT_EQUAL_STRING("The beam stays broken", cause);
+    TEST_ASSERT_TRUE(faultCause(Device::LED_CHAINS, Lighting::NO_ROOM, cause));
+    TEST_ASSERT_EQUAL_STRING("Too little memory", cause);
     // Every device with no flag and with each flag alone gets a whole cause.
     for (uint8_t d = 0; d < uint8_t(Device::COUNT); ++d) {
         for (uint8_t bit = 0; bit <= 32; ++bit) {

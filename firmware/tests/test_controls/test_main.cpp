@@ -27,6 +27,7 @@
 //
 // Run: pio test -e computer, which runs in CI as well.
 
+#include "core/pins.h"
 #include "drivers/toggle-switch.h"
 #include "logging/logger.h"
 #include <string>
@@ -35,7 +36,6 @@
 constexpr uint8_t SECOND_EXPANDER = 0x21;   // port-expander design: a second chip, left out
 // the first chip's IOCON, GPPU and GPINTEN, the second chip's IOCON and one read
 constexpr uint8_t SET_UP_TRANSFERS = 5;
-constexpr uint8_t INT_PIN = 1;   // pin-assignment.md: Interrupt from the port expander
 constexpr uint8_t EVERY_PIN = 0xFF;
 constexpr uint8_t E3 = 0x04;                  // controls design: the switch's pin
 constexpr uint8_t E8 = 0x80;                  // the first chip's free pin
@@ -96,8 +96,8 @@ static void at(uint32_t ms) {
 // Lets INT fall at ms with the pins at levels, and ends the read the fall requests.
 static void edge(uint32_t ms, uint8_t levels) {
     at(ms);
-    TEST_ASSERT_NOT_NULL(fakePins[INT_PIN].isr);
-    fakePins[INT_PIN].isr();
+    TEST_ASSERT_NOT_NULL(fakePins[pins::EXPANDER_INT].isr);
+    fakePins[pins::EXPANDER_INT].isr();
     const uint8_t bytes[READ_BYTES] = {uint8_t(levels ^ expander.levels()), levels, levels};
     bus.end(*bus.reading, bytes, 0);
 }
@@ -206,7 +206,7 @@ static void testNoSwitch() {
     TEST_ASSERT_TRUE(absent.begin());
     TEST_ASSERT_FALSE(absent.fitted());
     TEST_ASSERT_EQUAL_UINT8(0, absent.position());
-    TEST_ASSERT_NULL(fakePins[INT_PIN].isr);
+    TEST_ASSERT_NULL(fakePins[pins::EXPANDER_INT].isr);
     TEST_ASSERT_EQUAL_UINT32(0, warnings("the port expander refused E-3"));
     TEST_ASSERT_TRUE(logA.content.find(" I controls no MCP23008 reads E-3, so there is no toggle "
                                        "switch\n") != std::string::npos);

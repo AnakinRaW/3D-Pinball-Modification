@@ -5,6 +5,7 @@ not make the schematic's netlist; a warning is a house-style rule the layout lea
 could have kept it.
 """
 import math
+from draw import reflective_pose, rows_side_by_side
 from inventory import PARTS, MODULES, PITCH, INSULATED_MIN, span_range
 from layout import run_holes
 
@@ -21,6 +22,8 @@ def diagonal(L, p):
 def body_poly(L, p, r):
     """The part's body seen from above as the four corners of a rectangle, turned with the part
     where it runs at an angle; r is its footprint, the box around it."""
+    if p.kind == "reflective":
+        return _sensor_poly(p, [L.board.xy(h) for h in p.holes])
     if not diagonal(L, p):
         return [(r[0], r[1]), (r[2], r[1]), (r[2], r[3]), (r[0], r[3])]
     (x1, y1), (x2, y2) = (L.board.xy(h) for h in p.holes[:2])
@@ -30,6 +33,17 @@ def body_poly(L, p, r):
     hl, hw = p.spec["body_l"][1] / 2, p.spec["body_d"][1] / 2
     return [(cx + sa * hl * ux - sb * hw * uy, cy + sa * hl * uy + sb * hw * ux)
             for sa, sb in ((-1, -1), (1, -1), (1, 1), (-1, 1))]
+
+
+def _sensor_poly(p, pts):
+    """The four corners of a QRE1113's body, turned as its holes turn it."""
+    cx, cy, angle = reflective_pose(pts, p.key)
+    a, b = p.spec["body_a"][1] / 2, p.spec["body_b"][1] / 2
+    if not rows_side_by_side(pts, p.key):
+        a, b = b, a
+    c, s = math.cos(math.radians(angle)), math.sin(math.radians(angle))
+    return [(cx + x * c - y * s, cy + x * s + y * c)
+            for x, y in ((-a, -b), (a, -b), (a, b), (-a, b))]
 
 
 def _poly_overlap(a, b):
@@ -155,8 +169,15 @@ def footprint(L, p):
         return (x0, cy - length / 2, x0 + depth, cy + length / 2)
     if k == "side_led":
         return _rect_between(pts[0], pts[1], s["body_w"][1], s["body_t"][1])
-    if k in ("reflective", "reflective_grid"):
+    if k == "reflective":
+        corners = _sensor_poly(p, pts)
+        return (min(x for x, _ in corners), min(y for _, y in corners),
+                max(x for x, _ in corners), max(y for _, y in corners))
+    if k == "reflective_grid":
+        # the OPB608A's long side runs along each lens, from pin 1 to pin 2
         a, b = s["body_a"][1], s["body_b"][1]
+        if abs(xs[1] - xs[0]) < abs(ys[1] - ys[0]):
+            a, b = b, a
         return (cx - b / 2, cy - a / 2, cx + b / 2, cy + a / 2)
     if k == "fuse_holder":
         return _rect_between(pts[0], pts[1], s["body_l"][1], s["body_w"][1])
@@ -223,6 +244,14 @@ def check(L):
                 E.append(f"{nm(h)} holds {lead_of[h]} and {p.netref}.{pin}")
             lead_of[h] = f"{p.netref}.{pin}"
 
+    # nothing hangs over the piece a notch takes, its edge half a hole past the holes it takes
+    for n in B.notches:
+        (ax, ay), (bx, by) = B.xy(n[:2]), B.xy(n[2:])
+        gone = (ax - PITCH / 2, ay - PITCH / 2, bx + PITCH / 2, by + PITCH / 2)
+        for p in L.parts:
+            if fps[p.ref] and _overlap(fps[p.ref], gone):
+                E.append(f"{p.ref} reaches into the notch")
+
     # each part's own geometry
     for p in L.parts:
         E += _geometry(L, p)
@@ -241,10 +270,15 @@ def check(L):
     # seen on its printed face with the leads down, a TO-220 has pin 1 on the left, so its tab
     # always sits left of the way from pin 1 to pin 3. A TO-92 has pin 1 on the left of its flat
     # face, which therefore looks right of that way. The other side is the part's mirror image
-    # a part sits on the bottom only where a sensor has to face away from the top
+    # a part sits on the bottom only where a sensor has to face away from the top, or where a
+    # 90 degree header has to stay clear of the side the board's sensors face
+    sensors = ("side_led", "reflective", "reflective_grid")
+    faces_up = any(p.kind in sensors and not p.opt.get("under") for p in L.parts)
     for p in L.parts:
-        if p.opt.get("under") and p.kind not in ("side_led", "reflective", "reflective_grid"):
-            E.append(f"{p.ref} sits on the bottom, which only a sensor may")
+        if p.opt.get("under") and p.kind not in sensors and not (p.kind == "header_90"
+                                                                and faces_up):
+            E.append(f"{p.ref} sits on the bottom, which only a sensor may, or a 90 degree "
+                     f"header opposite the sensors")
     for p in L.parts:
         if p.kind == "to220" and p.opt.get("tab", 1) != 1:
             E.append(f"{p.ref} has its tab right of the way from pin 1 to pin 3, which only its "

@@ -20,11 +20,11 @@
 //
 // Run: pio test -e computer, which runs in CI as well.
 
+#include "core/pins.h"
 #include "components/drain.h"
 #include <unity.h>
 
 constexpr uint8_t SECOND_EXPANDER = 0x21;   // port-expander design: a second chip, left out
-constexpr uint8_t INT_PIN = 1;              // pin-assignment.md: Interrupt from the port expander
 constexpr uint8_t EVERY_PIN = 0xFF;
 constexpr uint8_t READ_BYTES = 3;     // INTF, INTCAP and GPIO
 constexpr uint32_t T0_US = 5000000;   // begin(), some time after the start
@@ -101,8 +101,8 @@ void tearDown() {}
 // pin whose bit is set is open.
 static void set(uint32_t timeUs, uint8_t levels) {
     GPT2_CNT = timeUs;
-    TEST_ASSERT_NOT_NULL(fakePins[INT_PIN].isr);
-    fakePins[INT_PIN].isr();
+    TEST_ASSERT_NOT_NULL(fakePins[pins::EXPANDER_INT].isr);
+    fakePins[pins::EXPANDER_INT].isr();
     GPT2_CNT = timeUs + READ_US;
     const uint8_t bytes[READ_BYTES] = {uint8_t(levels ^ expander.levels()), levels, levels};
     bus.end(*bus.reading, bytes, 0);

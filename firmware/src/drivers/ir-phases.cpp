@@ -1,4 +1,5 @@
 #include "ir-phases.h"
+#include "core/pins.h"
 #include "core/clock.h"
 #include "drivers/ir-phase-plan.h"
 #include "logging/debug-log.h"
@@ -7,10 +8,6 @@
 #include <inttypes.h>
 
 namespace {
-
-constexpr uint8_t CLOCK_PIN = 14;   // pin-assignment.md: CLOCK
-constexpr uint8_t CS_A_PIN = 15;    // pin-assignment.md: CS-A
-constexpr uint8_t CS_B_PIN = 16;    // pin-assignment.md: CS-B
 
 constexpr uint8_t PRIORITY =
     64;   // general-design.md, Interrupts: both rows of the IR ball sensing
@@ -42,12 +39,14 @@ constexpr uint32_t CS_HIGH_NS = 400;
 constexpr uint32_t STOP_WAIT_US = 100;   // several conversions, of which stop() waits for one
 constexpr uint32_t IDLE_MS = 1;
 
+// TODO(IR board): delete with IrReader::TEENSY_ADC.
 // The Teensy's ADC reads at the converters' ten bits, so both readers share FULL_SCALE and the
 // driver's figures. Four samples to a reading are the Teensy core's default.
 constexpr uint32_t ADC_BITS = 10;
 constexpr uint32_t ADC_AVERAGING = 4;
-// IMXRT1060RM, ADC1 inputs: the pad GPIO_AD_B1_03 under the pin of CS-A is ADC1_IN8, and the
-// pad GPIO_AD_B1_07 under the pin of CS-B is ADC1_IN12.
+// The pins of the small bench's two sensors, which ADC1 reaches. IMXRT1060RM, ADC1 inputs: the pad
+// GPIO_AD_B1_03 under pin 15 is ADC1_IN8, and the pad GPIO_AD_B1_07 under pin 16 is ADC1_IN12.
+constexpr uint8_t ADC_PINS[IrPhases::ADC_INPUTS] = {15, 16};
 constexpr uint32_t ADC_CHANNELS[IrPhases::ADC_INPUTS] = {8, 12};
 // IMXRT1060RM, ADC HC0: ADCH 11111 starts no conversion.
 constexpr uint32_t ADC_OFF = 31;
@@ -66,8 +65,8 @@ void IrPhases::deselect() {
     if (reader != IrReader::MCP3008) {
         return;
     }
-    digitalWriteFast(CS_A_PIN, HIGH);
-    digitalWriteFast(CS_B_PIN, HIGH);
+    digitalWriteFast(pins::IR_CS_A, HIGH);
+    digitalWriteFast(pins::IR_CS_B, HIGH);
 }
 
 void IrPhases::darken() {
@@ -89,14 +88,14 @@ bool IrPhases::begin(Handler fn, void* owner) {
     context = owner;
     // The emitters are dark from the first moment. The pin never becomes INPUT_PULLUP, which the
     // isolator reads as a high.
-    digitalWriteFast(CLOCK_PIN, LOW);
-    pinMode(CLOCK_PIN, OUTPUT);
+    digitalWriteFast(pins::IR_CLOCK, LOW);
+    pinMode(pins::IR_CLOCK, OUTPUT);
 
     if (reader == IrReader::MCP3008) {
         // Both converters are deselected before SPI starts, or both answer at once.
         deselect();
-        pinMode(CS_A_PIN, OUTPUT);
-        pinMode(CS_B_PIN, OUTPUT);
+        pinMode(pins::IR_CS_A, OUTPUT);
+        pinMode(pins::IR_CS_B, OUTPUT);
         // SPI.begin() sets up the pins and the clock. The bus stays in this one transaction for
         // good, since no other code may use it, and the driver feeds LPSPI4 itself from here on.
         SPI.begin();
@@ -111,8 +110,9 @@ bool IrPhases::begin(Handler fn, void* owner) {
         LPSPI4_IER = LPSPI_IER_RDIE;
     } else {
         // INPUT_DISABLE turns the pad's input and its keeper off, which would load the sensor.
-        pinMode(CS_A_PIN, INPUT_DISABLE);
-        pinMode(CS_B_PIN, INPUT_DISABLE);
+        for (const uint8_t pin : ADC_PINS) {
+            pinMode(pin, INPUT_DISABLE);
+        }
         analogReadResolution(ADC_BITS);
         analogReadAveraging(ADC_AVERAGING);
         attachInterruptVector(IRQ_ADC1, onReply);
@@ -130,7 +130,7 @@ bool IrPhases::begin(Handler fn, void* owner) {
     NVIC_SET_PRIORITY(IRQ_QTIMER3, PRIORITY);
     NVIC_ENABLE_IRQ(IRQ_QTIMER3);
     // The counter's output is low by now, so the pin changes hands without a pulse.
-    *(portConfigRegister(CLOCK_PIN)) = MUX_QTIMER3;
+    *(portConfigRegister(pins::IR_CLOCK)) = MUX_QTIMER3;
 
     holder = this;
     begunOk = true;
@@ -303,9 +303,9 @@ void IrPhases::convert() {
         delayNanoseconds(CS_HIGH_NS);
     }
     if (onB[next]) {
-        digitalWriteFast(CS_B_PIN, LOW);
+        digitalWriteFast(pins::IR_CS_B, LOW);
     } else {
-        digitalWriteFast(CS_A_PIN, LOW);
+        digitalWriteFast(pins::IR_CS_A, LOW);
     }
     // LPSPI4 waits half a clock period between this write and the first clock, which covers the
     // 100 ns the converter asks for after CS falls, t_SUCS of DS21295D.

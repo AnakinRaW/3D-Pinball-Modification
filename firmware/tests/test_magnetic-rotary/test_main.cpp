@@ -1,5 +1,5 @@
 // Tests on the computer whether the magnetic rotary sensor driver turns the AS5600's angles into
-// the rod's position and its events. A fake I²C bus stands in for the bus on Wire, holds the
+// the rod's position and its events. A fake I²C bus stands in for the bus on Wire2, holds the
 // registers begin() reads, and a test ends each later read with the angle it wants. A fake
 // IntervalTimer stands in for the driver tick's, and the tests step it one tick at a time.
 //

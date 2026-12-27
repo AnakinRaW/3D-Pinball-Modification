@@ -7,7 +7,7 @@
 //   presses   slow presses give a press and a release each, and fast presses end on the state the
 //             button rests in (asks at the bench)
 //
-// Wiring: the port expander board on Wire and on INT, as pin-assignment.md gives it, and the
+// Wiring: the port expander board on Wire2 and on INT, as pin-assignment.md gives it, and the
 // second port expander board with the flipper buttons on E-9 and E-10. presses skips without an
 // answer at the second MCP23008's address. The shared driver publishes into the firmware's events,
 // which this program reads.
@@ -40,9 +40,9 @@ static io::I2cTransfer readGpio(SECOND, &GPIO_REGISTER, 1, &gpioByte, 1, {});
 static bool begun = false;
 static const char* const NAMES[FlipperButtons::BUTTONS] = {"left", "right"};
 
-// Gets whether the second MCP23008 answers on Wire.
+// Gets whether the second MCP23008 answers on Wire2.
 static bool secondAnswers() {
-    return io::wireBus.requestAndWait(probe) == 0;
+    return io::wire2Bus.requestAndWait(probe) == 0;
 }
 
 // Begins the driver once after the start, and fails the test where that does not work.
@@ -99,7 +99,7 @@ static void testAtRest() {
     }
     char seen[TEXT];
     // The buttons have rested, so no change waits that this read could take from the driver.
-    if (io::wireBus.requestAndWait(readGpio) != 0) {
+    if (io::wire2Bus.requestAndWait(readGpio) != 0) {
         test::fail("the read of the second MCP23008's GPIO failed", "a working read");
         return;
     }
@@ -183,7 +183,7 @@ static bool fastPresses(uint8_t button) {
 
 static void testPresses() {
     if (!begun && !secondAnswers()) {
-        test::skip("no second MCP23008 answers at 0x21 on Wire");
+        test::skip("no second MCP23008 answers at 0x21 on Wire2");
         return;
     }
     if (!ready()) {

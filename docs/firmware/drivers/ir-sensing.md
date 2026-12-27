@@ -33,7 +33,7 @@ A free-running counter in the Teensy controls those phases. It is channel 2 of Q
 
 The firmware never stops or stretches that counter, so no phase waits for the driver.
 
-A bench with one or two sensors can do without the converters. The Teensy's ADC1 then reads them on the pins of CS-A and CS-B at the same ten bits, and their emitters pulse through the LED switch on CLOCK at the machine's current. Such a sensor takes its supply from the Teensy's 3V3 pin alone, because a sensor on another rail drives the pin while the Teensy is off.
+A bench with one or two sensors can do without the converters. The Teensy's ADC1 then reads them at the same ten bits on the pins that carry D/C and D3 in the machine, so such a bench runs without the display. Their emitters pulse through the LED switch on CLOCK at the machine's current. Such a sensor takes its supply from the Teensy's 3V3 pin alone, because a sensor on another rail drives the pin while the Teensy is off.
 
 ### Phase length
 

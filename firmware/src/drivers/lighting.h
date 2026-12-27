@@ -55,6 +55,14 @@ public:
     /// one frame to the next the current rises by at most this part of the cap.
     static constexpr uint8_t RAMP_FRAMES = 3;   // lighting model: n_ramp
 
+    /// The error codes of failed(): the heap had no room, and the output did not start.
+    static constexpr uint32_t NO_ROOM = 1u << 0;
+    static constexpr uint32_t NO_OUTPUT = 1u << 1;
+
+    /// Gets what begin() takes from the heap for the colors of @p leds LEDs. The output's frame
+    /// comes on top, Ws2812Flexio2::roomBytes().
+    static constexpr size_t roomBytes(uint16_t leds) { return leds * sizeof(CRGB); }
+
     /// lighting.adapter_a's range, the two adapters the design derives.
     static constexpr uint8_t ADAPTER_MIN_A = 3;
     static constexpr uint8_t ADAPTER_MAX_A = 6;
@@ -91,6 +99,9 @@ public:
     ///
     /// @return  False when the heap has no room or the output does not start.
     bool begin() override;
+
+    /// Gets the LED chains as failed once begin() has returned false.
+    Fault failed() const override { return {PartMask(code != 0 ? 1 : 0), code}; }
 
     /// Gets the profile the lighting runs with.
     const Profile& profile() const { return current; }
@@ -151,6 +162,7 @@ private:
     uint32_t drawMwAt(uint8_t brightness) const;
 
     Settings settings;   // what configure() took
+    uint32_t code = 0;   // why the last begin() returned false
     Profile current = PROFILE_3A;
     bool allocated = false;
     uint16_t counts[CHAINS] = {};

@@ -23,6 +23,7 @@
 #pragma GCC diagnostic push
 #include <FastLED.h>
 #pragma GCC diagnostic pop
+#include "core/pins.h"
 #include "components/ambient-budget.h"
 #include "drivers/lighting.h"
 #include "test-drivers.h"
@@ -60,7 +61,6 @@ constexpr uint8_t RAMP_CHAIN = 5;     // chain F, where no LED is wired
 constexpr uint32_t FRAME_MS = 10;     // lamps.md: the frame period
 constexpr uint32_t SEND_TRIES = 10;   // shows tried a millisecond apart while a frame goes out
 // blank: the chains' pins and how long the black frame of the longest chains takes at most
-constexpr uint8_t CHAIN_PINS[Lighting::CHAINS] = {32, 6, 7, 8, 9, 10};   // pin-assignment.md
 constexpr uint32_t ALT_FLEXIO2 = 4;   // RM IOMUXC, SW_MUX_CTL_PAD_GPIO_B0 and B1: ALT4 is FlexIO2
 constexpr uint32_t MUX_MODE = 0x0F;   // RM IOMUXC, SW_MUX_CTL_PAD: the pad's mode in bits 0 to 3
 constexpr uint32_t BLANK_MS = 10;     // longer than MAX_CHAIN_LEDS LEDs and the zero words after
@@ -600,7 +600,7 @@ static void testBlank() {
     const bool started = Lighting::blank();
     const bool during = probe.busy();
     uint8_t taken = 0;
-    for (const uint8_t pin : CHAIN_PINS) {
+    for (const uint8_t pin : pins::LED_CHAINS) {
         taken += (*portConfigRegister(pin) & MUX_MODE) == ALT_FLEXIO2 ? 1 : 0;
     }
     delay(BLANK_MS);

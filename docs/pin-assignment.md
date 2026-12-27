@@ -4,41 +4,41 @@
 
 | Pin | Signal | Peripheral | Subsystem |
 |---|---|---|---|
-| 0 | Servo signal | FlexPWM1.1 channel X | [Servo](parts/servo/design.md) |
-| 1 | Interrupt from the port expander | plain digital input | [Port expander](parts/port-expander/design.md) |
+| 0 | CS-B, converter for channels 9 to 16 | plain digital output | [IR ball sensing](parts/ir-reflective/design.md) |
+| 1 | Servo signal | FlexPWM1.0 channel X | [Servo](parts/servo/design.md) |
 | 2 | DIN to the DFR0954 | I²S2 data out | [Audio](parts/audio/design.md) |
 | 3 | LRC to the DFR0954 | I²S2 LRCLK | [Audio](parts/audio/design.md) |
 | 4 | BCLK to the DFR0954 | I²S2 BCLK | [Audio](parts/audio/design.md) |
-| 5 | Backlight, its brightness set by PWM | FlexPWM2.1 channel A | [Display](parts/display/design.md) |
+| 5 | CS-A, converter for channels 1 to 8 | plain digital output | [IR ball sensing](parts/ir-reflective/design.md) |
 | 11 | MOSI, data to the converters | SPI MOSI | [IR ball sensing](parts/ir-reflective/design.md) |
 | 12 | MISO, data from the converters | SPI MISO | [IR ball sensing](parts/ir-reflective/design.md) |
 | 13 | SCK, clock to the converters | SPI SCK | [IR ball sensing](parts/ir-reflective/design.md) |
 | 14 | CLOCK, common LED pulse | QuadTimer3 channel 2 | [IR ball sensing](parts/ir-reflective/design.md) |
-| 15 | CS-A, converter for channels 1 to 8 | plain digital output | [IR ball sensing](parts/ir-reflective/design.md) |
-| 16 | CS-B, converter for channels 9 to 16 | plain digital output | [IR ball sensing](parts/ir-reflective/design.md) |
-| 17 | WR to the display | FlexIO3 pin 6 | [Display](parts/display/design.md) |
-| 18 | SDA on Wire | Wire SDA | [Magnetic rotary sensor](parts/magnetic-rotary/design.md), [Port expander](parts/port-expander/design.md) |
-| 19 | SCL on Wire | Wire SCL | [Magnetic rotary sensor](parts/magnetic-rotary/design.md), [Port expander](parts/port-expander/design.md) |
-| 20 | D2 to the display | FlexIO3 pin 10 | [Display](parts/display/design.md) |
-| 21 | D3 to the display | FlexIO3 pin 11 | [Display](parts/display/design.md) |
-| 22 | D0 to the display | FlexIO3 pin 8 | [Display](parts/display/design.md) |
-| 23 | D1 to the display | FlexIO3 pin 9 | [Display](parts/display/design.md) |
-| 24 | SCL to the touch controller | Wire2 SCL | [Display](parts/display/design.md) |
-| 25 | SDA to the touch controller | Wire2 SDA | [Display](parts/display/design.md) |
-| 26 | D6 to the display | FlexIO3 pin 14 | [Display](parts/display/design.md) |
-| 27 | D7 to the display | FlexIO3 pin 15 | [Display](parts/display/design.md) |
-| 28 | CS to the display controller | plain digital output | [Display](parts/display/design.md) |
-| 29 | D/C to the display | plain digital output | [Display](parts/display/design.md) |
-| 30 | Solenoid trigger 4 | plain digital output | [Solenoids](parts/solenoid/design.md) |
+| 15 | D/C to the display | plain digital output | [Display](parts/display/design.md) |
+| 16 | D3 to the display | FlexIO3 pin 7 | [Display](parts/display/design.md) |
+| 17 | D2 to the display | FlexIO3 pin 6 | [Display](parts/display/design.md) |
+| 18 | SDA to the touch controller | Wire SDA | [Display](parts/display/design.md) |
+| 19 | SCL to the touch controller | Wire SCL | [Display](parts/display/design.md) |
+| 20 | D6 to the display | FlexIO3 pin 10 | [Display](parts/display/design.md) |
+| 21 | D7 to the display | FlexIO3 pin 11 | [Display](parts/display/design.md) |
+| 22 | D4 to the display | FlexIO3 pin 8 | [Display](parts/display/design.md) |
+| 23 | D5 to the display | FlexIO3 pin 9 | [Display](parts/display/design.md) |
+| 24 | SCL on Wire2 | Wire2 SCL | [Magnetic rotary sensor](parts/magnetic-rotary/design.md), [Port expander](parts/port-expander/design.md) |
+| 25 | SDA on Wire2 | Wire2 SDA | [Magnetic rotary sensor](parts/magnetic-rotary/design.md), [Port expander](parts/port-expander/design.md) |
+| 27 | Interrupt from the port expander | plain digital input | [Port expander](parts/port-expander/design.md) |
+| 28 | Solenoid trigger 4 | plain digital output | [Solenoids](parts/solenoid/design.md) |
+| 29 | Solenoid trigger 3 | plain digital output | [Solenoids](parts/solenoid/design.md) |
+| 30 | Solenoid trigger 2 | plain digital output | [Solenoids](parts/solenoid/design.md) |
+| 31 | Solenoid trigger 1 | plain digital output | [Solenoids](parts/solenoid/design.md) |
 | 33 | MCLK, unused by the amplifier | I²S2 MCLK | [Audio](parts/audio/design.md) |
 | 34 | Solenoid sense 3 | plain digital input | [Solenoids](parts/solenoid/design.md) |
 | 35 | Solenoid sense 2 | plain digital input | [Solenoids](parts/solenoid/design.md) |
 | 36 | Solenoid sense 1 | plain digital input | [Solenoids](parts/solenoid/design.md) |
-| 37 | Solenoid trigger 3 | plain digital output | [Solenoids](parts/solenoid/design.md) |
-| 38 | D4 to the display | FlexIO3 pin 12 | [Display](parts/display/design.md) |
-| 39 | D5 to the display | FlexIO3 pin 13 | [Display](parts/display/design.md) |
-| 40 | Solenoid trigger 2 | plain digital output | [Solenoids](parts/solenoid/design.md) |
-| 41 | Solenoid trigger 1 | plain digital output | [Solenoids](parts/solenoid/design.md) |
+| 37 | Backlight, its brightness set by PWM | FlexPWM2.3 channel B | [Display](parts/display/design.md) |
+| 38 | CS to the display controller | plain digital output | [Display](parts/display/design.md) |
+| 39 | WR to the display | FlexIO3 pin 13 | [Display](parts/display/design.md) |
+| 40 | D0 to the display | FlexIO3 pin 4 | [Display](parts/display/design.md) |
+| 41 | D1 to the display | FlexIO3 pin 5 | [Display](parts/display/design.md) |
 | 48 | PSRAM chip select | FlexSPI2 SS0 | [PSRAM](parts/psram/design.md) |
 | 49 | PSRAM data 1 | FlexSPI2 DATA1 | [PSRAM](parts/psram/design.md) |
 | 50 | PSRAM data 2 | FlexSPI2 DATA2 | [PSRAM](parts/psram/design.md) |
@@ -52,31 +52,29 @@ A port or a bus needs all of its pins at once, so taking one of its pins costs t
 
 | Lost | To |
 |---|---|
-| I²S2 | Audio, pins 2, 3, 4, 33; display, pin 5 |
-| The whole SPI bus | Sensors, pins 11, 12, 13, 15 and 16. The IR sensing's isolator drives MISO whenever the Teensy is powered, so no second device can share the bus |
+| I²S2 | Audio, pins 2, 3, 4, 33; sensors, pin 5 |
+| The whole SPI bus | Sensors, pins 11, 12 and 13. The IR sensing's isolator drives MISO whenever the Teensy is powered, so no second device can share the bus |
 | QuadTimer3, all four channels | Sensors, pin 14. Channel 3 starts the read block and has no pin. Channels 0 and 1 stay unused because all four share one interrupt |
-| Serial3 and S/PDIF | Sensors, pins 14 and 15 |
-| Wire1 and Serial4 | Sensors, pin 16; display, pin 17 |
-| Wire | Rotary sensor and port expander, pins 18 and 19 |
-| Serial1 and CAN2 | Servo, pin 0; port expander, pin 1 |
-| FlexPWM1.1, at 50 Hz | Servo, pin 0. Pins 42 and 43 share its frequency and carry the SD card instead |
-| FlexPWM2.1 | Display, pin 5 |
-| CAN3 | Solenoids, pin 30 |
+| Serial3 and S/PDIF | Sensors, pin 14; display, pin 15 |
+| Wire1 and Serial4 | Display, pins 16 and 17 |
+| Wire | Display, pins 18 and 19 |
+| Serial1 and CAN2 | Sensors, pin 0; servo, pin 1 |
+| FlexPWM1.0, at 50 Hz | Servo, pin 1. Pins 44 and 45 share its frequency and carry the SD card instead |
+| FlexPWM2.3 | Display, pin 37. Pin 36 shares its frequency and carries a solenoid sense instead |
+| CAN3 | Solenoids, pins 30 and 31 |
 | Serial8 | Solenoids, pins 34 and 35 |
-| FlexIO3 | Display, pins 17, 20, 21, 22, 23, 26, 27, 38 and 39. The data bus needs signals 8 to 15 in order, and WR takes signal 6 |
-| SPI1 | Display, pins 26 and 27 |
+| FlexIO3 | Display, pins 16, 17, 20, 21, 22, 23, 39, 40 and 41. The data bus needs signals 4 to 11 in order, and WR takes signal 13 |
+| SPI1 | Port expander, pin 27 |
 | I²S1 | Display, pins 20, 21 and 23 |
 | Serial5 | Display, pins 20 and 21 |
 | CAN1 | Display, pins 22 and 23 |
-| Wire2 and Serial6 | Display, pins 24 and 25 |
-| Serial7 | Display, pins 28 and 29 |
+| Wire2 and Serial6 | Rotary sensor and port expander, pins 24 and 25 |
+| Serial7 | Solenoids, pins 28 and 29 |
 | FlexSPI2 | PSRAM, pins 48, 49, 50, 52, 53 and 54 |
-| 22 of 27 PWM pins | Audio 2, 3, 4, 33; sensors 11, 12, 13, 14, 15; rotary sensor 18, 19; servo 0; port expander 1; solenoids 36, 37; display 5, 22, 23, 24, 25, 28, 29 |
-| 18 of 18 analog inputs | A0, A1, A2 sensors; A3, A6 to A15 display; A4, A5 rotary sensor; A16, A17 solenoids |
+| 22 of 27 PWM pins | Audio 2, 3, 4, 33; sensors 0, 5, 11, 12, 13, 14; servo 1; display 15, 18, 19, 22, 23, 37; rotary sensor 24, 25; solenoids 28, 29, 36 |
+| 17 of 18 analog inputs | A0 sensors; A1 to A9, A14 to A17 display; A10, A11 rotary sensor; A13 port expander |
 
-CLOCK takes pin 14, beside SCK on 13 and the chip selects on 15 and 16. The whole sensor cable then leaves the Teensy from one group of pins. The price is QuadTimer3, which drives pin 14. No other code may use QuadTimer3. That includes `analogWrite()` on pins 14, 15, 18 and 19, as [`general-design.md`](firmware/general-design.md#exclusive-peripherals) sets out for the firmware.
-
-Solenoid trigger 4 sits on 30, apart from the solenoids' other pins, because the display's data bus takes 38 and 39 between them.
+CLOCK takes pin 14, beside SCK on 13. The price is QuadTimer3, which drives pin 14. No other code may use QuadTimer3. That includes `analogWrite()` on pins 14, 15, 18 and 19, as [`general-design.md`](firmware/general-design.md#exclusive-peripherals) sets out for the firmware.
 
 ## Reserved
 
@@ -84,12 +82,12 @@ A reserved pin is held for a subsystem whose design is not finished yet. It is n
 
 | Pin | Signal | Peripheral | Subsystem |
 |---|---|---|---|
-| 6 | LED chain B | FlexIO2 pin 10 | [Lighting](parts/lighting/design.md) |
-| 7 | LED chain C | FlexIO2 pin 17 | [Lighting](parts/lighting/design.md) |
-| 8 | LED chain D | FlexIO2 pin 16 | [Lighting](parts/lighting/design.md) |
-| 9 | LED chain E | FlexIO2 pin 11 | [Lighting](parts/lighting/design.md) |
-| 10 | LED chain F | FlexIO2 pin 0 | [Lighting](parts/lighting/design.md) |
-| 32 | LED chain A | FlexIO2 pin 12 | [Lighting](parts/lighting/design.md) |
+| 6 | LED chain C | FlexIO2 pin 10 | [Lighting](parts/lighting/design.md) |
+| 7 | LED chain B | FlexIO2 pin 17 | [Lighting](parts/lighting/design.md) |
+| 8 | LED chain A | FlexIO2 pin 16 | [Lighting](parts/lighting/design.md) |
+| 9 | LED chain F | FlexIO2 pin 11 | [Lighting](parts/lighting/design.md) |
+| 10 | LED chain E | FlexIO2 pin 0 | [Lighting](parts/lighting/design.md) |
+| 32 | LED chain D | FlexIO2 pin 12 | [Lighting](parts/lighting/design.md) |
 
 ### What the reserved pins cost
 
@@ -98,9 +96,9 @@ A reserved pin is held for a subsystem whose design is not finished yet. It is n
 | FlexIO2 | Lighting, pins 6, 7, 8, 9, 10 and 32 |
 | Serial2 | Lighting, pins 7 and 8 |
 
-A second AS5600 needs a TCA9548A multiplexer on pins 18 and 19, because the AS5600's address 0x36 is fixed. The multiplexer carries up to eight sensors and costs no further pin.
+A second AS5600 needs a TCA9548A multiplexer on pins 24 and 25, because the AS5600's address 0x36 is fixed. The multiplexer carries up to eight sensors and costs no further pin.
 
-No edge pin remains. On the underside, pin 51 remains, FlexSPI2's chip select for the larger memory pads.
+On the edge headers, pin 26 remains, an analog input. On the underside, pin 51 remains, FlexSPI2's chip select for the larger memory pads.
 
 ## Signal names
 
@@ -135,9 +133,9 @@ No edge pin remains. On the underside, pin 51 remains, FlexSPI2's chip select fo
 | SPI | MOSI 11, MISO 12, SCK 13, CS 10 / 36 / 37 | IR ball sensing |
 | SPI1 | MOSI 26, MISO 1 / 39, SCK 27, CS 0 / 38 |  |
 | SPI2 | MOSI 43 / 50, MISO 42 / 54, SCK 45 / 49, CS 44 (none on the edge headers) |  |
-| Wire | SDA 18, SCL 19 | Magnetic rotary sensor, Port expander |
+| Wire | SDA 18, SCL 19 | Display |
 | Wire1 | SDA 17, SCL 16 |  |
-| Wire2 | SDA 25, SCL 24 | Display |
+| Wire2 | SDA 25, SCL 24 | Magnetic rotary sensor, Port expander |
 | CAN1 | RX 23, TX 22 / 11 |  |
 | CAN2 | RX 0, TX 1 |  |
 | CAN3 | RX 30, TX 31 |  |
@@ -162,14 +160,14 @@ The bracket names the channel of the timer that drives the pin: A, B or X for a 
 
 | Timer | Pins, with the channel driving each | Used by |
 |---|---|---|
-| FlexPWM1.0 | 1 (X), 44 (B), 45 (A) |  |
-| FlexPWM1.1 | 0 (X), 42 (B), 43 (A) | Servo |
+| FlexPWM1.0 | 1 (X), 44 (B), 45 (A) | Servo |
+| FlexPWM1.1 | 0 (X), 42 (B), 43 (A) |  |
 | FlexPWM1.2 | 24 (X), 46 (B), 47 (A) |  |
 | FlexPWM1.3 | 7 (B), 8 (A), 25 (X) |  |
 | FlexPWM2.0 | 4 (A), 33 (B) |  |
-| FlexPWM2.1 | 5 (A) | Display |
+| FlexPWM2.1 | 5 (A) |  |
 | FlexPWM2.2 | 6 (A), 9 (B) |  |
-| FlexPWM2.3 | 36 (A), 37 (B) |  |
+| FlexPWM2.3 | 36 (A), 37 (B) | Display |
 | FlexPWM3.0 | 54 (A) |  |
 | FlexPWM3.1 | 28 (B), 29 (A) |  |
 | FlexPWM3.3 | 51 (B) |  |

@@ -264,7 +264,7 @@ with MODEL.block("CARD", section=MOVIE):
     msr("t_read_cycle_load", 23.09, "ms", src=f"{_LOAD}, 8 KB audio chunks: the longest of 500 "
         "frames from its request to its end, every one in time")
 
-# -- the touch bus: Wire2 to the touch controller, read on the touch driver's tick
+# -- the touch bus: Wire to the touch controller, read on the touch driver's tick
 with MODEL.block("TOUCH", section=TOUCH):
     MODEL.uses("f_scl", of="firmware")
     dec("t_ttick", 20, "ms", src="the period the touch driver attaches to the driver tick, one "
@@ -398,7 +398,7 @@ with MODEL.block("SUPPLY", section=SUPPLY):
         "i_buffer + i_sup + i_ldo_q", "up",
         moves="+v_ldo_nom +n_led +i_panel +i_touch +n_pulls -vf_min -r_led -r_pull")
 
-# -- the backlight: Q1 on the display board pulls Lite to GND while pin 5 is high
+# -- the backlight: Q1 on the display board pulls Lite to GND while pin 37 is high
 BJT = "BC546-BC550-onsemi.pdf"
 LIGHT = "Backlight"
 with MODEL.block("LITE", section=LIGHT):
@@ -420,14 +420,14 @@ with MODEL.block("LITE", section=LIGHT):
        "saturated base carries more current and sits higher")
     ds("v_gs_th_bss_min", 0.8, "V", sheet=BSS, src="BSS138 Rev C, On Characteristics, VGS(th) "
        "minimum at ID = 1 mA; Q4 on the module switches the backlight's cathodes")
-    dec("r_b", 1.2, "kΩ", src="R1 on the motherboard, from pin 5 to the backlight line, which "
+    dec("r_b", 1.2, "kΩ", src="R1 on the motherboard, from pin 37 to the backlight line, which "
         "reaches Q1's base: the 1.2 kΩ of the resistor kit")
     dec("r_pd_b", 100, "kΩ", src="R8 on the motherboard, from the backlight line to GND, which "
         "holds Q1 off while the Teensy's pin floats: the 100 kΩ of the resistor kit")
     ds("kit_tol", 5, "%", src="the justPi resistor kit JUS-19729 every resistor comes from, "
        "Botland product page: tolerance 5 %")
     MODEL.uses("i_pin_max", of="teensy-4.1")
-    dec("f_bl_pwm", 4, "kHz", src="the frequency at which FlexPWM2.1 switches the backlight: "
+    dec("f_bl_pwm", 4, "kHz", src="the frequency at which FlexPWM2.3 switches the backlight: "
         "above f_noel, and low there, so the switching of Q1 and Q4 takes a small share of each "
         "period and the dimmest settings still light")
     ds("f_noel", 3, "kHz", src="IEEE Std 1789-2015, Recommended Practice 2: above 3 kHz any "
@@ -631,7 +631,7 @@ _I2C = (f"{LVL}: each line passes a BSS138 whose gate sits at LV, the Teensy's 3
         "10 kΩ pull-up to LV on the Teensy's side and one to HV, the display's Vin, on the "
         f"module's side; {SCH}: R13 and R14 pull SCL and SDA up to Vin on the module, Q2 and "
         "Q3, BSS138, pass them to the touch controller")
-_WIRE = "docs/firmware/drivers/touch.md, Wire2.begin() sets up the pins and their pull-ups"
+_WIRE = "docs/firmware/drivers/touch.md, Wire.begin() sets up the pins and their pull-ups"
 MODEL.net("SDA, the Teensy's pull-up",
           pull("the Teensy's internal pull-up", TEENSY_RAIL, src=_WIRE),
           teensy="SDA to the touch controller")
@@ -667,7 +667,8 @@ MODEL.net("MOSI",
                  src="design.md, the unused buffer input MOSI is tied to GND at pin 1 of the SPI header"),
           reads("the control buffer's input MOSI", src=_LVC))
 
-MODEL.owns("FlexPWM2.1", "the backlight's PWM on pin 5, the only pin the timer drives")
+MODEL.owns("FlexPWM2.3", "the backlight's PWM on pin 37. The timer's other pin, 36, is a sense "
+                         "input, which takes no PWM")
 MODEL.in_code("f_bl_pwm", file="firmware/src/drivers/backlight.h", name="PWM_HZ", unit="Hz")
 MODEL.owns("FlexIO3", "the driver programs its shifters and two timers to clock the bus, "
                       "docs/firmware/drivers/display.md")

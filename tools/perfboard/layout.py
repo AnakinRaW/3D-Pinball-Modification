@@ -21,7 +21,7 @@ pads are `C<` (the pad left of row C, before column 1) and `C>` (right of the la
 whose edges are printed otherwise, as LABELS in inventory.py gives them, keeps these names in its
 layout file, and its drawing writes the printed ones.
 """
-from inventory import BOARDS, LABELS, PARTS, MODULES, PITCH, edge_pads, unique_names
+from inventory import BOARDS, EDGE_PADS, LABELS, PARTS, MODULES, PITCH, edge_pads, unique_names
 
 
 def row_name(i):
@@ -43,13 +43,26 @@ def row_index(s):
 
 
 class Board:
-    def __init__(self, kind, cut=None):
+    def __init__(self, kind, cut=None, rows=None, notch=None):
         short, long_, _stock = BOARDS[kind]
         self.kind = kind
         self.rows, self.cols = short, long_
         # a single straight cut keeps a range of columns: (first, last), 1-based inclusive
         self.cut = cut
         self.c0, self.c1 = (0, long_ - 1) if not cut else (cut[0] - 1, cut[1] - 1)
+        # a second cut along the board keeps its first rows
+        self.stock_rows = short
+        self.rows = rows or short
+        # rectangles sawn out of an edge, each by the holes at two of its corners
+        self.notches = []
+        for corners in [notch] if notch and isinstance(notch[0], str) else notch or []:
+            (r1, c1), (r2, c2) = (self.hole(h) for h in corners)
+            n = (min(r1, r2), min(c1, c2), max(r1, r2), max(c1, c2))
+            if n[0] and n[2] < self.rows - 1:
+                raise ValueError("a notch reaches the first or the last row")
+            if n[1] > self.c0 and n[3] < self.c1:
+                raise ValueError("a notch reaches the first or the last column")
+            self.notches.append(n)
 
     def hole(self, name):
         """(row, column) of a hole or pad name; a pad sits at column -1 or `cols`."""
@@ -94,15 +107,21 @@ class Board:
 
     def is_pad(self, h):
         r, c = h
-        has_left = not self.cut or self.cut[0] == 1
-        has_right = not self.cut or self.cut[1] == self.cols
-        if 1 <= r <= self.rows - 2:
+        edges = EDGE_PADS.get(self.kind, ("left", "right"))
+        has_left = "left" in edges and (not self.cut or self.cut[0] == 1)
+        has_right = "right" in edges and (not self.cut or self.cut[1] == self.cols)
+        if 1 <= r <= min(self.stock_rows - 2, self.rows - 1):
+            if self.in_notch((r, max(self.c0, min(self.c1, c)))):
+                return False
             return (c == self.c0 - 1 and has_left) or (c == self.c1 + 1 and has_right)
         return False
 
+    def in_notch(self, h):
+        return any(n[0] <= h[0] <= n[2] and n[1] <= h[1] <= n[3] for n in self.notches)
+
     def on_board(self, h):
         r, c = h
-        return 0 <= r < self.rows and self.c0 <= c <= self.c1
+        return 0 <= r < self.rows and self.c0 <= c <= self.c1 and not self.in_notch(h)
 
     def valid(self, h):
         return self.on_board(h) or self.is_pad(h)
@@ -195,12 +214,19 @@ class Merged:
 
 
 class Layout:
-    def __init__(self, board, title="", subtitle="", cut=None, netlist=None):
+    def __init__(self, board, title="", subtitle="", cut=None, netlist=None, upright=False,
+                 rows=None, notch=None, turned=False):
         """netlist names the subsystem's model and the board in it, as
         ("model/parts/solenoid/figures.py", "sense"). Its nets then stand in for L.net, and the
-        check holds the parts placed here to the parts it declares."""
-        self.board = Board(board, cut)
+        check holds the parts placed here to the parts it declares. upright draws the board as
+        it stands when built in, its last column at the top. rows saws the board to its first
+        rows, notch saws a rectangle out of an edge, given by the holes at two of its corners, or
+        several, given as a list of such pairs, and
+        turned draws the board turned by half a turn, as it is built in."""
+        self.board = Board(board, cut, rows, notch)
+        self.turned = turned
         self.title, self.subtitle = title, subtitle
+        self.upright = upright
         self.parts = []
         self.bares, self.tins, self.links, self.wires = [], [], [], []
         self.nets = {}

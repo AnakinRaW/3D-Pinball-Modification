@@ -1,4 +1,5 @@
 #include "solenoid-driver.h"
+#include "core/pins.h"
 #include "core/clock.h"
 #include "logging/debug-log.h"
 #include "logging/debug-trace.h"
@@ -6,10 +7,9 @@
 #include <Arduino.h>
 #include <inttypes.h>
 
-constexpr uint8_t TRIGGER_PINS[] = {41, 40, 37, 30};   // pin-assignment.md: Solenoid trigger 1 to 4
-constexpr uint8_t SENSE_PINS[] = {36, 35, 34};         // pin-assignment.md: Solenoid sense 1 to 3
-static_assert(sizeof TRIGGER_PINS == SolenoidDriver::COILS, "one trigger pin per coil");
-static_assert(sizeof SENSE_PINS == SolenoidDriver::SENSES, "one sense pin per sensed solenoid");
+static_assert(sizeof pins::SOLENOID_TRIGGERS == SolenoidDriver::COILS, "one trigger pin per coil");
+static_assert(sizeof pins::SOLENOID_SENSES == SolenoidDriver::SENSES,
+              "one sense pin per sensed solenoid");
 
 /// The driver that has begun and holds the pins and their interrupts, nullptr before.
 static SolenoidDriver* holder = nullptr;
@@ -41,7 +41,7 @@ FLASHMEM bool SolenoidDriver::begin() {
 FLASHMEM bool SolenoidDriver::setUp() {
     // The pull-downs on the coil board hold every coil off until now. The level is written before
     // the pin becomes an output, so no coil sees a pulse while the pins are set up.
-    for (const uint8_t pin : TRIGGER_PINS) {
+    for (const uint8_t pin : pins::SOLENOID_TRIGGERS) {
         digitalWriteFast(pin, LOW);
         pinMode(pin, OUTPUT);
         digitalWriteFast(pin, LOW);
@@ -76,7 +76,7 @@ FLASHMEM bool SolenoidDriver::setUp() {
         delayMicroseconds(COOL_US - LATE_US);
     }
 
-    for (const uint8_t pin : SENSE_PINS) {
+    for (const uint8_t pin : pins::SOLENOID_SENSES) {
         pinMode(pin, INPUT);
     }
     // A contact open at the start counts as open long enough, and a contact closed at the start
@@ -85,14 +85,14 @@ FLASHMEM bool SolenoidDriver::setUp() {
     for (uint8_t s = 0; s < SENSES; ++s) {
         opened[s] = sensed - COOL_US;
         closedAt[s] = sensed;
-        closed[s] = digitalReadFast(SENSE_PINS[s]) == HIGH;
+        closed[s] = digitalReadFast(pins::SOLENOID_SENSES[s]) == HIGH;
     }
     sensing = true;
     // attachInterrupt() also turns each pad's hysteresis on, which keeps the filtered edge of a
     // sense line from firing the interrupt more than once.
-    attachInterrupt(digitalPinToInterrupt(SENSE_PINS[0]), onEdge<0>, CHANGE);
-    attachInterrupt(digitalPinToInterrupt(SENSE_PINS[1]), onEdge<1>, CHANGE);
-    attachInterrupt(digitalPinToInterrupt(SENSE_PINS[2]), onEdge<2>, CHANGE);
+    attachInterrupt(digitalPinToInterrupt(pins::SOLENOID_SENSES[0]), onEdge<0>, CHANGE);
+    attachInterrupt(digitalPinToInterrupt(pins::SOLENOID_SENSES[1]), onEdge<1>, CHANGE);
+    attachInterrupt(digitalPinToInterrupt(pins::SOLENOID_SENSES[2]), onEdge<2>, CHANGE);
     return true;
 }
 
@@ -151,7 +151,7 @@ bool SolenoidDriver::pullSense(uint8_t solenoid, InputPull pull) {
         DEBUG_LOG("solenoid: no pull on sense line %u\n", solenoid);
         return false;
     }
-    pullInput(SENSE_PINS[solenoid], pull);
+    pullInput(pins::SOLENOID_SENSES[solenoid], pull);
     return true;
 }
 
@@ -161,7 +161,7 @@ bool SolenoidDriver::ballOn(uint8_t solenoid) const {
         return false;
     }
     // The pull-down holds the line LOW, and a ball on the shell pulls it to the foil's HIGH.
-    return sensing && digitalReadFast(SENSE_PINS[solenoid]) == HIGH;
+    return sensing && digitalReadFast(pins::SOLENOID_SENSES[solenoid]) == HIGH;
 }
 
 Fault SolenoidDriver::failed() const {
@@ -178,7 +178,7 @@ void SolenoidDriver::edge(uint8_t solenoid) {
     // The level is read rather than taken from the edge's direction. Two edges closer together
     // than the interrupt's response give one call or two, each reading the level that holds.
     const uint32_t now = nowUs();
-    if (digitalReadFast(SENSE_PINS[solenoid]) != HIGH) {
+    if (digitalReadFast(pins::SOLENOID_SENSES[solenoid]) != HIGH) {
         opened[solenoid] = now;
         closed[solenoid] = false;
         return;
@@ -207,7 +207,7 @@ bool SolenoidDriver::start(uint8_t coil, uint32_t now) {
     }
     // The time is written first, so whoever finds the coil on finds the start of this pull.
     since[coil] = now;
-    digitalWriteFast(TRIGGER_PINS[coil], HIGH);
+    digitalWriteFast(pins::SOLENOID_TRIGGERS[coil], HIGH);
     started[coil] = started[coil] + 1;
     return true;
 }
@@ -215,7 +215,7 @@ bool SolenoidDriver::start(uint8_t coil, uint32_t now) {
 void SolenoidDriver::stop(uint8_t coil, uint32_t now) {
     // The time is written first, so whoever finds the coil off finds the end of this pull.
     released[coil] = now;
-    digitalWriteFast(TRIGGER_PINS[coil], LOW);
+    digitalWriteFast(pins::SOLENOID_TRIGGERS[coil], LOW);
 }
 
 void SolenoidDriver::release() {
@@ -234,5 +234,6 @@ void SolenoidDriver::release() {
 }
 
 bool SolenoidDriver::pulling(uint8_t coil) const {
-    return (*portOutputRegister(TRIGGER_PINS[coil]) & digitalPinToBitMask(TRIGGER_PINS[coil])) != 0;
+    return (*portOutputRegister(pins::SOLENOID_TRIGGERS[coil]) &
+            digitalPinToBitMask(pins::SOLENOID_TRIGGERS[coil])) != 0;
 }

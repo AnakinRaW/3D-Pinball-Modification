@@ -6,7 +6,7 @@
 //   stuck  bell 1's contact held at GND for longer than 3 s reports the bell failed, and recovered
 //          once the wire lets go (asks at the bench)
 //
-// Wiring: either port expander board, or both, on Wire and on INT, as pin-assignment.md gives it.
+// Wiring: either port expander board, or both, on Wire2 and on INT, as pin-assignment.md gives it.
 // Bell 1 sits on E-6, and on E-11 where the first MCP23008 does not answer. A contact on the bench
 // is a wire from GND to its pin. A test without an answer from either MCP23008 skips. The contact
 // driver publishes into the firmware's events, and the firmware's device monitor watches the
@@ -49,7 +49,7 @@ static bool ready() {
         return false;
     }
     if (contacts.fitted() == 0) {
-        test::skip("no MCP23008 answers at 0x20 or 0x21 on Wire");
+        test::skip("no MCP23008 answers at 0x20 or 0x21 on Wire2");
         return false;
     }
     if (!hitTargets.fitted(EventType::BELL_HIT, 1)) {

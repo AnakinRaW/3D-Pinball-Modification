@@ -13,7 +13,7 @@ BUS = "Bus"
 READ = "Read"
 SUPPLY = "Supply"
 
-# -- the bus, Wire, which U1 shares with the rotary sensor --------------------
+# -- the bus, Wire2, which U1 shares with the rotary sensor --------------------
 with MODEL.block("BUS", section=BUS):
     MODEL.uses("r_pu", of="magnetic-rotary", label="rotary module")
     dec("r_pu_board", 4.7, "kΩ", src="R5 and R6, SDA and SCL to the 3V3 rail on the port expander "
@@ -54,7 +54,7 @@ with MODEL.block("BUS", section=BUS):
         moves="+r_pu +r_pu_board +r_pullup")
     fig("i_sink", "mA", "v_3v3_max / r_sink", "up", moves="+v_3v3_max -r_pu -r_pu_board -r_pullup")
 
-# -- the read, which the I²C bus runs on Wire, docs/firmware/io/port-expander.md
+# -- the read, which the I²C bus runs on Wire2, docs/firmware/io/port-expander.md
 with MODEL.block("READ", section=READ):
     MODEL.uses("f_scl", of="firmware")
     MODEL.uses("n_bits_byte", of="magnetic-rotary")
@@ -133,17 +133,17 @@ _I("a read of the rotary sensor and a read of U1 fit into one tick together, so 
 _I("the driver tick's read comes on whole ticks", "(t_poll / t_tick).raw.is_integer()")
 
 # -- wiring -------------------------------------------------------------------
-# SDA and SCL are Wire's, which docs/pin-assignment.md gives to the rotary sensor and to the
+# SDA and SCL are Wire2's, which docs/pin-assignment.md gives to the rotary sensor and to the
 # port expander. The nets merge with the rotary sensor's, which bring the Teensy's own pull-up.
 _R56 = "design.md, R5 on SDA and R6 on SCL, 4.7 kΩ to the port expander board's 3V3, the Teensy's"
 MODEL.net("SDA",
           drives("U1 SDA", "open-drain", src="UM10204, every I²C device drives SDA open-drain"),
           pull("R5", TEENSY_RAIL, src=_R56),
-          teensy="SDA on Wire")
+          teensy="SDA on Wire2")
 MODEL.net("SCL",
           reads("U1 SCL", src="DS20001919F, Table 1-1: SCL is U1's serial clock input"),
           pull("R6", TEENSY_RAIL, src=_R56),
-          teensy="SCL on Wire")
+          teensy="SCL on Wire2")
 _ODR = ("DS20001919F, Register 1-6: the port expander's set-up writes IOCON.ODR = 1 at each chip "
         "before GPINTEN, so INT drives open-drain and active low")
 MODEL.net("INT",

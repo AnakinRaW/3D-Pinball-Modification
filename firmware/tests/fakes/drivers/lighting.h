@@ -4,6 +4,7 @@
 #include <FastLED.h>
 #include <cstdint>
 #include <vector>
+#include "drivers/driver-base.h"
 
 struct Profile {
     uint8_t perimeterStep;
@@ -30,6 +31,13 @@ public:
     static constexpr uint8_t BLUE_MW = 31;
     static constexpr uint8_t DARK_MW = 3;
     static constexpr uint8_t VOLTS = 5;
+
+    /// The driver's error codes.
+    static constexpr uint32_t NO_ROOM = 1u << 0;
+    static constexpr uint32_t NO_OUTPUT = 1u << 1;
+
+    uint32_t faultCode = 0;   // what failed() reports, set by a test
+    Fault failed() const { return {PartMask(faultCode != 0 ? 1 : 0), faultCode}; }
 
     struct Settings {
         uint8_t adapterA = 3;

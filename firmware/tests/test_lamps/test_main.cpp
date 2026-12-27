@@ -41,6 +41,9 @@
 //              its count, and the lamps and groups it concerns are left out
 //   brightness-held  the brightnesses read back as set, held inside 0 to 1, and clear() sets
 //              both to 1
+//   no-room    a begin() that finds no room for one of its arrays returns false, every group then
+//              holds no lamps and takes every call, and a begin() with room lights the lamps
+//              and takes the bytes roomBytes() gives
 //   parts      a part of a group runs an effect as the whole group does on the part's lamps, and
 //              each lamp of a range names its place in the playfield
 //   raise      a strip's effect lifted with raise() shows over a later effect of equal priority on
@@ -50,6 +53,7 @@
 
 #include "components/lamps.h"
 #include "logging/warning-list.h"
+#include <new>
 #include <unity.h>
 
 constexpr uint32_t US_PER_MS = 1000;
@@ -1280,6 +1284,107 @@ static void testOneWarning() {
     }
 }
 
+// how many arrays the heap still gives before it refuses, negative for a heap that never refuses
+static int32_t heapArrays = -1;
+static size_t heapBytes = 0;   // what the arrays took
+
+/// Stands in for the heap of the arrays that the firmware takes with new (std::nothrow), so
+/// no-room can let it run out.
+void* operator new[](std::size_t bytes, const std::nothrow_t&) noexcept {
+    if (heapArrays == 0) {
+        return nullptr;
+    }
+    if (heapArrays > 0) {
+        --heapArrays;
+    }
+    heapBytes += bytes;
+    return ::operator new[](bytes);
+}
+
+// no-room: the layout on all six chains, with a heap that refuses the first array, then the second
+// and so on until the begin() has room for all.
+constexpr int32_t MOST_ARRAYS = 100;   // far more than a begin() takes
+static Lighting roomLighting;
+// what the layout names: p0 to p9 take 3 bytes each with their end, p10 to p12 take 4, the names of
+// the group ring 5
+constexpr uint16_t ROOM_NAME_BYTES = 10 * 3 + 3 * 4 + 5;
+constexpr Lamps::RoomCounts ROOM_COUNTS = {TEST_LEDS[LEFT_CHAIN],
+                                           TEST_LEDS[RIGHT_CHAIN],
+                                           TEST_LEDS[CEILING_CHAIN],
+                                           LAYOUT_LAMPS,
+                                           LAYOUT_LAMPS,
+                                           ROOM_NAME_BYTES,
+                                           1,
+                                           RING_LAMPS};
+
+static void testNoRoom() {
+    Lamps::Settings groups;
+    for (uint8_t c = 0; c < Lighting::CHAINS; ++c) {
+        groups.groups[c].chain = c;
+        groups.groups[c].leds = TEST_LEDS[c];
+    }
+    groups.lamps = layoutLamps;
+    groups.lampCount = LAYOUT_LAMPS;
+    groups.lampGroups = LAYOUT_GROUPS;
+    groups.lampGroupCount = 1;
+    Lighting::Settings chains;
+    TEST_ASSERT_TRUE(Lamps::chainLeds(groups, chains.leds));
+    roomLighting.configure(chains);
+    roomLighting.begin();
+
+    Layer mode = {0, 1};
+    int32_t arrays = 0;
+    bool begun = false;
+    for (; arrays < MOST_ARRAYS && !begun; ++arrays) {
+        Lamps tight(roomLighting);
+        tight.configure(groups);
+        heapArrays = arrays;
+        heapBytes = 0;
+        begun = tight.begin();
+        heapArrays = -1;
+        if (begun) {
+            // main.cpp checks the machine config's room with the same sum
+            TEST_ASSERT_EQUAL_size_t(Lamps::roomBytes(ROOM_COUNTS), heapBytes);
+            break;
+        }
+        // the start report names the lights by this fault
+        TEST_ASSERT_EQUAL_UINT16(1, tight.failed().parts);
+        TEST_ASSERT_EQUAL_UINT32(Lighting::NO_ROOM, tight.failed().code);
+        LampGroups g = tight.groups(mode);
+        TEST_ASSERT_EQUAL_UINT16(0, g.playfield.size());
+        TEST_ASSERT_EQUAL_UINT16(0, g.perimeter.size());
+        TEST_ASSERT_EQUAL_UINT16(0, g.ambient.size());
+        TEST_ASSERT_EQUAL_UINT16(0, tight.range("ring", mode).size());
+        TEST_ASSERT_NULL(tight.lampName(0));
+        TEST_ASSERT_NULL(tight.lampGroupName(0));
+        g.playfield.set(Color::GREEN);
+        g.playfield.fade(Color::RED, STEP_MS);
+        tight.lamp("p0", mode).set(Color::GREEN);
+        g.ambient.set(Color::GREEN);
+        g.perimeterLeft.fade(Color::RED, STEP_MS);
+        GPT2_CNT = GPT2_CNT + TEST_GAP_US;
+        TEST_ASSERT_FALSE(tight.update(GPT2_CNT));
+        tight.remove(mode);
+        tight.clear();
+
+        // the same lamps, once the heap has room again
+        TEST_ASSERT_TRUE(tight.begin());
+        TEST_ASSERT_EQUAL_UINT16(0, tight.failed().parts);
+        // the driver's fault stands for the lights as well
+        roomLighting.faultCode = Lighting::NO_OUTPUT;
+        TEST_ASSERT_EQUAL_UINT16(1, tight.failed().parts);
+        TEST_ASSERT_EQUAL_UINT32(Lighting::NO_OUTPUT, tight.failed().code);
+        roomLighting.faultCode = 0;
+        TEST_ASSERT_EQUAL_UINT16(LAYOUT_LAMPS, tight.groups(mode).playfield.size());
+        TEST_ASSERT_EQUAL_UINT16(RING_LAMPS, tight.range("ring", mode).size());
+        tight.groups(mode).playfield.set(Color::GREEN);
+        GPT2_CNT = GPT2_CNT + TEST_GAP_US;
+        TEST_ASSERT_TRUE(tight.update(GPT2_CNT));
+    }
+    TEST_ASSERT_TRUE(begun);
+    TEST_ASSERT_GREATER_THAN_INT32(0, arrays);
+}
+
 int main() {
     Lamps::Settings layout;
     for (uint8_t c = 0; c < Lighting::CHAINS; ++c) {
@@ -1400,5 +1505,6 @@ int main() {
     RUN_TEST(testSince);
     RUN_TEST(testOneWarning);
     RUN_TEST(testBrightnessHeld);
+    RUN_TEST(testNoRoom);
     return UNITY_END();
 }

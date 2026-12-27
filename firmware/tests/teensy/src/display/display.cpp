@@ -21,7 +21,7 @@
 //   with-lighting  the lighting's frames on FlexIO2, which shares FlexIO3's clock, go out every
 //                  lamps' frame period while full screens go out, and the screens keep their speed
 //
-// Wiring: the Adafruit 2090 on its 8-bit bus and its touch controller on Wire2, as
+// Wiring: the Adafruit 2090 on its 8-bit bus and its touch controller on Wire, as
 // pin-assignment.md gives them. The panel cannot be read back, so a test judges what the Teensy
 // sees: the times and the calls of the function each rectangle hands in, and FlexIO3's registers
 // in setup. A test skips where the touch controller does not answer, since then the module is
@@ -102,15 +102,15 @@ constexpr uint32_t RESTARTS = 20;
 constexpr uint32_t GREEN_MS = 1500;
 // setup: what FlexIO3's registers hold once the driver has set it up for bursts or for single
 // writes, RM FlexIO. Every shifter puts a byte on eight pins at once and takes its next bytes from
-// the shifter after it. Shifter 0 drives D0 to D7 from FlexIO3's signal 8 on, timer 0 clocks the
-// shifters, and timer 1 follows timer 0's output and drives WR on signal 6, as pin-assignment.md
+// the shifter after it. Shifter 0 drives D0 to D7 from FlexIO3's signal 4 on, timer 0 clocks the
+// shifters, and timer 1 follows timer 0's output and drives WR on signal 13, as pin-assignment.md
 // gives them. A write lasts ten FlexIO3 clocks, a burst has 32 writes, and WR falls two clocks
 // after the data change.
 constexpr uint8_t SHIFTERS = 8;
 constexpr uint32_t SETUP_SHIFTCFG = FLEXIO_SHIFTCFG_INSRC | FLEXIO_SHIFTCFG_PWIDTH(7);
 constexpr uint32_t SETUP_SHIFTCTL = FLEXIO_SHIFTCTL_TIMSEL(0) | FLEXIO_SHIFTCTL_SMOD(2);
 constexpr uint32_t SETUP_SHIFTCTL_FIRST =
-    SETUP_SHIFTCTL | FLEXIO_SHIFTCTL_PINCFG(3) | FLEXIO_SHIFTCTL_PINSEL(8);
+    SETUP_SHIFTCTL | FLEXIO_SHIFTCTL_PINCFG(3) | FLEXIO_SHIFTCTL_PINSEL(4);
 constexpr uint32_t SETUP_HALF_WRITE = 10 / 2 - 1;
 constexpr uint32_t SETUP_TIMCMP_BURST = (32 * 2 - 1) << 8 | SETUP_HALF_WRITE;
 constexpr uint32_t SETUP_TIMCMP_SINGLE = (1 * 2 - 1) << 8 | SETUP_HALF_WRITE;
@@ -121,15 +121,15 @@ constexpr uint32_t SETUP_WR_TIMCMP = (2 - 1) << 8 | 0xFF;
 constexpr uint32_t SETUP_WR_TIMCFG =
     FLEXIO_TIMCFG_TIMOUT(1) | FLEXIO_TIMCFG_TIMDIS(6) | FLEXIO_TIMCFG_TIMENA(6);
 constexpr uint32_t SETUP_WR_TIMCTL = FLEXIO_TIMCTL_TRGSEL(0 << 2 | 3) | FLEXIO_TIMCTL_TRGSRC |
-                                     FLEXIO_TIMCTL_PINCFG(3) | FLEXIO_TIMCTL_PINSEL(6) |
+                                     FLEXIO_TIMCTL_PINCFG(3) | FLEXIO_TIMCTL_PINSEL(13) |
                                      FLEXIO_TIMCTL_PINPOL | FLEXIO_TIMCTL_TIMOD(2);
 constexpr uint32_t SETUP_RECTS = 2000;
 constexpr uint32_t SETUP_RESTARTS = 10;
-// wr-timing: WR and D0 as FlexIO3's pin register reads them, at signals 6 and 8. The pixels send
+// wr-timing: WR and D0 as FlexIO3's pin register reads them, at signals 13 and 4. The pixels send
 // the bytes 00 and FF in turns, so every data line switches on every write. The samples cover the
 // rest of the first burst once the interrupt has loaded it.
-constexpr uint32_t WR_BIT = 1u << 6;
-constexpr uint32_t D0_BIT = 1u << 8;
+constexpr uint32_t WR_BIT = 1u << 13;
+constexpr uint32_t D0_BIT = 1u << 4;
 constexpr uint16_t SWITCHING = 0x00FF;
 constexpr uint32_t TIMING_SAMPLES = 1500;
 constexpr uint32_t TIMING_WRITES_MIN = 8;   // the writes the samples have to show at least

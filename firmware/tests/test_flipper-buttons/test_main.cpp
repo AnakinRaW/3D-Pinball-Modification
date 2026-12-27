@@ -27,12 +27,12 @@
 //
 // Run: pio test -e computer, which runs in CI as well.
 
+#include "core/pins.h"
 #include "drivers/flipper-buttons.h"
 #include "logging/logger.h"
 #include <string>
 #include <unity.h>
 
-constexpr uint8_t INT_PIN = 1;   // pin-assignment.md: Interrupt from the port expander
 constexpr uint8_t EVERY_PIN = 0xFF;
 constexpr uint8_t LEFT_PIN = 0x01;    // E-9, GP0 of the second chip
 constexpr uint8_t RIGHT_PIN = 0x02;   // E-10, GP1 of the second chip
@@ -107,8 +107,8 @@ static uint8_t secondLevels() {
 // requests. The first chip's pins go to first.
 static void edge(uint32_t ms, uint8_t levels, uint8_t first = EVERY_PIN) {
     at(ms);
-    TEST_ASSERT_NOT_NULL(fakePins[INT_PIN].isr);
-    fakePins[INT_PIN].isr();
+    TEST_ASSERT_NOT_NULL(fakePins[pins::EXPANDER_INT].isr);
+    fakePins[pins::EXPANDER_INT].isr();
     const uint8_t firstWas = uint8_t(expander.levels());
     const uint8_t firstBytes[READ_BYTES] = {uint8_t(first ^ firstWas), first, first};
     bus.end(*firstRead, firstBytes, 0);
@@ -234,7 +234,7 @@ static void testNoButtons() {
     TEST_ASSERT_TRUE(absent.begin());
     TEST_ASSERT_FALSE(absent.fitted());
     TEST_ASSERT_FALSE(absent.pressed(FlipperButtons::LEFT));
-    TEST_ASSERT_NULL(fakePins[INT_PIN].isr);
+    TEST_ASSERT_NULL(fakePins[pins::EXPANDER_INT].isr);
     TEST_ASSERT_TRUE(noted());
     TEST_ASSERT_EQUAL_UINT32(0, warnings("the port expander refused E-9 and E-10"));
     TEST_ASSERT_EQUAL_UINT16(0, absent.failed().parts);
@@ -260,7 +260,7 @@ static void testNoSecondChip() {
     TEST_ASSERT_FALSE(blind.fitted());
     TEST_ASSERT_FALSE(blind.pressed(FlipperButtons::LEFT));
     TEST_ASSERT_EQUAL_UINT16(0, blind.failed().parts);
-    TEST_ASSERT_NULL(fakePins[INT_PIN].isr);
+    TEST_ASSERT_NULL(fakePins[pins::EXPANDER_INT].isr);
 }
 
 // The left button is held at the start.

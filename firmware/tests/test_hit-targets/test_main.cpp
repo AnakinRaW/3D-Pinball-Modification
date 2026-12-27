@@ -28,11 +28,11 @@
 //
 // Run: pio test -e computer, which runs in CI as well.
 
+#include "core/pins.h"
 #include "components/hit-targets.h"
 #include "drivers/contacts.h"
 #include <unity.h>
 
-constexpr uint8_t INT_PIN = 1;   // pin-assignment.md: Interrupt from the port expander
 constexpr uint16_t EVERY_PIN = 0xFFFF;
 constexpr uint8_t READ_BYTES = 3;    // INTF, INTCAP and GPIO
 constexpr uint8_t FIRST_READ = 6;    // the first chip's read among the set-up's transfers
@@ -97,8 +97,8 @@ static void endRead(io::I2cTransfer& read, uint8_t chip, uint16_t atFall, uint16
 // and at the read. A pin whose bit is set is open.
 static void change(uint32_t timeUs, uint16_t atFall, uint16_t atRead) {
     GPT2_CNT = timeUs;
-    TEST_ASSERT_NOT_NULL(fakePins[INT_PIN].isr);
-    fakePins[INT_PIN].isr();
+    TEST_ASSERT_NOT_NULL(fakePins[pins::EXPANDER_INT].isr);
+    fakePins[pins::EXPANDER_INT].isr();
     GPT2_CNT = timeUs + READ_US;
     endRead(*firstRead, 0, atFall, atRead);
     endRead(*secondRead, 1, atFall, atRead);
@@ -305,7 +305,7 @@ static void testContactsFailed() {
     pass(goodUs + PASS_US);
     const uint32_t lastGoodUs = goodUs + READ_US;
     GPT2_CNT = lastGoodUs + FAIL_US / 2;
-    fakePins[INT_PIN].isr();
+    fakePins[pins::EXPANDER_INT].isr();
     bus.end(*firstRead, nullptr, NO_ANSWER);
     endRead(*secondRead, 1, EVERY_PIN, EVERY_PIN);
     const uint32_t lateUs = goodUs + 2 * HOLD_US;

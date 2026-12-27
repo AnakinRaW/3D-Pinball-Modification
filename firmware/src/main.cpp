@@ -12,6 +12,7 @@
 #include "components/config-settings-lamps.h"
 #include "components/config-settings-targets.h"
 #include "components/file-system.h"
+#include "components/lamp-counts.h"
 #include "components/lamps.h"
 #include "components/bumpers.h"
 #include "components/drain.h"
@@ -25,6 +26,8 @@
 #include "core/device-monitor.h"
 #include "core/event-queue.h"
 #include "core/firmware-commit.h"
+#include "core/heap-floor.h"
+#include "core/heap-spare.h"
 #include "core/interrupt-priorities.h"
 #include "core/fault-handler.h"
 #include "core/version.h"
@@ -71,7 +74,6 @@
 #include "logging/logger.h"
 #include <Arduino.h>
 #include <Entropy.h>
-#include <new>
 #include <stdio.h>
 // FastLED's fl/gfx/colorutils.h turns warnings off twice and back on once, so without
 // the push and pop -Wunused-parameter and -Wreturn-type stay off for all code after it.
@@ -127,21 +129,23 @@ static Backlight backlight;
 static Display display;
 static Lighting lighting;
 static Lamps lamps(lighting);
-static Touch touch(io::wire2Bus, events, driverTick);
+static Touch touch(io::wireBus, events, driverTick);
 static Screen screen(display);
-static MagneticRotaryDriver rotary(io::wireBus, events, driverTick);
+static MagneticRotaryDriver rotary(io::wire2Bus, events, driverTick);
 static RotatingSeaLion seaLion;
 static Bumpers bumpers(lamps);
 static VideoPlayer videoPlayer(screen, files, sounds);
-static io::PortExpander expander(io::wireBus, driverTick);
+static io::PortExpander expander(io::wire2Bus, driverTick);
 static ToggleSwitch toggleSwitch(expander, events, driverTick);
 static FlipperButtons flipperButtons(expander, events, driverTick);
 static ServoDriver servo;
 static io::UsbCommandPort usbPort;
 static io::CommandInput commands(usbPort);
 static UsbCardLink cardLink;
+// TODO(IR board): delete with IrReader::TEENSY_ADC.
 // A build with IR_SMALL_BENCH reads up to two sensors with the Teensy's ADC, on a bench without
-// the IR board.
+// the IR board. The ADC takes two pins of the display's bus, so such a build runs without the
+// display.
 #if defined(IR_SMALL_BENCH)
 static IrPhases irPhases(IrReader::TEENSY_ADC);
 #else
@@ -231,6 +235,16 @@ EXTMEM static char gameText[GameLoader::TEXT_BYTES];
 EXTMEM static CardGames::Engine cardEngine;
 // The shots the machine config offers every game, which the loader reads at each load.
 EXTMEM static MachineShots machineShots;
+// The lamps read their settings from here in their begin(), and lampSettings() fills it at the
+// start. It is a third of the heap, which has to hold the lighting's frame and the lamps' effects.
+EXTMEM static LampConfig lampConfig;
+// The blocks the firmware's code takes from the heap. firmware/tools/heap-users.py fails the build
+// when another file takes one and this sum lacks it.
+static_assert(Lighting::roomBytes(CONFIG_LEDS) +
+                      Ws2812Flexio2::roomBytes(CONFIG_LONGEST_CHAIN, Lighting::CHAINS) +
+                      Lamps::roomBytes(CONFIG_LAMPS) + HEAP_SPARE_BYTES <=
+                  HEAP_FLOOR_BYTES,
+              "the LED chains and the lamps of config.yml leave the heap too little room");
 static ScreenWait cardWait(screen, watchdog);
 DMAMEM static GameLoader gameLoader(files, {gameEntries, gameTreeText, gameFile, gameText},
                                     &cardWait, &viewFiles(), &gameLights, &machineShots);
@@ -363,19 +377,12 @@ static void runMainTask(void*) {
     }
     solenoids.configure(solenoidSettings(config));
     machineShotSettings(config, machineShots);
-    // The heap still has room for libyaml's buffers, which the lamps' and the lighting's memory
+    // The heap still has room for libyaml's buffers, which the lighting's and the lamps' memory
     // splits up next.
     screens.loadSaved(GAMES, GAME_COUNT);
-    // The lamps' settings point into this room until the lamps' begin(), so it comes from the heap
-    // for the start alone.
-    LampConfig* lampConfig = new (std::nothrow) LampConfig;
-    if (lampConfig != nullptr) {
-        lampSettings(config, *lampConfig);
-        lamps.configure(lampConfig->settings);
-        lighting.configure(lightingSettings(config, lampConfig->settings));
-    } else {
-        logWarning("main", "no room for the lamps' settings, so no lamp lights");
-    }
+    lampSettings(config, lampConfig);
+    lamps.configure(lampConfig.settings);
+    lighting.configure(lightingSettings(config, lampConfig.settings));
     if (!lighting.begin()) {
         logWarning("main", "the lighting does not begin, so no lamp lights");
     }
@@ -466,7 +473,9 @@ static void runMainTask(void*) {
     if (!lamps.begin()) {
         logWarning("main", "the lamps do not begin, so no lamp lights");
     }
-    delete lampConfig;
+    if (!deviceMonitor.watch(Device::LED_CHAINS, lamps)) {
+        logWarning("main", "the device monitor does not watch the lights");
+    }
     if (!commands.add(CardService::PREFIX, cardService)) {
         logWarning("main", "the card service takes no command from the computer");
     }
@@ -495,9 +504,10 @@ static void runMainTask(void*) {
         logWarning("main", "the replay watch takes no command from the computer");
     }
 #if defined(DEBUG)
-    // A computer fakes the sensors of a Teensy without the machine around it. The break beam and
-    // the sense lines take a pull on their pin, which their interrupt sees. An IR channel reads
-    // its ball value for a pull up and its clear value for a pull down, which its thresholds take.
+    // A computer fakes the sensors of a Teensy without the machine around it. The sense
+    // lines take a pull on their pin, which their interrupt sees. The break beam and an IR channel
+    // read their ball value for a pull up and their clear value for a pull down, which their
+    // thresholds take.
     static const EventInjector::Input fakedInputs[] = {
         {"beam", [](InputPull pull) { return breakBeam.pull(pull); }},
         {"sense0", [](InputPull pull) { return solenoids.pullSense(0, pull); }},
@@ -549,6 +559,7 @@ static void runMainTask(void*) {
     screens.begin();
 
     checkInterruptPriorities();
+    checkHeapSpare();
 
     watchdog.loopStarts();
     for (;;) {

@@ -1,11 +1,11 @@
 #include "lighting.h"
+#include "core/pins.h"
 #include "logging/logger.h"
 #include <Arduino.h>
 #include <inttypes.h>
 #include <new>
 
-constexpr uint8_t PINS[] = {32, 6, 7, 8, 9, 10};   // pin-assignment.md: LED chain A to F
-static_assert(sizeof PINS == Lighting::CHAINS, "a pin for every chain");
+static_assert(sizeof pins::LED_CHAINS == Lighting::CHAINS, "a pin for every chain");
 constexpr uint8_t FULL_BRIGHTNESS = 255;   // FastLED's brightness at full value
 // show() hands the output each chain's colors as bytes, three to an LED, red, green, blue
 static_assert(sizeof(CRGB) == 3, "FastLED's CRGB holds an LED in three bytes");
@@ -13,7 +13,7 @@ static_assert(sizeof(CRGB) == 3, "FastLED's CRGB holds an LED in three bytes");
 bool Lighting::blank() {
     Ws2812Flexio2::Lane lanes[CHAINS];
     for (uint8_t c = 0; c < CHAINS; ++c) {
-        lanes[c] = {PINS[c], MAX_CHAIN_LEDS};
+        lanes[c] = {pins::LED_CHAINS[c], MAX_CHAIN_LEDS};
     }
     return Ws2812Flexio2::blank(lanes, CHAINS);
 }
@@ -49,6 +49,7 @@ FLASHMEM bool Lighting::begin() {
             if (colors == nullptr) {
                 logWarning("lighting", "no room for the colors of %u LEDs", total);
                 total = 0;
+                code = NO_ROOM;
                 return false;
             }
         }
@@ -73,9 +74,10 @@ FLASHMEM bool Lighting::begin() {
     }
     Ws2812Flexio2::Lane lanes[CHAINS];
     for (uint8_t c = 0; c < CHAINS; ++c) {
-        lanes[c] = {PINS[c], counts[c]};
+        lanes[c] = {pins::LED_CHAINS[c], counts[c]};
     }
-    return output.begin(lanes, CHAINS);
+    code = output.begin(lanes, CHAINS) ? 0 : NO_OUTPUT;
+    return code == 0;
 }
 
 uint32_t Lighting::colorRoomMw() const {

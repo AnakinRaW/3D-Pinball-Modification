@@ -452,7 +452,7 @@ The program `break-beam` checks the [break beam driver](drivers/break-beam.md).
 
 ### I²C bus
 
-The program `i2c-bus` checks the [I²C bus](io/i2c-bus.md). The rows on `Wire` need the rotary sensor and the port expander connected, and the rows named `wire2-` need the display module's touch controller on `Wire2`.
+The program `i2c-bus` checks the [I²C bus](io/i2c-bus.md). The rows named `touch-` need the display module's touch controller on `Wire`, and the others need the rotary sensor and the port expander on `Wire2`.
 
 | Test | Runs on | Steps | Passes when |
 |---|---|---|---|
@@ -460,11 +460,11 @@ The program `i2c-bus` checks the [I²C bus](io/i2c-bus.md). The rows on `Wire` n
 | `no-answer` | Teensy | Run a transfer to an address no device answers at, then a read of the rotary sensor | The first ends with the missing answer as its error. The second works |
 | `probe` | Teensy | Run a transfer with neither part, once to the rotary sensor's address and once to an address no device answers at | The first ends without an error. The second ends with the missing answer |
 | `held-low` | bench | Hold SDA at GND with a wire for a moment while transfers run, then let go | The transfers end with an error or wait while SDA is held. Transfers work again once SDA is free |
-| `wire2-probe` | Teensy | Run a transfer with neither part on `Wire2`, once to the touch controller's address and once to an address no device answers at | The first ends without an error. The second ends with the missing answer |
-| `wire2-turns` | Teensy | Request a read of the touch controller's five touch bytes every driver tick, and a read of its first register each time the first read ends | Every request is followed by one run and one call of its done function, and no transfer ends with an error |
-| `wire2-repeat` | Teensy | Request a read three times before the bus starts it, then three times more while it runs | The read runs twice |
-| `wire2-wait-timeout` | Teensy | Block the bus's interrupt, read the touch controller's first register with `requestAndWait()`, then let the interrupt in and read it again | The first read returns `TIMED_OUT` once `WAIT_US` has passed, within a millisecond of it. The second read works |
-| `wire2-held-low` | bench | Request a read of the touch controller every driver tick, hold SCL on `Wire2` at GND with a wire for about a second, then let go | The reads end with the line held low as their error. Reads work again once SCL is free |
+| `touch-probe` | Teensy | Run a transfer with neither part on `Wire`, once to the touch controller's address and once to an address no device answers at | The first ends without an error. The second ends with the missing answer |
+| `touch-turns` | Teensy | Request a read of the touch controller's five touch bytes every driver tick, and a read of its first register each time the first read ends | Every request is followed by one run and one call of its done function, and no transfer ends with an error |
+| `touch-repeat` | Teensy | Request a read three times before the bus starts it, then three times more while it runs | The read runs twice |
+| `touch-wait-timeout` | Teensy | Block the bus's interrupt, read the touch controller's first register with `requestAndWait()`, then let the interrupt in and read it again | The first read returns `TIMED_OUT` once `WAIT_US` has passed, within a millisecond of it. The second read works |
+| `touch-held-low` | bench | Request a read of the touch controller every driver tick, hold SCL on `Wire` at GND with a wire for about a second, then let go | The reads end with the line held low as their error. Reads work again once SCL is free |
 
 ### Magnetic rotary sensor
 
@@ -642,7 +642,7 @@ The program `backlight` checks the [backlight driver](drivers/display.md#backlig
 | `levels` | computer | Set full brightness, then none, a quarter, the smallest share above none and the largest below full, then full again | Full brightness drives the pin low and none drives it high, both as a plain output. Every share between them hands the pin to its timer, high for the dark share at the nearest step of the period, and puts `analogWrite()`'s resolution back |
 | `range` | computer | Set a brightness above full | The pin and `brightness()` show what full brightness gives |
 | `screen-level` | computer | Set the screen's level at both ends of its range, in the middle, past both ends and as no number | The lowest level gives the [floor](host-screens.md#decisions) and never turns the backlight off, the highest gives full brightness, the levels between spread evenly, and a level outside the range gives its nearer end |
-| `registers` | Teensy | Begin the driver, set a quarter of full brightness, then full brightness and none | FlexPWM2.1 runs at the PWM frequency and holds channel A high for three quarters of its period, with the pin on the timer. Full brightness and none leave the pin a plain output, low and high |
+| `registers` | Teensy | Begin the driver, set a quarter of full brightness, then full brightness and none | FlexPWM2.3 runs at the PWM frequency and holds channel B high for three quarters of its period, with the pin on the timer. Full brightness and none leave the pin a plain output, low and high |
 | `dim` | bench | Fill the screen white while the pin is left alone, then step the backlight from full brightness down to dark in five steps | The screen dims at each step without flicker and is dark at the end |
 
 ### Touch
@@ -801,6 +801,7 @@ The program `lamps` checks the [lamps component](components/lamps.md). Its compu
 | `since` | computer | Date a pulse on a lamp and on a strip back by half a period, date a pulse ahead of now, date a fade back by half its time, and date a color back with `lasting()` after it | Each pulse dated back shows the color of half a period at once. The pulse dated ahead starts now. The fade shows half its way from the color the lamp showed when it began. The color ends where `lasting()` set its end |
 | `one-warning` | computer | Configure a section with lamps without a name, with a name taken, without LEDs, with LEDs past the section and with LEDs taken, named groups without a name, with a name taken and with unknown lamps, and a perimeter with two heights out of order | Each kind of mistake gives one warning, which names how many lamps, groups or heights it concerns and the first of them, and only the lamps and groups without a mistake are kept |
 | `brightness-held` | computer | Set both brightnesses, read them back, set them past both ends, then clear the lamps | Each reads back as set, held inside 0 to 1, and the clear sets both to 1 |
+| `no-room` | computer | Begin the lamps on a heap that refuses each of their arrays in turn, make every kind of call, then begin again with room | The first `begin()` returns false, `failed()` reports the lights without room, every group holds no lamps and `update()` shows nothing. The second one lights every lamp. A `begin()` with room takes the bytes `roomBytes()` gives |
 | `frames` | Teensy | Run effects on every group for a minute | `update()` hands on one frame per frame period, and no `show()` waits for the frame before |
 | `layout` | bench | Light each group and each named part in turn, with its name on the serial monitor | Each lights where the [lighting design](../parts/lighting/design.md#light-layout) places it, and nothing else lights |
 
@@ -1366,6 +1367,7 @@ The program `start-up` checks the [main program](general-design.md#main-program)
 |---|---|---|---|
 | `priorities` | Teensy | Begin the card, the audio, the display and the touch as the main task does and run `checkInterruptPriorities()`. Then set the display's interrupt to another priority and run it again | The first run finds every enabled interrupt at the priority the [interrupt table](general-design.md#interrupts) lists. The second finds the display's interrupt off its row |
 | `heap` | Teensy | Take a block with `malloc()` in the constructor of a static object, and a second block in the main task | Both blocks lie in RAM2, and they do not overlap |
+| `heap-spare` | Teensy | Run `checkHeapSpare()`, take small blocks until the heap has half of its spare room left, run it again, then give the blocks back and run it a third time | The first and the third run pass. The second gives a warning, `freeHeapBytes()` counts the blocks, and all of the room is free again afterwards |
 | `ram2-statics` | Teensy | Fill the host's and the game's static variables in RAM2 with a pattern, read `Presses::starved()` and restart | `starved()` read the pattern, so its counter lies in RAM2. After the restart `starved()` and `Presses::used()` give 0, while a mark in RAM2 outside those variables kept its value |
 | `layouts` | Teensy | Read every layout of the host as the start does, from the test card, which holds no layout, and print the time | Every layout reads without a mistake within the start's budget for them |
 
@@ -1525,7 +1527,7 @@ The program `event-injector` checks the [event injector](../../firmware/src/host
 | `no-queue` | computer | Begin the injector on an event queue that takes no further queue, then send an event | `begin()` returns false and the event answers that there is no queue |
 | `full` | computer | Send one event more than the injector's queue holds | The last answers that the queue is full, and the queue holds the others |
 | `pull` | computer | Pull two inputs up, down and off, then name an unknown input, an unknown pull and a missing pull, then let the input refuse | Each pull reaches the named input and answers `EVENT OK`. The others and the refused pull answer `EVENT FAIL` |
-| `pulls` | Teensy | On a Teensy with nothing on the drain beam's pin, the first sense line and the coils' trigger pins, send a flipper press, pull the drain beam, the sense line and an IR channel with build values up and down, then each off, then pull an IR channel without an entry | Each line answers `EVENT OK`. The press gives one `FLIPPER_BUTTON`, the beam's pull-up one `BALL_DRAINED`, the sense line's one `SOLENOID_HIT`, and the IR channel one `BALL_DETECTED` and on its pull-down one `BALL_RELEASED`. The other pulls give no event, and the channel without an entry answers `EVENT FAIL` |
+| `pulls` | Teensy | On a Teensy with nothing on the first sense line and the coils' trigger pins, send a flipper press, pull the drain beam, the sense line and an IR channel with build values up and down, then each off, then pull an IR channel without an entry | Each line answers `EVENT OK`. The press gives one `FLIPPER_BUTTON`, the beam's pull-up one `BALL_DRAINED` and its pull-down one `BALL_RELEASED`, the sense line's pull-up one `SOLENOID_HIT`, and the IR channel one `BALL_DETECTED` and on its pull-down one `BALL_RELEASED`. The other pulls give no event, and the channel without an entry answers `EVENT FAIL` |
 
 ### Live lights
 
