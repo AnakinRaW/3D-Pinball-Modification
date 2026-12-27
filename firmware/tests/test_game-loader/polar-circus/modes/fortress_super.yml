@@ -43,7 +43,7 @@ on:
     - "fort_super += 1000000 * (1 + crew_tried[5] + crew_done[5])"
     - "fort_hits += 1 + crew_combo[5]"
     - "timer.add fortress_super 3s"
-  "shot.whirlpool.collected":
+  "shot.sea_lion.collected":
     - "score += 100000"
     - "fort_super += 1000000 * (1 + crew_tried[7] + crew_done[7])"
     - "fort_hits += 1 + crew_combo[7]"

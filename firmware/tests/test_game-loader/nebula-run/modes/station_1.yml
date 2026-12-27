@@ -7,6 +7,6 @@ timers:
   open: 10s
 on:
   mode.station_1.started: [step = 0, light ramps red]
-  group.ramps.collected: [light target_r red, timer.restart open]
-  shot.target_r.collected: [step += 1, score += 1500000 * step, light ramps red]
-  timer.open.done: [unlight target_r, light ramps red]
+  group.ramps.collected: [light target_right red, timer.restart open]
+  shot.target_right.collected: [step += 1, score += 1500000 * step, light ramps red]
+  timer.open.done: [unlight target_right, light ramps red]

@@ -1,8 +1,8 @@
 #include "backlight.h"
+#include "core/pins.h"
 #include "logging/debug-log.h"
 #include <math.h>
 
-constexpr uint8_t PIN = 5;   // pin-assignment.md: Backlight
 /// The steps of the period that set() rounds to, as analogWrite() takes them at 12 bits.
 constexpr uint32_t DUTY_BITS = 12;
 constexpr uint32_t DUTY_STEPS = 1u << DUTY_BITS;
@@ -10,15 +10,15 @@ constexpr uint32_t DUTY_STEPS = 1u << DUTY_BITS;
 void Backlight::switchOff() {
     // The level goes into the pin's output first, so the pin shows high the moment pinMode() hands
     // it from the timer to the plain output.
-    digitalWriteFast(PIN, HIGH);
-    pinMode(PIN, OUTPUT);
+    digitalWriteFast(pins::BACKLIGHT, HIGH);
+    pinMode(pins::BACKLIGHT, OUTPUT);
 }
 
 bool Backlight::begin() {
     if (begun) {
         return true;
     }
-    analogWriteFrequency(PIN, float(PWM_HZ));
+    analogWriteFrequency(pins::BACKLIGHT, float(PWM_HZ));
     switchOff();
     percent = 0;
     begun = true;
@@ -51,8 +51,8 @@ void Backlight::set(uint8_t requested) {
         return;
     }
     if (percent == FULL_PERCENT) {
-        digitalWriteFast(PIN, LOW);
-        pinMode(PIN, OUTPUT);
+        digitalWriteFast(pins::BACKLIGHT, LOW);
+        pinMode(pins::BACKLIGHT, OUTPUT);
         return;
     }
     // A high pin turns the backlight off, so the timer holds the pin high for the share of the
@@ -63,7 +63,7 @@ void Backlight::set(uint8_t requested) {
     // interrupts off.
     noInterrupts();
     const uint32_t oldBits = analogWriteResolution(DUTY_BITS);
-    analogWrite(PIN, static_cast<int>(duty));   // duty is below DUTY_STEPS
+    analogWrite(pins::BACKLIGHT, static_cast<int>(duty));   // duty is below DUTY_STEPS
     analogWriteResolution(oldBits);
     interrupts();
 }

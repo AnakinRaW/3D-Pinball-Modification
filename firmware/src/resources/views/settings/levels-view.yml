@@ -2,15 +2,15 @@
 # as first and second. Three stack closer as top, middle and bottom, the last ending just above the
 # screen's bottom edge. The class builds the arrangement its count takes and fills the header's
 # title and each level's name, fill and value.
-widgets:
-  - type: sunburst_background
-    dim: true
-  - type: header
-    name: header
-    widgets:
-      - {type: header_button, name: back, symbol: left, on_press: back}
-  - {type: level, name: first, x: 8, y: 60, width: 304, on_press: first}
-  - {type: level, name: second, x: 8, y: 146, width: 304, on_press: second}
-  - {type: level, name: top, x: 8, y: 44, width: 304, on_press: first}
-  - {type: level, name: middle, x: 8, y: 109, width: 304, on_press: second}
-  - {type: level, name: bottom, x: 8, y: 174, width: 304, on_press: third}
+page:
+  - sunburst_background:
+      dim: true
+  - header:
+      name: header
+      children:
+        - header_button: {name: back, symbol: left, on_press: back}
+  - level: {name: first, x: 8, y: 60, width: 304, on_press: first}
+  - level: {name: second, x: 8, y: 146, width: 304, on_press: second}
+  - level: {name: top, x: 8, y: 44, width: 304, on_press: first}
+  - level: {name: middle, x: 8, y: 109, width: 304, on_press: second}
+  - level: {name: bottom, x: 8, y: 174, width: 304, on_press: third}

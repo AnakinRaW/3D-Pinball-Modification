@@ -1,8 +1,8 @@
 priority: 30
 group: desert
 title: Port Escape
-about: A ramp lights the spinner to escape. Every further ramp raises what the escape pays.
+about: A ramp lights the sea lion to escape. Every further ramp raises what the escape pays.
 on:
   mode.desert_2.started: [rescue_value = 3000000, light green amber, light red amber]
-  shot.green.hit | shot.red.hit: [rescue_value += 1000000, light spinner amber]
-  shot.spinner.collected: [score += rescue_value, complete]
+  shot.green.hit | shot.red.hit: [rescue_value += 1000000, light sea_lion amber]
+  shot.sea_lion.collected: [score += rescue_value, complete]

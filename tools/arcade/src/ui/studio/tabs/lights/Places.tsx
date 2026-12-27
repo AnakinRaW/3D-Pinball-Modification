@@ -8,7 +8,7 @@ import { useEffect, useRef, useState } from "preact/hooks";
 import { drawingPlaces, PLACED_STRIPS, placeLeds, placesText, type Anchor, type Places, type Run, type StripPlaces } from "../../../../model/led-places";
 import type { Strip } from "../../../../model/playfield";
 import type { Model, State } from "../../../../state";
-import { useChange } from "./StepProps";
+import { useChange } from "../../../use-change";
 
 const PLACES_PATH = "/led-places"; // where the dev server's writer takes the file, server/led-places.ts
 const MM = 10; // a point is kept to a tenth of a millimeter

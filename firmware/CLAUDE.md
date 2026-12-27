@@ -58,7 +58,7 @@ Code taken from another project and changed here stands beside the code that use
 - **No number without a name.** A constant names the design document, the model figure or the datasheet page it comes from.
 - **A constant is a `constexpr`, never a `#define`.** `#define` is kept for build switches such as `DEBUG` and for macros such as `DEBUG_LOG()`. A `constexpr` has a type and stays inside its file or class.
 - **Constants stand at the top.** A constant only one `.cpp` file uses stands right below its includes. A constant of a class's interface stands at the top of the class in its header.
-- **No pin number is typed into the code.** The pins come from one header generated from [`docs/pin-assignment.md`](../docs/pin-assignment.md), so the code and the allocation cannot disagree.
+- **No pin number is typed into the code.** The pins come from `src/core/pins.h`, which [`tools/pins.py`](tools/pins.py) generates from [`docs/pin-assignment.md`](../docs/pin-assignment.md) before every build, so the code and the allocation cannot disagree. A new signal of the table gets its constant in `tools/pins.py`, and the build fails without it.
 - **Only a driver touches its hardware.** Registers and pins belong to the driver that owns them, and everything above it goes through the driver's interface.
 - **A library is used through its API.** Code never reaches past a library into its internals, whether registers, private members or raw sectors. A problem is solved with the library's settings and its correct use first.
 - **ArduinoJson is included through [`src/core/json.h`](src/core/json.h)**, which holds its settings. Files that include it share its code, so a file that set it apart would break the others' documents.

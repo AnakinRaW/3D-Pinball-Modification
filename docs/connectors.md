@@ -30,7 +30,7 @@ The XH set is JST's XH series on 2.5 mm, or a copy of it. [`XH-JST.pdf`](datashe
 | Second port expander board | J-PE2-TEENSY, both ends | 5 | XH header | The board's lines to the Teensy, with its 3V3 and GND |
 | IR sensing | J-IR-PWR at the IR board | 2 | XH header | The power board's 5 V for the D24V5F3, which has no reverse-voltage protection. The latch keeps the pair the right way round |
 | | the D24V5F3 on the IR board | 4 | socket header | The module stays pluggable. On the bench the Teensy's 3V3 feeds the socket in its place |
-| | J-IR-TEENSY at the Teensy motherboard | 5 and 3 | XH header | The board's lines to the Teensy, with the Teensy's 3V3 and GND, in two housings |
+| | J-IR-TEENSY at the Teensy motherboard | 8 | pin header | The board's lines to the Teensy, with the Teensy's 3V3 and GND. A plug turned round reverses the isolator's supply. The mark at pin 1 of header and plug guards against that |
 | | J-IR-TEENSY at the isolator board | 8 | pin header | The cable ends in one Dupont housing, with each line on the pin of the same number as at the motherboard |
 | | the twelve sensor headers of one channel, such as J-IR-EXIT and J-IR-SCOOP | 3 each | pin header | 3.3 V, with no Teensy pin behind it. The stock sensors' cables end in Dupont plugs. A new sensor board's cable is soldered at the sensor |
 | | J-IR-INLANE-L and J-IR-INLANE-R, both ends | 4 each | pin header, angled at the QRE pair board | 3.3 V, with no Teensy pin behind it. One cable serves the two inlane sensors of a side |
@@ -42,9 +42,9 @@ The XH set is JST's XH series on 2.5 mm, or a copy of it. [`XH-JST.pdf`](datashe
 | | J-C4 of the scoop board | 2 | screw terminal | The scoop's coil, whose wires end bare |
 | | J-SENSE-TEENSY of the sense board, both ends | 5 | XH header | The three senses, the Teensy's 3V3 and GND. At the sense board the latch faces off the board |
 | | J-M | 4 | soldered into the sense board's edge pads, eyelets at the foil and the shells | 3.3 V. The series resistors sit between J-M and the Teensy |
-| Lighting, each of the two boards | J-AMBIENT-PWR, J-PLAYFIELD-PWR | 2 | screw terminal | The other end of J-LIGHT1 or J-LIGHT2. The board comes off |
+| Lighting, each of the two boards | J-LIGHT1-PWR, J-LIGHT2-PWR | 2 | screw terminal | The other end of J-LIGHT1 or J-LIGHT2. The board comes off |
 | | data from the Teensy, both ends | 3 | pin header | The board's three chains at 3.3 V. The board's ground comes over J-LIGHT1 or J-LIGHT2 |
-| | J-LA to J-LC on the ambient board, J-LD to J-LF on the playfield board | 3 each | pin header | 5 V with a whole chain's current. A plug turned round puts 5 V on the strip's GND. The mark on the 5 V side guards against that |
+| | J-LA to J-LC on lighting board 1, J-LD to J-LF on lighting board 2 | 3 each | pin header | 5 V with a whole chain's current. A plug turned round puts 5 V on the strip's GND. The mark on the 5 V side guards against that |
 | | segment to segment | 3 each | soldered | |
 | Audio | the DFR0954 on the Teensy motherboard | 2 × 6 | socket headers | DFRobot includes no header |
 | | the speaker | 2 | the DFR0954's speaker socket, the stock plug at the speaker | Polarity does not matter |
@@ -54,7 +54,7 @@ The XH set is JST's XH series on 2.5 mm, or a copy of it. [`XH-JST.pdf`](datashe
 | Magnetic rotary sensor | J-MB-ROTARY at the Teensy motherboard | 4 | XH header | 3.3 V and I²C. The module end keeps its Grove plug |
 | Display | J-DISP-PWR, the cable from J-DISP | 2 | XH header | The display board comes off |
 | | J-TOUCH, both ends | 3 | XH header | 3V3, SCL and SDA of the Teensy |
-| | J-MB-DISP-A to J-MB-DISP-C at the Teensy, J-DISP-1 to J-DISP-3 at the display board | 6, 5 and 3 at the Teensy, 5, 3 and 6 at the display board | XH header | A Teensy housing holds one group of pins, a display housing one row of A3, so the cable joins its ends by signal. as the [display design](parts/display/design.md#cable) gives |
+| | J-MB-DISP-A to J-MB-DISP-C at the Teensy, J-DISP-1 to J-DISP-3 at the display board | 6, 5 and 3 at the Teensy, 5, 3 and 6 at the display board | XH header | A Teensy housing holds one group of pins, a display housing one row of A3, so the cable joins its ends by signal, as the [display design](parts/display/design.md#cable) gives |
 | | the Adafruit 757 on the display board | 2 × 6 | socket headers | The 757 comes with two 6-pin headers |
 | | A3 on the display board | 2 × 10 | socket header | A3 stays pluggable |
 | | the flat flex cable, A3 to A4 | 20 | the FPC boards' sockets | The display comes off at A3's socket |
@@ -65,19 +65,19 @@ The XH set is JST's XH series on 2.5 mm, or a copy of it. [`XH-JST.pdf`](datashe
 | Contacts | J-PE-STORE, at the port expander board | 3 | pin header | The two floor foils' lines into the port expander's E pins and the wall foil's GND |
 | | J-PE-STANDUP and J-PE-BELLS, at the port expander board | 4 each | pin header | Two contact lines into the port expander's E pins, each with a GND pin beside it |
 | | J-PE-SPARE, at the port expander board | 2 | pin header | The free E-8 with a GND pin beside it, for a contact still to come |
-| | J-PE2-SPARE, at the second port expander board | 12 | pin header | The free E-11 to E-16, each with a GND pin beside it, for contacts still to come |
+| | J-PE2-SPARE, at the second port expander board | 12 | pin header | E-11 to E-16, each with a GND pin beside it. E-11 takes a hit target for tests on the bench, and E-12 to E-16 are free for contacts still to come |
 
 ## By pole count
 
 | Poles | Screw terminal | XH header | Pin header or socket header | Counterpart to a stock or module plug |
 |---|---|---|---|---|
 | 1 | | | 4 (J-MB-SERVO, J-SERVO-SIG, 2 J-SCOOP-TRIG) | |
-| 2 | 6 (J-IN, J-LIGHT1, J-LIGHT2, J-C4, J-AMBIENT-PWR, J-PLAYFIELD-PWR) | 12 (J-SOL, J-SCOOP, J-SERVO, J-MAIN, J-IR and J-DISP on the power board, J-COIL-PWR, J-SCOOP-PWR, J-SERVO-PWR, J-MB-PWR, J-DISP-PWR, J-IR-PWR) | 5 (J-PE-SWITCH, J-PE-SPARE, J-C1 to J-C3) | the toggle switch |
-| 3 | | 7 (J-TOUCH, J-MB-TOUCH, J-IR-TEENSY's second housing, 2 J-COIL-TEENSY, J-MB-DISP-C, J-DISP-2) | J-LA to J-LF, the IR board's 12 sensor headers of one channel, J-IR-BEAM at the carrier board, 4 lighting data, J-PE-STORE, the servo plug | |
+| 2 | 6 (J-IN, J-LIGHT1, J-LIGHT2, J-C4, J-LIGHT1-PWR, J-LIGHT2-PWR) | 12 (J-SOL, J-SCOOP, J-SERVO, J-MAIN, J-IR and J-DISP on the power board, J-COIL-PWR, J-SCOOP-PWR, J-SERVO-PWR, J-MB-PWR, J-DISP-PWR, J-IR-PWR) | 5 (J-PE-SWITCH, J-PE-SPARE, J-C1 to J-C3) | the toggle switch |
+| 3 | | 6 (J-TOUCH, J-MB-TOUCH, 2 J-COIL-TEENSY, J-MB-DISP-C, J-DISP-2) | J-LA to J-LF, the IR board's 12 sensor headers of one channel, J-IR-BEAM at the carrier board, 4 lighting data, J-PE-STORE, the servo plug | |
 | 4 | | 1 (J-MB-ROTARY) | 8 (J-IR-INLANE-L and J-IR-INLANE-R at both ends, J-PE-STANDUP, J-PE-BELLS, J-PE2-FLIPPER, the D24V5F3's socket) | the rotary sensor's Grove plug |
-| 5 | | 9 (2 J-SENSE-TEENSY, 2 J-PE-TEENSY, 2 J-PE2-TEENSY, J-IR-TEENSY's first housing, J-MB-DISP-B, J-DISP-1) | | |
+| 5 | | 8 (2 J-SENSE-TEENSY, 2 J-PE-TEENSY, 2 J-PE2-TEENSY, J-MB-DISP-B, J-DISP-1) | | |
 | 6 | | 2 (J-MB-DISP-A, J-DISP-3) | 4 socket headers, two for the Adafruit 757 and two for the DFR0954 | |
-| 8 | | | 1 (J-IR-TEENSY at the isolator board) | |
+| 8 | | | 2 (J-IR-TEENSY at the motherboard and at the isolator board) | |
 | 12 | | | 1 (J-PE2-SPARE, 2 × 6) | |
 | 20 | | | 1 socket header, 2 × 10, for A3 | the sockets of A3 and A4 for the flat flex cable |
 | 24 | | | 2 socket headers for the Teensy | |

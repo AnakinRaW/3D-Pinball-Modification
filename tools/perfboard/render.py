@@ -832,6 +832,9 @@ def connector_labels(o, V, frame):
         else:
             o.append(f'<line x1="{min(xs) - 6:.1f}" y1="{rule:.1f}" x2="{max(xs) + 6:.1f}" '
                      f'y2="{rule:.1f}" stroke="#999999" stroke-width="1"/>')
+        if getattr(V_.L, "upright", False):
+            # the name turns level beside the board, so it runs away from its pins' names
+            tx, anchor = cx, "end" if up else "start"
         o.append(d.text(tx, ty, title, size=12, fill="#333333", anchor=anchor))
 
 
@@ -1263,7 +1266,7 @@ def _stand_up(o_top, o_bot, width):
     and set beside each other under their headings. Returns the two sides, the drawing's width
     and the lowest point they reach."""
     heads = ("Top side", "Bottom side, turned over")
-    sides, x, bottom = [], 30, 0
+    sides, x, bottom = [], 80, 0
     for o, head in zip((o_top, o_bot), heads):
         body = [e for e in o if not (e.startswith("<text") and e.endswith(f">{head}</text>"))]
         # the extent once turned: an element's width becomes its height and the other way round

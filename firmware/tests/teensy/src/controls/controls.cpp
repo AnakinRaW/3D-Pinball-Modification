@@ -7,7 +7,7 @@
 //   flips     slow flips give one TOGGLE_SWITCHED each, and fast flips end on the position the
 //             switch rests in (asks at the bench)
 //
-// Wiring: the port expander board on Wire and on INT, as pin-assignment.md gives it. position and
+// Wiring: the port expander board on Wire2 and on INT, as pin-assignment.md gives it. position and
 // flips need the stock toggle switch on E-3 and GND of the port expander board, as the controls
 // design wires it. A test without an answer at the MCP23008's address skips. The shared driver
 // publishes into the firmware's events, which this program reads.
@@ -42,8 +42,8 @@ static bool ready() {
     if (begun) {
         return true;
     }
-    if (io::wireBus.requestAndWait(probe) != 0) {
-        test::skip("no MCP23008 answers at 0x20 on Wire");
+    if (io::wire2Bus.requestAndWait(probe) != 0) {
+        test::skip("no MCP23008 answers at 0x20 on Wire2");
         return false;
     }
     begun = toggleSwitch.begin();
@@ -102,12 +102,13 @@ static void testAtRest() {
         return;
     }
     // The switch has rested, so no change waits that this read could take from the driver.
-    if (io::wireBus.requestAndWait(readGpio) != 0) {
+    if (io::wire2Bus.requestAndWait(readGpio) != 0) {
         test::fail("the read of GPIO failed", "a working read");
         return;
     }
     // The switch closes E-3 to ground in position 1.
-    const uint8_t fromGpio = (gpioByte & ToggleSwitch::PIN) == 0 ? 1 : 0;
+    const uint8_t fromGpio =
+        (gpioByte & io::PortExpander::maskOf(SwitchPins{}.toggle)) == 0 ? 1 : 0;
     if (toggleSwitch.position() != fromGpio) {
         char seen[TEXT];
         snprintf(seen, sizeof seen, "position() %u, GPIO 0x%02x", toggleSwitch.position(),

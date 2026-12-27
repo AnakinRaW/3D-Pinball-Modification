@@ -4,45 +4,45 @@
 # the card, shows the empty line for a game without a card, and skips the back button over a running
 # game, where the close button at the right edge leads back into the game. Outside a game the trophy
 # at the right edge opens the game's high scores.
-widgets:
-  - type: sunburst_background
-    dim: true
-  - type: header
-    title: RULES
-    widgets:
-      - {type: header_button, name: back, symbol: left, on_press: back}
-      - {type: header_button, name: close, side: right, text: "", on_press: back}
-      - {type: header_button, name: lists, side: right, symbol: trophy, font: text_bold, on_press: lists}
-  - type: scroll_list
-    y: 46
-    height: 194
-    widgets:
-      - type: rect
-        name: card
-        color: cream
-        radius: 10
-        border_width: 2
-        border_color: frame
-        width: 100%
-        padding: [10, 8, 10, 10]
-        widgets:
-          - type: stack
+page:
+  - sunburst_background:
+      dim: true
+  - header:
+      title: RULES
+      children:
+        - header_button: {name: back, symbol: left, on_press: back}
+        - header_button: {name: close, side: right, text: "", on_press: back}
+        - header_button: {name: lists, side: right, symbol: trophy, font: text_bold, on_press: lists}
+  - scroll_list:
+      y: 46
+      height: 194
+      children:
+        - rect:
+            name: card
+            color: cream
+            radius: 10
+            border_width: 2
+            border_color: frame
             width: 100%
-            gap: 8
-            widgets:
-              - {type: label, name: heading, font: display, size: 9, color: shadow, width: 100%, text_align: center}
-              - {type: label, name: empty, text: This game has no rule card., font: text, size: 14, color: shadow, width: 100%, text_align: center}
-              - type: stack
-                name: line
-                repeat: lines
-                flow: row
-                width: 100%
-                gap: 8
-                widgets:
-                  - {type: rect, width: 12, height: 12, radius: 6, color: gold, border_width: 2, border_color: shadow, margin: [5, 4, 5, 0]}
-                  - type: stack
-                    width: 100%
-                    grow: 1
-                    widgets:
-                      - {type: label, name: title, font: text_bold, size: 16, color: frame, width: 100%}
-                      - {type: label, name: text, font: text, size: 14, color: on_gold, width: 100%, wrap: true}
+            padding: [10, 8, 10, 10]
+            children:
+              - stack:
+                  width: 100%
+                  gap: 8
+                  children:
+                    - label: {name: heading, font: display, size: 9, color: shadow, width: 100%, text_align: center}
+                    - label: {name: empty, text: This game has no rule card., font: text, size: 14, color: shadow, width: 100%, text_align: center}
+                    - stack:
+                        name: line
+                        repeat: lines
+                        flow: row
+                        width: 100%
+                        gap: 8
+                        children:
+                          - rect: {width: 12, height: 12, radius: 6, color: gold, border_width: 2, border_color: shadow, margin: [5, 4, 5, 0]}
+                          - stack:
+                              width: 100%
+                              grow: 1
+                              children:
+                                - label: {name: title, font: text_bold, size: 16, color: frame, width: 100%}
+                                - label: {name: text, font: text, size: 14, color: on_gold, width: 100%, wrap: true}

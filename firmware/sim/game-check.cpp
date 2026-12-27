@@ -11,6 +11,7 @@
 #include <new>
 #include <string>
 #include <vector>
+#include "components/config-settings-targets.h"
 #include "components/file-system.h"
 #include "components/rotating-sea-lion.h"
 #include "components/screen.h"
@@ -224,6 +225,7 @@ val object(const GameDefinition& d, const GameDefinition::Object& o) {
     out.set("toLine", text(o.toLine));
     out.set("repeat", o.repeat);
     out.set("flag", o.flag);
+    out.set("machine", o.machine);
     out.set("event", text(o.event));
     out.set("lamp", text(o.lamp));
     out.set("order", std::string(GameKeys::ORDER_NAMES[uint8_t(o.order)]));
@@ -436,6 +438,20 @@ Machine& gameMachine() {
     return machine;
 }
 
+/// Gets the highest number of the bells and of the targets that the hit targets of the machine
+/// config setUp() read name.
+HitNumbers machineHitNumbers() {
+    const HitTargets::Settings s =
+        hitTargetSettings(simulatorConfig(), switchPins(simulatorConfig()));
+    HitNumbers n{0, 0};
+    for (uint8_t i = 0; i < s.count; ++i) {
+        const HitTargets::Target& t = s.targets[i];
+        uint8_t& high = t.type == EventType::BELL_HIT ? n.bells : n.targets;
+        high = t.number > high ? t.number : high;
+    }
+    return n;
+}
+
 /// Reads a game from its files as the firmware reads /games/<id> on the card, and checks it.
 ///
 /// @param id         The game's folder, such as "star-hunt".
@@ -450,7 +466,7 @@ Machine& gameMachine() {
 val checkGame(std::string id, val gameFiles) {
     Machine& machine = gameMachine();
     static GameLoader loader(files, {entries, treeText, fileRoom, textRoom}, nullptr, &viewFiles(),
-                             machine.lights);
+                             machine.lights, &simulatorShots());
     static const bool mounted = service.mount();
     (void)mounted;
     card.files.clear();
@@ -478,6 +494,7 @@ val checkGame(std::string id, val gameFiles) {
             gameFileList[i] = GameFile{names[i].c_str(), contents[i].c_str()};
         }
         problems.severity = "warning";
+        analysis.hitNumbers(machineHitNumbers());
         analysis.analyse(*engine, gameFileList.data(), gameFileList.size(), problems);
     }
     val out = val::object();
@@ -609,6 +626,7 @@ val playSetup(std::string id, val gameFiles, uint32_t runs, uint32_t seed, val c
         play->~RandomPlay();
     }
     play = new (playRoom) RandomPlay(*engine, gameMachine(), clock);
+    play->hitNumbers(machineHitNumbers());
     const uint32_t clockUs = GPT2_CNT;
     const uint32_t clockMs = fakeMillis;
     FileSystemAccess::use(files, engine->id());

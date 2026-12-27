@@ -79,7 +79,7 @@ static IntervalTimer irTimer;
 // Each phase runs the IR driver's read block on LPSPI4: 16 transfers of 24 clocks at 1.35 MHz,
 // each started by the receive interrupt of the one before, at the IR's priority 64. No converter
 // is attached, so the data is junk, but the interrupts come at the real rate. Only pins 11 to 13
-// are given to LPSPI4. Pin 10, its chip select, carries LED chain F. IR_SPI=0 builds the test
+// are given to LPSPI4. Pin 10, its chip select, carries LED chain E. IR_SPI=0 builds the test
 // without the conversions, for the comparison.
 #ifndef IR_SPI
 #define IR_SPI 1

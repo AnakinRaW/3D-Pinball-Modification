@@ -284,7 +284,7 @@ MODEL.net("Servo signal, servo side",
                  src="design.md, U1 takes its 5 V at J-SERVO-PWR, and OE on ground keeps its output on"),
           reads("the SER0049's signal input through R2", src="design.md, R2 between U1 and the servo"))
 
-MODEL.owns("FlexPWM1.1", "PWMServoT4, this repository's copy of PWMServo, sets the submodule to a 20 ms frame and "
+MODEL.owns("FlexPWM1.0", "PWMServoT4, this repository's copy of PWMServo, sets the submodule to a 20 ms frame and "
                          "sets no pulse through its VAL0, docs/firmware/drivers/servo.md")
 MODEL.draws(pool="device monitor")   # a timer that has not taken the no-pulse setting in attach()
 MODEL.draws(pool="driver tick")      # the step that moves the pulse at the config's speed

@@ -10,12 +10,12 @@ lamps:
 accruals:
   parade_j: {events: [shot.green.hit, shot.blue.hit, shot.red.hit, shot.scoop.hit], repeat: true}
 sequences:
-  parade_super: {events: [accrual.parade_j.done, shot.whirlpool.hit], within: 30s, repeat: true}
+  parade_super: {events: [accrual.parade_j.done, shot.sea_lion.hit], within: 30s, repeat: true}
 steps:
   - {text: "Shoot the blue or the red ramp four times to raise the flags.", shots: [blue, red]}
   - {text: "The red ramp then starts the parade with a second ball.", shots: [red]}
   - {text: "Each ramp and the scoop are a jackpot of 750,000. Collect all four.", shots: [jackpots], object: parade_j}
-  - {text: "The sea lion then pays the super jackpot within {parade_super.time} and the parade token.", shots: [whirlpool], object: parade_super}
+  - {text: "The sea lion then pays the super jackpot within {parade_super.time} and the parade token.", shots: [sea_lion], object: parade_super}
 on:
   mode.parade.started: ball.add
   accrual.parade_j.advanced: score += 750000

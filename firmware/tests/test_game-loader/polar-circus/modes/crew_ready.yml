@@ -45,8 +45,8 @@ on:
     - "start mission"
     - "stop"
   "mode.crew_ready.started{crew_done[7] == 0}":
-    - "light whirlpool green"
-  "shot.whirlpool.collected":
+    - "light sea_lion green"
+  "shot.sea_lion.collected":
     - "hero = 7"
     - "start mission"
     - "stop"

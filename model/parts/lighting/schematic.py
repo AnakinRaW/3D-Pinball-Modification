@@ -1,11 +1,11 @@
 """The two lighting boards, pin by pin. figures.py loads this file, and the checks of
 docs/parts/lighting/ read it from there.
 
-Both boards carry the same parts and the same wiring. The ambient board drives chains A to C, the
-playfield board chains D to F.
+Both boards carry the same parts and the same wiring. Lighting board 1 drives chains A to C, lighting
+board 2 chains D to F.
 
-Connector pin orders: J-AMBIENT-TEENSY and J-PLAYFIELD-TEENSY carry the board's first to third
-chain on pins 1 to 3. J-AMBIENT-PWR and J-PLAYFIELD-PWR, screw terminals, carry 5 V on pin 1 and GND
+Connector pin orders: J-LIGHT1-TEENSY and J-LIGHT2-TEENSY carry the board's first to third
+chain on pins 1 to 3. J-LIGHT1-PWR and J-LIGHT2-PWR, screw terminals, carry 5 V on pin 1 and GND
 on pin 2. Each of J-LA to J-LF, a pin header, carries 5 V on pin 1, the chain's data on pin 2 and
 GND on pin 3.
 
@@ -49,5 +49,5 @@ def lighting_board(name, title, chains):
     return b
 
 
-AMBIENT = lighting_board("ambient", "Ambient board", "ABC")
-PLAYFIELD = lighting_board("playfield", "Playfield board", "DEF")
+LIGHT1 = lighting_board("light1", "Lighting board 1", "ABC")
+LIGHT2 = lighting_board("light2", "Lighting board 2", "DEF")

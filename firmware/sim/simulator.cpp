@@ -56,6 +56,7 @@ ConfigService configService(configCard);
 FileSystem configFiles(configService);
 Config config(configFiles);
 LampConfig lampConfig;   // the lamps' settings, which point into it
+MachineShots machineShots;   // the shots the machine config offers every game
 
 constexpr uint32_t US_PER_MS = 1000;   // one pass of the main loop advances the clock by 1 ms
 
@@ -162,6 +163,7 @@ bool setUp(std::string yaml) {
     }
     config.begin();
     lampSettings(config, lampConfig);
+    machineShotSettings(config, machineShots);
     lightingSetup = lightingSettings(config, lampConfig.settings);
     lighting.configure(lightingSetup);
     if (!lighting.begin()) {
@@ -225,11 +227,17 @@ uint8_t capBrightness() {
     return lighting.brightness();
 }
 
+// Gets the brightness the last frame left for the ambient lights, 255 where the cap held back
+// nothing.
+uint8_t ambientLimit() {
+    return lamps.ambientLimit();
+}
+
 val profile() {
     const Profile& p = lighting.profile();
     val out = val::object();
     out.set("perimeterStep", p.perimeterStep);
-    out.set("ambientMax", p.ambientMax);
+    out.set("ambientWhite", p.ambientWhite);
     out.set("playfieldMax", p.playfieldMax);
     out.set("capMa", p.capMa);
     return out;
@@ -375,6 +383,10 @@ Lamps& simulatorLamps() {
     return lamps;
 }
 
+const MachineShots& simulatorShots() {
+    return machineShots;
+}
+
 EMSCRIPTEN_BINDINGS(simulator) {
     emscripten::function("showLoad", &showLoad);
     emscripten::function("showStart", &showStart);
@@ -390,6 +402,7 @@ EMSCRIPTEN_BINDINGS(simulator) {
     emscripten::function("nowMs", &nowMs);
     emscripten::function("chain", &chain);
     emscripten::function("capBrightness", &capBrightness);
+    emscripten::function("ambientLimit", &ambientLimit);
     emscripten::function("profile", &profile);
     emscripten::function("effect", &effect);
     emscripten::function("removeLayer", &removeLayer);

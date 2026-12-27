@@ -1,7 +1,7 @@
 priority: 44
-title: Super Spinner
+title: Super Sea lion
 about: For twenty seconds every degree the sea lion turns scores ten times as much.
 timeout: 20s
 on:
-  mode.spin.started: light spinner amber
+  mode.spin.started: light sea_lion amber
   sea_lion_shot: [super_spin += abs(event.value), score += 100 * abs(event.value)]

@@ -127,16 +127,16 @@ on:
     - "score += 50000 * (1 + harpoon_x2[6])"
     - "bonus += 5000"
     - "timer.restart window"
-  "shot.whirlpool.hit{timer.window.running and balls.in_play == 1 and combo_ball[7] == 1 and not mode.super.running}":
+  "shot.sea_lion.hit{timer.window.running and balls.in_play == 1 and combo_ball[7] == 1 and not mode.super.running}":
     - "super_hero = 7"
     - "start super"
-  "shot.whirlpool.hit{timer.window.running and balls.in_play == 1}":
+  "shot.sea_lion.hit{timer.window.running and balls.in_play == 1}":
     - "crew_combo[7] = min(2, crew_combo[7] + 1)"
     - "combo_ball[7] += 1"
     - "combos_ball += 1"
     - "score += 500000 * count(crew_combo)"
     - "bonus += 150000"
-  "shot.whirlpool.hit":
+  "shot.sea_lion.hit":
     - "score += 50000 * (1 + harpoon_x2[7])"
     - "bonus += 5000"
     - "timer.restart window"

@@ -6,6 +6,7 @@
 //   full-queue  a part that changes while the queue is full is reported once it has room
 //   source      faultDevice() and faultPart() give back what faultSource() packed
 //   watches     watches() names the devices a source reports on, and no other
+//   left-out    lacks() names the devices leaveOut() took, and no other
 //   log-line    logFault() writes a failed part as a warning with its device, part and code, a
 //               recovered part as a line of the level INFO, and nothing for another event
 //
@@ -127,6 +128,16 @@ static void testWatches() {
     TEST_ASSERT_FALSE(rig.monitor.watches(Device::AMPLIFIER));
 }
 
+static void testLeftOut() {
+    Rig rig;
+    TEST_ASSERT_FALSE(rig.monitor.lacks(Device::TOGGLE_SWITCH));
+    rig.monitor.leaveOut(Device::TOGGLE_SWITCH);
+    rig.monitor.leaveOut(Device::HIT_TARGETS);
+    TEST_ASSERT_TRUE(rig.monitor.lacks(Device::TOGGLE_SWITCH));
+    TEST_ASSERT_TRUE(rig.monitor.lacks(Device::HIT_TARGETS));
+    TEST_ASSERT_FALSE(rig.monitor.lacks(Device::CONTACTS));
+}
+
 static void testChanges() {
     Rig rig;
     FakeSource sensor;
@@ -221,6 +232,7 @@ int main() {
     RUN_TEST(testFullQueue);
     RUN_TEST(testSource);
     RUN_TEST(testWatches);
+    RUN_TEST(testLeftOut);
     RUN_TEST(testLogLine);
     return UNITY_END();
 }

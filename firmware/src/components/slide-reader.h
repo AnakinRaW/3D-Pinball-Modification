@@ -3,16 +3,18 @@
 // kinds and keys are the rules the file follows, from which the Arcade writes the JSON Schema of
 // its editor.
 //
-//   widgets:
-//     - type: card                 # a kind of KINDS
-//       name: card                 # found by this name
-//       tone: fault
-//       title: 2 FAULTS AT START
-//       width: 292                 # pixels, a share such as 100%, or content
-//       h_align: center            # left, center, right or stretch
-//       margin: [0, 8]             # from the edges it aligns to: left and right, top and bottom
-//       widgets:                   # a rect, a stack, a card or a backdrop holds widgets
-//         - {type: label, text: "Score {score}", font: display, size: 20, color: gold}
+//   page:
+//     - card:                        # a kind of KINDS, which holds the widget's keys
+//         name: card                 # found by this name
+//         tone: fault
+//         title: 2 FAULTS AT START
+//         width: 292                 # pixels, a share such as 100%, or content
+//         h_align: center            # left, center, right or stretch
+//         margin: [0, 8]             # from the edges it aligns to: left and right, top and bottom
+//         children:                  # a rect, a stack, a card or a backdrop holds widgets
+//           - label: {text: "Score {score}", font: display, size: 20, color: gold}
+//
+// A template holds its one widget under template in place of the list under page.
 //
 // Design: docs/firmware/game-files.md, Screen.
 #pragma once
@@ -41,7 +43,7 @@ public:
         FONT_SIZE,     // one of the sizes of the widget's font, in pixels
         SPACING,       // pixels from min to max for all four sides, or a list of two or four
         FILES,         // a list of picture files
-        WIDGETS,       // a list of widgets inside this one
+        CHILDREN,      // a list of widgets inside this one
         ANIMATION,     // a section of ANIMATION_KEYS
         TRANSITIONS,   // a section of animations, each under the name its view starts it by
         STATES,        // a section of the widget's keys for each state of STATE_NAMES
@@ -121,9 +123,10 @@ public:
         ~Templates() = default;
     };
 
-    /// How deep widgets lie inside widgets, the top included. Each widget takes a section and its
-    /// widgets a list, so a tree's levels beside its top hold this many.
-    static constexpr uint8_t DEPTH = (YamlTree::LEVELS - 1) / 2;
+    /// How deep widgets lie inside widgets, the top included. Each widget takes the entry of a
+    /// list, the section of its kind and the list of its children, so a tree's levels beside its
+    /// top and the page's list hold this many.
+    static constexpr uint8_t DEPTH = (YamlTree::LEVELS - 2) / 3;
 
     /// Fills @p layout from the tree of a file, in place of what it held.
     ///

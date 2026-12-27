@@ -218,14 +218,14 @@
 <rect x="424.5" y="724.4" width="48.6" height="18.2" rx="9.1" fill="#d5d9de" stroke="#9aa0a8" stroke-width="1" transform="rotate(90.0 448.8 733.5)"/>
 <rect x="457.5" y="724.4" width="48.6" height="18.2" rx="9.1" fill="#d5d9de" stroke="#9aa0a8" stroke-width="1" transform="rotate(90.0 481.8 733.5)"/>
 <rect x="490.5" y="724.4" width="48.6" height="18.2" rx="9.1" fill="#d5d9de" stroke="#9aa0a8" stroke-width="1" transform="rotate(90.0 514.8 733.5)"/>
-<rect x="429.9" y="412.9" width="37.7" height="46.8" rx="1" fill="#1a1a1a" stroke="#4d4d4d" stroke-width="1"/>
-<circle cx="448.8" cy="426.0" r="6.8" fill="#5a2a2a" stroke="#2a2a2a" stroke-width="1"/>
-<circle cx="448.8" cy="446.6" r="6.8" fill="#5a2a2a" stroke="#2a2a2a" stroke-width="1"/>
-<path d="M467.6 412.9h-9.1L467.6 422.0Z" fill="#ffffff" stroke="#4d4d4d" stroke-width="1"/>
-<rect x="429.9" y="611.0" width="37.7" height="46.8" rx="1" fill="#1a1a1a" stroke="#4d4d4d" stroke-width="1"/>
-<circle cx="448.8" cy="624.1" r="6.8" fill="#5a2a2a" stroke="#2a2a2a" stroke-width="1"/>
-<circle cx="448.8" cy="644.7" r="6.8" fill="#5a2a2a" stroke="#2a2a2a" stroke-width="1"/>
-<path d="M467.6 611.0h-9.1L467.6 620.1Z" fill="#ffffff" stroke="#4d4d4d" stroke-width="1"/>
+<rect x="429.9" y="412.9" width="37.7" height="46.8" rx="1.0" fill="#1a1a1a" stroke="#4d4d4d" stroke-width="1"/>
+<rect x="433.2" y="417.1" width="31.2" height="17.8" rx="1.3" fill="#b9a7d6" stroke="#efe9f8" stroke-width="1"/>
+<rect x="433.2" y="437.7" width="31.2" height="17.8" rx="1.3" fill="#4a5563" stroke="#a9b3bf" stroke-width="1"/>
+<path d="M467.6 412.9L461.1 412.9L467.6 419.4Z" fill="#ffffff" stroke="#4d4d4d" stroke-width="1"/>
+<rect x="429.9" y="611.0" width="37.7" height="46.8" rx="1.0" fill="#1a1a1a" stroke="#4d4d4d" stroke-width="1"/>
+<rect x="433.2" y="615.2" width="31.2" height="17.8" rx="1.3" fill="#b9a7d6" stroke="#efe9f8" stroke-width="1"/>
+<rect x="433.2" y="635.8" width="31.2" height="17.8" rx="1.3" fill="#4a5563" stroke="#a9b3bf" stroke-width="1"/>
+<path d="M467.6 611.0L461.1 611.0L467.6 617.5Z" fill="#ffffff" stroke="#4d4d4d" stroke-width="1"/>
 <circle cx="415.8" cy="750.0" r="10.4" fill="#d5d9de" stroke="#808080" stroke-width="2.2"/>
 <circle cx="448.8" cy="750.0" r="10.4" fill="#d5d9de" stroke="#f1c40f" stroke-width="2.2"/>
 <circle cx="481.8" cy="750.0" r="10.4" fill="#d5d9de" stroke="#3cbf4e" stroke-width="2.2"/>
@@ -238,10 +238,10 @@
 <text x="481.8" y="753.4" text-anchor="middle" font-size="9.5" font-weight="700" fill="#1f7a33" stroke="#ffffff" stroke-width="3.4" paint-order="stroke">CH8</text>
 <rect x="503.1" y="744.1" width="23.4" height="11.8" rx="2" fill="#ffffff"/>
 <text x="514.8" y="753.4" text-anchor="middle" font-size="9.5" font-weight="700" fill="#1f7a33" stroke="#ffffff" stroke-width="3.4" paint-order="stroke">CH7</text>
-<rect x="439.3" y="428.4" width="19.0" height="15.9" rx="3" fill="#ffffff" fill-opacity="0.92" stroke="#6b6b6b" stroke-width="0.8"/>
-<text x="448.8" y="439.7" text-anchor="middle" font-size="9.5" font-weight="700" fill="#1a1a1a">U4</text>
-<rect x="439.3" y="626.5" width="19.0" height="15.9" rx="3" fill="#ffffff" fill-opacity="0.92" stroke="#6b6b6b" stroke-width="0.8"/>
-<text x="448.8" y="637.8" text-anchor="middle" font-size="9.5" font-weight="700" fill="#1a1a1a">U5</text>
+<rect x="439.3" y="394.0" width="19.0" height="15.9" rx="3" fill="#ffffff" fill-opacity="0.92" stroke="#6b6b6b" stroke-width="0.8"/>
+<text x="448.8" y="405.4" text-anchor="middle" font-size="9.5" font-weight="700" fill="#1a1a1a">U4</text>
+<rect x="439.3" y="592.1" width="19.0" height="15.9" rx="3" fill="#ffffff" fill-opacity="0.92" stroke="#6b6b6b" stroke-width="0.8"/>
+<text x="448.8" y="603.5" text-anchor="middle" font-size="9.5" font-weight="700" fill="#1a1a1a">U5</text>
 <text x="481.8" y="406.6" text-anchor="middle" font-size="9.5" font-weight="700" fill="#1a1a1a" stroke="#ffffff" stroke-width="2.6" paint-order="stroke">A</text>
 <text x="415.8" y="406.6" text-anchor="middle" font-size="9.5" font-weight="700" fill="#1a1a1a" stroke="#ffffff" stroke-width="2.6" paint-order="stroke">K</text>
 <text x="415.8" y="472.6" text-anchor="middle" font-size="9.5" font-weight="700" fill="#1a1a1a" stroke="#ffffff" stroke-width="2.6" paint-order="stroke">C</text>
@@ -449,17 +449,17 @@
 <circle cx="514.8" cy="1313.4" r="11.7" fill="#e9dcb4" stroke="#b8963a" stroke-width="1.2"/>
 <circle cx="514.8" cy="1313.4" r="4.5" fill="#ffffff"/>
 <g opacity="0.22">
-<rect data-svgcheck="a part on the other side, faint under the copper" x="429.9" y="1603.7" width="37.7" height="46.8" rx="1" fill="#1a1a1a" stroke="#4d4d4d" stroke-width="1"/>
-<circle data-svgcheck="a part on the other side, faint under the copper" cx="448.8" cy="1616.8" r="6.8" fill="#5a2a2a" stroke="#2a2a2a" stroke-width="1"/>
-<circle data-svgcheck="a part on the other side, faint under the copper" cx="448.8" cy="1637.4" r="6.8" fill="#5a2a2a" stroke="#2a2a2a" stroke-width="1"/>
-<path data-svgcheck="a part on the other side, faint under the copper" d="M467.6 1650.5h-9.1L467.6 1641.4Z" fill="#ffffff" stroke="#4d4d4d" stroke-width="1"/>
+<rect data-svgcheck="a part on the other side, faint under the copper" x="429.9" y="1603.7" width="37.7" height="46.8" rx="1.0" fill="#1a1a1a" stroke="#4d4d4d" stroke-width="1"/>
+<rect data-svgcheck="a part on the other side, faint under the copper" x="433.2" y="1628.5" width="31.2" height="17.8" rx="1.3" fill="#b9a7d6" stroke="#efe9f8" stroke-width="1"/>
+<rect data-svgcheck="a part on the other side, faint under the copper" x="433.2" y="1607.9" width="31.2" height="17.8" rx="1.3" fill="#4a5563" stroke="#a9b3bf" stroke-width="1"/>
+<path data-svgcheck="a part on the other side, faint under the copper" d="M467.6 1650.5L461.1 1650.5L467.6 1644.0Z" fill="#ffffff" stroke="#4d4d4d" stroke-width="1"/>
 </g>
 <rect x="429.9" y="1603.7" width="37.7" height="46.8" rx="3" fill="#8a6d0b" fill-opacity="0.10" stroke="#8a6d0b" stroke-opacity="0.55" stroke-width="1.2" stroke-dasharray="4 3" data-svgcheck="the outline of a part on the other side, under the copper"/>
 <g opacity="0.22">
-<rect data-svgcheck="a part on the other side, faint under the copper" x="429.9" y="1405.6" width="37.7" height="46.8" rx="1" fill="#1a1a1a" stroke="#4d4d4d" stroke-width="1"/>
-<circle data-svgcheck="a part on the other side, faint under the copper" cx="448.8" cy="1418.7" r="6.8" fill="#5a2a2a" stroke="#2a2a2a" stroke-width="1"/>
-<circle data-svgcheck="a part on the other side, faint under the copper" cx="448.8" cy="1439.3" r="6.8" fill="#5a2a2a" stroke="#2a2a2a" stroke-width="1"/>
-<path data-svgcheck="a part on the other side, faint under the copper" d="M467.6 1452.4h-9.1L467.6 1443.3Z" fill="#ffffff" stroke="#4d4d4d" stroke-width="1"/>
+<rect data-svgcheck="a part on the other side, faint under the copper" x="429.9" y="1405.6" width="37.7" height="46.8" rx="1.0" fill="#1a1a1a" stroke="#4d4d4d" stroke-width="1"/>
+<rect data-svgcheck="a part on the other side, faint under the copper" x="433.2" y="1430.4" width="31.2" height="17.8" rx="1.3" fill="#b9a7d6" stroke="#efe9f8" stroke-width="1"/>
+<rect data-svgcheck="a part on the other side, faint under the copper" x="433.2" y="1409.8" width="31.2" height="17.8" rx="1.3" fill="#4a5563" stroke="#a9b3bf" stroke-width="1"/>
+<path data-svgcheck="a part on the other side, faint under the copper" d="M467.6 1452.4L461.1 1452.4L467.6 1445.9Z" fill="#ffffff" stroke="#4d4d4d" stroke-width="1"/>
 </g>
 <rect x="429.9" y="1405.6" width="37.7" height="46.8" rx="3" fill="#8a6d0b" fill-opacity="0.10" stroke="#8a6d0b" stroke-opacity="0.55" stroke-width="1.2" stroke-dasharray="4 3" data-svgcheck="the outline of a part on the other side, under the copper"/>
 <line x1="448.8" y1="1643.6" x2="448.8" y2="1346.4" stroke="#f1c40f" stroke-opacity="0.45" stroke-width="19.5" stroke-linecap="round"/>

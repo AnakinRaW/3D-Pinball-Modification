@@ -3,15 +3,15 @@ runs: play
 title: Tidewater
 about: Raise the five skulls, sail the chapters, stack the multiballs and hoard the gold.
 counters:
-  map_c: {events: shot.in_3.hit, target: 3, repeat: true}
+  map_c: {events: shot.inlane_3.hit, target: 3, repeat: true}
   ship: {events: target_hit, target: 6}
   loop_c: {events: shot.orbit.hit, target: 8, repeat: true}
   lock: {events: ["shot.orbit.collected{counter.lock.count < 2 or balls.in_play == 1}"], target: 3, repeat: true}
   pieces: {events: ramp_passed, target: 9}
 accruals:
-  lanes: {events: [shot.lane_1.hit, shot.lane_2.hit, shot.lane_3.hit, shot.in_1.hit, shot.in_2.hit, shot.in_4.hit], repeat: true}
+  lanes: {events: [shot.lane_1.hit, shot.lane_2.hit, shot.lane_3.hit, shot.inlane_1.hit, shot.inlane_2.hit, shot.inlane_4.hit], repeat: true}
   pops: {events: ["bumper_hit:1", "bumper_hit:2", "bumper_hit:3"], repeat: true}
-  chest_pair: {events: [shot.chest_l.hit, shot.chest_r.hit], repeat: true}
+  chest_pair: {events: [shot.target_left.hit, shot.target_right.hit], repeat: true}
   treasures:
     events:
       - "combo.t_gb.advanced{combo.t_gb.count >= 2}"

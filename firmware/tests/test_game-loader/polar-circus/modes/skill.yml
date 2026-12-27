@@ -64,8 +64,8 @@ on:
     - "skill_x += 1"
     - "stop"
   "mode.skill.started{skill_used[7] == 0}":
-    - "light whirlpool"
-  "shot.whirlpool.collected":
+    - "light sea_lion"
+  "shot.sea_lion.collected":
     - "skill_used[7] = 1"
     - "score += 1000000 * skill_x * (1 + timer.quick.running)"
     - "skill_x += 1"

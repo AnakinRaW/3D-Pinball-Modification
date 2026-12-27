@@ -5,9 +5,9 @@ stop_on: [multiball.ended]
 timers:
   loop: 10s
 counters:
-  jackpots: {events: [shot.lane_1.collected, shot.lane_2.collected, shot.lane_3.collected, shot.green.collected, shot.red.collected, shot.scoop.collected, shot.whirlpool.collected], target: 5, repeat: true}
+  jackpots: {events: [shot.lane_1.collected, shot.lane_2.collected, shot.lane_3.collected, shot.green.collected, shot.red.collected, shot.scoop.collected, shot.sea_lion.collected], target: 5, repeat: true}
 accruals:
-  all: {events: [shot.lane_1.collected, shot.lane_2.collected, shot.lane_3.collected, shot.green.collected, shot.red.collected, shot.scoop.collected, shot.whirlpool.collected], repeat: true}
+  all: {events: [shot.lane_1.collected, shot.lane_2.collected, shot.lane_3.collected, shot.green.collected, shot.red.collected, shot.scoop.collected, shot.sea_lion.collected], repeat: true}
 on:
   "mode.steam_mb.started":
     - "ball.add"

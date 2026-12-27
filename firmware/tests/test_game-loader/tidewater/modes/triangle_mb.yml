@@ -6,6 +6,6 @@ timers:
   bells: 10s
 on:
   "mode.triangle_mb.started{balls.in_play < 2}": ball.add
-  mode.triangle_mb.started: [jackpots = 0, "mb_done[3] = 1", light spinner green]
+  mode.triangle_mb.started: [jackpots = 0, "mb_done[3] = 1", light sea_lion green]
   sea_lion_shot: "score += abs(event.value) * 100 * (1 + (timer.bells.running == 1))"
   bell_hit: timer.restart bells

@@ -18,7 +18,7 @@ import { focus } from "../src/ui/studio/state";
 type Module = LayoutModule & ScreenModule & GameSlideModule & { step(ms: number): void };
 
 const COMET = "priority: 40\nslide: comet.yml\ntimeout: 20s\nhurry:\n  comet_value: {from: 90000, to: 10000, over: 20s}\non:\n  shot.scoop.hit: score += jackpot\n";
-const SLIDE = "widgets:\n  - {type: label, text: COMET, font: display, size: 12, color: gold, h_align: center, y: 30}\n  - {type: label, name: value, text: '{jackpot}', size: 12, h_align: center, y: 90}\n";
+const SLIDE = "page:\n  - label: {text: COMET, font: display, size: 12, color: gold, h_align: center, y: 30}\n  - label: {name: value, text: '{jackpot}', size: 12, h_align: center, y: 90}\n";
 
 // the starter with a mode comet that names its slide, and the variable the slide shows
 function game(): Record<string, string> {
@@ -45,7 +45,7 @@ describe("a game's slides", () => {
   });
 
   it("start with a variable's value, a hurry-up's from and a mode's timeout, and 0 otherwise", () => {
-    const text = "widgets:\n  - {type: label, text: '{jackpot}'}\n  - {type: label, text: '{comet_value}'}\n  - {type: label, text: '{timer.comet}'}\n  - {type: label, text: '{unknown}'}\n";
+    const text = "page:\n  - label: {text: '{jackpot}'}\n  - label: {text: '{comet_value}'}\n  - label: {text: '{timer.comet}'}\n  - label: {text: '{unknown}'}\n";
     expect(startValues(game(), text)).toEqual({ jackpot: 50000, comet_value: 90000, "timer.comet": 20, unknown: 0 });
   });
 });
@@ -110,7 +110,7 @@ describe.runIf(built)("a game's slide in WebAssembly", () => {
   });
 
   it("names a mistake of the slide at its line, under the slide's name", () => {
-    const files = { ...game(), "slides/comet.yml": "widgets:\n  - {type: label, wobble: 3}\n" };
+    const files = { ...game(), "slides/comet.yml": "page:\n  - label: {wobble: 3}\n" };
     const problems = readGameSlide(m, sources.configYml, "comet-run", files, "comet-run/comet");
     expect(problems.length).toBeGreaterThan(0);
     expect(problems[0]).toMatchObject({ file: "comet-run/comet.yml", line: 2 });

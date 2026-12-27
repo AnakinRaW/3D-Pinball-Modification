@@ -3,7 +3,7 @@ runs: play
 title: Wild Isle
 about: Rescue keepers, capture beasts, crack the codes and dig the bones until the last ferry leaves.
 counters:
-  control_c: {events: shot.t_right.hit, target: 3, repeat: true}
+  control_c: {events: shot.target_right.hit, target: 3, repeat: true}
   turns: {events: sea_lion_shot, target: 4, repeat: true}
   scoop_c: {events: shot.scoop.hit, target: 4, repeat: true}
   loop_c: {events: shot.orbit.hit, target: 3, repeat: true}
@@ -18,13 +18,13 @@ accruals:
 sequences:
   code_0: {events: [shot.scoop.hit, shot.blue.hit, shot.orbit.hit], ordered: true}
   code_1: {events: [shot.orbit.hit, shot.scoop.hit, shot.green.hit], ordered: true}
-  code_2: {events: [shot.blue.hit, shot.spinner.hit, shot.scoop.hit], ordered: true}
-  code_3: {events: [shot.spinner.hit, shot.blue.hit, shot.red.hit], ordered: true}
+  code_2: {events: [shot.blue.hit, shot.sea_lion.hit, shot.scoop.hit], ordered: true}
+  code_3: {events: [shot.sea_lion.hit, shot.blue.hit, shot.red.hit], ordered: true}
   code_4: {events: [shot.green.hit, shot.blue.hit, shot.orbit.hit], ordered: true}
   code_5: {events: [shot.red.hit, shot.scoop.hit, shot.orbit.hit], ordered: true}
   code_6: {events: [shot.scoop.hit, shot.green.hit, shot.red.hit], ordered: true}
-  code_7: {events: [shot.scoop.hit, shot.spinner.hit, shot.orbit.hit], ordered: true}
-  code_8: {events: [shot.orbit.hit, shot.spinner.hit, shot.scoop.hit], ordered: true}
+  code_7: {events: [shot.scoop.hit, shot.sea_lion.hit, shot.orbit.hit], ordered: true}
+  code_8: {events: [shot.orbit.hit, shot.sea_lion.hit, shot.scoop.hit], ordered: true}
   code_9: {events: [shot.green.hit, shot.blue.hit, shot.red.hit], ordered: true}
   code_10: {events: [shot.green.hit, shot.blue.hit, shot.scoop.hit], ordered: true}
 awards:

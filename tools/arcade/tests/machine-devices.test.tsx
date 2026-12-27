@@ -34,6 +34,9 @@ const STATUS = [
   "playfield=40",
   "ambient=25",
   "toggle=1",
+  "contacts=1056",
+  "closures=4",
+  "last_closed=5",
   "lost=3",
   "ir.4=0",
   "ir.9=1",
@@ -125,6 +128,34 @@ describe("the Devices page", () => {
     expect($("[data-coil='3'] .flash")!.getAttribute("data-pulls")).toBe("2");
     expect($("[data-value='pulls.3']")!.textContent).toBe("2 pulls");
     expect($("[data-coil='0'] .flash")).toBeNull();
+  });
+
+  it("shows each hit target of the config lit while its contact is closed", async () => {
+    await act(() => render(<Devices />, root));
+    await line(STATUS);
+    // contacts=1056 closes E-6 and E-11: the top bell and the test target
+    const targets = all("[data-tile='4'] [data-sensor]").map((e) => [e.getAttribute("data-sensor"), e.getAttribute("data-state")]);
+    expect(targets).toEqual([
+      ["4", "clear"],
+      ["5", "clear"],
+      ["6", "ball"],
+      ["7", "clear"],
+      ["11", "ball"],
+    ]);
+    expect($("[data-value='closed']")!.textContent).toBe("Top bell, Test target");
+    await line(STATUS.replace("contacts=1056", "contacts=0"));
+    expect($("[data-value='closed']")!.textContent).toBe("All open");
+  });
+
+  it("flashes a hit target at each closure the page sees, however short", async () => {
+    await act(() => render(<Devices />, root));
+    await line(STATUS);
+    expect($("[data-tile='4'] .flash")).toBeNull();
+    // E-11 closed and opened between two lines: last_closed is its pin 10
+    await line(STATUS.replace("contacts=1056", "contacts=0").replace("closures=4", "closures=5").replace("last_closed=5", "last_closed=10"));
+    expect($("[data-tile='4'] [data-sensor='11'] .flash")!.getAttribute("data-hits")).toBe("5");
+    expect($("[data-tile='4'] [data-sensor='6'] .flash")).toBeNull();
+    expect($("[data-value='closures']")!.textContent).toBe("5 hits");
   });
 
   it("opens a device's page on a click of its tile, and nothing from a tile without a page", async () => {

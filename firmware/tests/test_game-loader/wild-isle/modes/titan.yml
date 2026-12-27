@@ -7,6 +7,6 @@ counters:
 lamps:
   perimeter: {color: red, effect: pulse, period: 400ms}
 on:
-  mode.titan.started: light spinner red
+  mode.titan.started: light sea_lion red
   counter.bites.counted: score += 100000 * (titan_stage + 1) * event.value
   counter.bites.done: complete

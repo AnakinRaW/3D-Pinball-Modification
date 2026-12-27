@@ -7,9 +7,9 @@ counters:
 lamps:
   ambient: rainbow
 steps:
-  - {text: "Play all three den events. The next den event is the escape.", shots: [whirlpool]}
+  - {text: "Play all three den events. The next den event is the escape.", shots: [sea_lion]}
   - {text: "Every switch builds the jackpot. {frenzy.target} switches light it at the whirlpool.", shots: [main], object: frenzy}
-  - {text: "Lit ramps raise its multiplier. Each turn of the whirlpool scores it, and the first two add a ball.", shots: [ramps, whirlpool]}
+  - {text: "Lit ramps raise its multiplier. Each turn of the whirlpool scores it, and the first two add a ball.", shots: [ramps, sea_lion]}
   - {text: "Four jackpots light the scoop for the super jackpot.", shots: [scoop]}
 on:
   "mode.escape.started":
@@ -22,7 +22,7 @@ on:
     - "score += 50000"
   "counter.frenzy.done{escape_stage == 0}":
     - "escape_stage = 1"
-    - "light whirlpool rainbow"
+    - "light sea_lion rainbow"
     - "light ramps red"
   "shot.green.collected{escape_stage == 1}":
     - "escape_x += 1"

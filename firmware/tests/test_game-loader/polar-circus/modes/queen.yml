@@ -3,7 +3,7 @@ title: "Frost Queen Task"
 about: "Every main shot collects the task's value. The starting shot raises the multiplier. The scoop collects the end."
 done_when: queen_stage == 1
 counters:
-  tasks: {events: [shot.lane_1.collected, shot.lane_2.collected, shot.lane_3.collected, shot.green.collected, shot.blue.collected, shot.red.collected, shot.whirlpool.collected], target: 6}
+  tasks: {events: [shot.lane_1.collected, shot.lane_2.collected, shot.lane_3.collected, shot.green.collected, shot.blue.collected, shot.red.collected, shot.sea_lion.collected], target: 6}
 steps:
   - {text: "The top lanes alternate a mystery and the queen at the scoop.", shots: [top_lanes, scoop]}
   - {text: "The scoop lights eight shots, one for each of the queen's tasks.", shots: [main]}
@@ -64,13 +64,13 @@ on:
     - "light main red"
     - "unlight red"
     - "unlight scoop"
-  "shot.whirlpool.collected{queen_from == 7}":
+  "shot.sea_lion.collected{queen_from == 7}":
     - "queen_x += 1"
-  "shot.whirlpool.collected":
+  "shot.sea_lion.collected":
     - "score += 1500000 * queen_x"
     - "queen_points += 1500000 * queen_x"
     - "light main red"
-    - "unlight whirlpool"
+    - "unlight sea_lion"
     - "unlight scoop"
   "counter.tasks.done":
     - "unlight main"

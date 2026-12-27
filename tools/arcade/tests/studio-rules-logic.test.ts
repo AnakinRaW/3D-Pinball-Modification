@@ -256,6 +256,9 @@ describe("the names the text editor completes", () => {
     expect(n.lamps).toEqual(expect.arrayContaining(["arrow_center", "perimeter", "lanes"]));
     const events = eventsOf(n);
     expect(events).toEqual(expect.arrayContaining(["ramp_passed:3", "play.started", "mode.comet.completed", "mode.missions.started", "counter.hits.done", "shot.scoop.collected", "comet_lit"]));
+    // the machine config's hit targets add the test target, target_hit:3
+    expect(events).toEqual(expect.arrayContaining(["bell_hit:2", "target_hit:3"]));
+    expect(events).not.toContain("target_hit:4");
   });
 
   it("offers goal.reached only to a game whose top or one of whose choices names a goal", () => {
@@ -459,7 +462,17 @@ describe("the editor's views of a file", () => {
       { title: "COMETS", text: "Hit the ramps", explore: "comet", shots: ["scoop"] },
       { title: "BONUS", text: "x", explore: null, shots: [] },
     ]);
-    expect(shotsOf(game)).toEqual([{ name: "scoop", event: "ball_in_scoop", lamp: "scoop", place: undefined }]);
+    // the machine's scoop with the lamp game.yml overrides, the machine's orbit a mode names, and a shot
+    // game.yml adds
+    const files = {
+      "game.yml": game.replace("lamp: scoop}", "lamp: arrow_center}\n  bonus: {event: \"screen_tapped:1\"}"),
+      "modes/base.yml": "on:\n  shot.orbit.hit: score += 1\n",
+    };
+    expect(shotsOf(files)).toEqual([
+      { name: "scoop", title: "Scoop", event: "ball_in_scoop", lamp: "arrow_center", place: "ball-scoop", machine: true, entry: true },
+      { name: "orbit", title: "Orbit", event: "orbit_passed", lamp: undefined, place: "ir-orbit-top", machine: true, entry: false },
+      { name: "bonus", title: undefined, event: "screen_tapped:1", lamp: undefined, place: undefined, machine: false, entry: true },
+    ]);
     const marks = modeMarks("start_on: [shot.scoop.collected]\nlamps:\n  target_right: {color: red, effect: blink}\non:\n  mode.a.started: light ramps amber blink\n");
     expect([...marks.lit]).toEqual([["ramps", "amber blink"]]);
     expect([...marks.lamps]).toEqual([["target_right", "red blink"]]);

@@ -143,7 +143,7 @@ describe.runIf(built)("the host's layout files", () => {
     const red = file("templates/players").replace("color: coal", "color: velvet");
     expect(m.layoutLoad("templates/players", red).ok).toBe(true);
     expect(draw("free-play-four")).not.toEqual(before);
-    const read = m.layoutLoad("free-play/play", file("free-play/play").replace("{type: players}", "{type: players, template: none}"));
+    const read = m.layoutLoad("free-play/play", file("free-play/play").replace("players: {}", "players: {template: none}"));
     expect(read.problems.map((p) => p.text)).toEqual(["no template is called none"]);
     m.layoutLoad("templates/players", file("templates/players"));
     m.layoutLoad("free-play/play", file("free-play/play"));
@@ -156,10 +156,10 @@ describe.runIf(built)("the host's layout files", () => {
     const before = draw("restarted");
     expect(m.layoutLoad("notice-view", lower).ok).toBe(true);
     expect(draw("restarted")).not.toEqual(before);
-    const broken = lower.replace("        title: NOTICE\n", "        title: NOTICE\n        wobble: 3\n");
+    const broken = lower.replace("            title: NOTICE\n", "            title: NOTICE\n            wobble: 3\n");
     const read = m.layoutLoad("notice-view", broken);
     expect(read.ok).toBe(false);
-    expect(read.problems.map(layoutProblemLine)).toEqual(["notice-view.yml:16:9: wobble: unknown key of a card"]);
+    expect(read.problems.map(layoutProblemLine)).toEqual(["notice-view.yml:16:13: wobble: unknown key of a card"]);
     expect(m.layoutLoad("no-view", lower).ok).toBe(false);
     m.layoutLoad("notice-view", file("notice-view"));
     expect(draw("restarted")).toEqual(before);
@@ -191,27 +191,37 @@ describe.runIf(built)("the host's layout files", () => {
 
   it("gives a schema that takes every file the firmware carries and refuses a host's widget in a slide", () => {
     const ajv = new Ajv2020({ allErrors: true, strict: false });
-    const host = ajv.compile(m.layoutSchema(true));
+    const host = ajv.compile(m.layoutSchema("host"));
+    const template = ajv.compile(m.layoutSchema("template"));
     for (const name of m.layoutNames()) {
-      expect(host(parse(file(name))), JSON.stringify(host.errors)).toBe(true);
+      const check = name.startsWith("templates/") || name.includes("/templates/") ? template : host;
+      expect(check(parse(file(name))), `${name}: ${JSON.stringify(check.errors)}`).toBe(true);
     }
-    expect(host({ widgets: [{ type: "card", wobble: 3 }] })).toBe(false);
-    const slide = ajv.compile(m.layoutSchema(false));
-    expect(slide({ widgets: [{ type: "label", text: "Score {score}", font: "display", size: 20, color: "gold" }] })).toBe(true);
+    expect(host({ page: [{ card: { wobble: 3 } }] })).toBe(false);
+    const slide = ajv.compile(m.layoutSchema("slide"));
+    expect(slide({ page: [{ label: { text: "Score {score}", font: "display", size: 20, color: "gold" } }] })).toBe(true);
     // a size is one its font comes in, the standard font's where the widget names none
-    expect(slide({ widgets: [{ type: "label", font: "mono", size: 20 }] })).toBe(true);
-    expect(slide({ widgets: [{ type: "label", font: "mono", size: 14 }] })).toBe(false);
-    expect(slide({ widgets: [{ type: "label", size: 16 }] })).toBe(true);
-    expect(slide({ widgets: [{ type: "label", size: 9 }] })).toBe(false);
-    expect(slide({ widgets: [{ type: "label", font: "archivo_black_20" }] })).toBe(false);
+    expect(slide({ page: [{ label: { font: "mono", size: 20 } }] })).toBe(true);
+    expect(slide({ page: [{ label: { font: "mono", size: 14 } }] })).toBe(false);
+    expect(slide({ page: [{ label: { size: 16 } }] })).toBe(true);
+    expect(slide({ page: [{ label: { size: 9 } }] })).toBe(false);
+    expect(slide({ page: [{ label: { font: "archivo_black_20" } }] })).toBe(false);
     // a margin and a padding take one number, two or four
-    expect(slide({ widgets: [{ type: "rect", margin: 4, padding: [4, 8] }] })).toBe(true);
-    expect(slide({ widgets: [{ type: "rect", margin: [1, 2, 3, 4] }] })).toBe(true);
-    expect(slide({ widgets: [{ type: "rect", margin: [1, 2, 3] }] })).toBe(false);
-    expect(slide({ widgets: [{ type: "stack", flow: "grid", columns: 2, widgets: [{ type: "rect", h_align: "stretch" }] }] })).toBe(true);
-    expect(slide({ widgets: [{ type: "sunburst_background" }] })).toBe(false);
-    expect(slide({ widgets: [{ type: "button", on_press: "go" }] })).toBe(false);
-    expect(slide({ widgets: [{ type: "tile", repeat: "tiles" }] })).toBe(false);
+    expect(slide({ page: [{ rect: { margin: 4, padding: [4, 8] } }] })).toBe(true);
+    expect(slide({ page: [{ rect: { margin: [1, 2, 3, 4] } }] })).toBe(true);
+    expect(slide({ page: [{ rect: { margin: [1, 2, 3] } }] })).toBe(false);
+    expect(slide({ page: [{ stack: { flow: "grid", columns: 2, children: [{ rect: { h_align: "stretch" } }] } }] })).toBe(true);
+    expect(slide({ page: [{ sunburst_background: null }] })).toBe(false);
+    expect(slide({ page: [{ button: { on_press: "go" } }] })).toBe(false);
+    expect(slide({ page: [{ tile: { repeat: "tiles" } }] })).toBe(false);
+    // a widget is one kind, which holds its keys or nothing, and a template holds one widget
+    expect(slide({ page: [{ label: null }, { rect: {} }] })).toBe(true);
+    expect(slide({ page: [{ label: {}, rect: {} }] })).toBe(false);
+    expect(slide({ page: [{ type: "label" }] })).toBe(false);
+    expect(slide({ widgets: [] })).toBe(false);
+    expect(template({ template: { stack: { children: [{ label: { text: "{name}" } }] } } })).toBe(true);
+    expect(template({ template: [{ label: {} }] })).toBe(false);
+    expect(template({ page: [] })).toBe(false);
     // compiling the two schemas takes seconds while the other tests run
   }, 20_000);
 });

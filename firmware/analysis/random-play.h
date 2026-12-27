@@ -18,6 +18,7 @@
 #include "game/game-drain.h"
 #include "game/game-scoop.h"
 #include "game/machine.h"
+#include "analysis/rule-analysis.h"
 #include "game/rules/interpreter/game-interpreter.h"
 #include <stdint.h>
 
@@ -84,6 +85,12 @@ public:
     /// @return        The runs played. 0 for a game whose check failed.
     /// @note          Stops the game after each run. The counts below follow the call.
     uint16_t play(uint16_t runs, uint32_t seed, PlayReport& report);
+
+    /// Sets the numbers of the bells and the targets the runs that follow hit.
+    ///
+    /// @param numbers  The highest number of each. 0 means the machine has none of the part, so
+    ///                 no run hits one. Before the first call the stock machine's.
+    void hitNumbers(const HitNumbers& numbers) { hits = numbers; }
 
     /// Gets in how many runs a handler of the definition ran, by its place among its handlers.
     uint16_t handlerRuns(uint16_t handler) const { return handlerTally[handler]; }
@@ -204,6 +211,7 @@ private:
     GameInterpreter& game;
     Machine& machine;
     PlayClock& clock;
+    HitNumbers hits;
 
     uint32_t randomState = 1;
     uint32_t seedOfRun = 0;

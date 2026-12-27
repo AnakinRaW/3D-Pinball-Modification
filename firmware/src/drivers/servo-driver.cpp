@@ -1,10 +1,10 @@
 #include "servo-driver.h"
+#include "core/pins.h"
 #include "logging/logger.h"
 #include "logging/debug-log.h"
 #include <Arduino.h>
 #include <inttypes.h>
 
-constexpr uint8_t PIN = 0;                // pin-assignment.md: Servo signal
 constexpr uint16_t PULSE_MIN_US = 500;    // servo.md: the SER0049's pulse at 0 degrees
 constexpr uint16_t PULSE_MAX_US = 2500;   // servo.md: its pulse at 180 degrees
 constexpr uint32_t FRAME_MS = 20;         // the servo's frame, one step per frame
@@ -46,7 +46,7 @@ FLASHMEM bool ServoDriver::begin() {
         logWarning("servo", "the driver tick refused its step");
         return false;
     }
-    if (!servo.attach(PIN, PULSE_MIN_US, PULSE_MAX_US)) {
+    if (!servo.attach(pins::SERVO, PULSE_MIN_US, PULSE_MAX_US)) {
         // The pin stays low, so the servo gets no pulse.
         logWarning("servo", "the pulse timer did not start, the servo stays without pulse");
         stuck = true;

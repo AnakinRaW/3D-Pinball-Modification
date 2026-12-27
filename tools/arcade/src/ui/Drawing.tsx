@@ -278,6 +278,7 @@ export function Drawing({
   turned,
   rules,
   marks,
+  lampNumbers = true,
 }: {
   model: Model;
   state: State;
@@ -287,6 +288,7 @@ export function Drawing({
   turned?: Turn[];
   rules?: RuleMarks;
   marks?: ComponentChildren; // further marks in the drawing's coordinates, such as a game's shots
+  lampNumbers?: boolean; // whether the studio numbers the playfield's lamps
 }) {
   const host = useRef<HTMLDivElement>(null);
   const markup = useMemo(
@@ -635,7 +637,7 @@ export function Drawing({
               r={inspectRing.r + 1}
             />
           )}
-          {studio && (
+          {studio && lampNumbers && (
             <g class="lamp-numbers">
               {pf.lamps.map((l) => {
                 const span = model.hw.spans.get(l.id);

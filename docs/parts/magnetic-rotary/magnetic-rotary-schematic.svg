@@ -8,7 +8,7 @@
   <text x="124" y="118" font-size="16" font-weight="700" fill="#2c3e50">Teensy 4.1</text>
   <!-- one bracket over both bus pins, so the bus label belongs to SDA and SCL together -->
   <polyline points="372,146 372,140 528,140 528,146" fill="none" stroke="#999" stroke-width="1"/>
-  <text x="450" y="133" text-anchor="middle" font-size="11.5" fill="#666" data-fig="f_scl">Wire, 100 kHz</text>
+  <text x="450" y="133" text-anchor="middle" font-size="11.5" fill="#666" data-fig="f_scl">Wire2, 100 kHz</text>
 
   <text x="190" y="160" text-anchor="middle" font-size="13" font-weight="700" fill="#8a6d0b">3V3</text>
 
@@ -16,10 +16,10 @@
   <text x="290" y="160" text-anchor="middle" font-size="13" font-weight="700" fill="#1a1a1a">GND</text>
 
   <text x="390" y="160" text-anchor="middle" font-size="13" font-weight="700" fill="#4d4d4d">SDA</text>
-  <text x="390" y="176" text-anchor="middle" font-size="11.5" fill="#777" data-pin="SDA on Wire">pin 18</text>
+  <text x="390" y="176" text-anchor="middle" font-size="11.5" fill="#777" data-pin="SDA on Wire2">pin 25</text>
 
   <text x="510" y="160" text-anchor="middle" font-size="13" font-weight="700" fill="#4d4d4d">SCL</text>
-  <text x="510" y="176" text-anchor="middle" font-size="11.5" fill="#777" data-pin="SCL on Wire">pin 19</text>
+  <text x="510" y="176" text-anchor="middle" font-size="11.5" fill="#777" data-pin="SCL on Wire2">pin 24</text>
 
   <!-- wires -->
   <line x1="190" y1="190" x2="190" y2="330" stroke="#9a7d0a" stroke-width="5" data-net="3V3"/>

@@ -3,6 +3,7 @@
 #pragma once
 #include "components/config.h"
 #include "components/lamps.h"
+#include "game/rules/loader/machine-shots.h"
 
 /// Gets the machine config setUp() read.
 ///
@@ -13,3 +14,8 @@ Config& simulatorConfig();
 ///
 /// @note  Before setUp() the lamps reach no chain.
 Lamps& simulatorLamps();
+
+/// Gets the shots and the shot groups of the machine config setUp() read.
+///
+/// @note  Before setUp() it holds none.
+const MachineShots& simulatorShots();

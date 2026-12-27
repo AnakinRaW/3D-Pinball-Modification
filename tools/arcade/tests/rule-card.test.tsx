@@ -34,7 +34,7 @@ describe.skipIf(!built)("the rule card", () => {
   const rules = () => checkGame(module!, game).rules!;
 
   it("gives each line of card a color and places a badge in it at each shot", () => {
-    const card = ruleCard(game.title, rules(), wordsOf(files), model.pf);
+    const card = ruleCard(game.title, rules(), wordsOf(files, model.hw.config.shots), model.pf);
     expect(card.lines.map((l) => [l.number, l.title, l.explore])).toEqual([
       [1, "TOP LANES", null],
       [2, "SEA LION", null],
@@ -43,20 +43,20 @@ describe.skipIf(!built)("the rule card", () => {
     ]);
     expect(cardHeading(card)).toBe("3 balls per player · 1 to 4 players");
     expect(card.lines.map((l) => l.color)).toEqual(LINE_COLORS.slice(0, 4));
-    // the group stands for its three lanes, the sea lion and the scoop for their placements, the ramp for its lamp
+    // the group stands for its three lanes, and each shot stands at the placement the machine config gives it
     expect(badgesOf(card).every((b) => b.color === card.lines[b.number - 1]!.color)).toBe(true);
     expect(badgesOf(card).map((b) => [b.number, b.id])).toEqual([
-      [1, "lamp-top-lane-1"],
-      [1, "lamp-top-lane-2"],
-      [1, "lamp-top-lane-3"],
+      [1, "diffuser-top-lane-1"],
+      [1, "diffuser-top-lane-2"],
+      [1, "diffuser-top-lane-3"],
       [2, "sea-lion"],
       [3, "ball-scoop"],
-      [4, "lamp-arrow-center"],
+      [4, "arrow-center"],
     ]);
   });
 
   it("fills the figures in braces of a line's text with the game's values", () => {
-    const card = ruleCard(game.title, rules(), wordsOf(files), model.pf);
+    const card = ruleCard(game.title, rules(), wordsOf(files, model.hw.config.shots), model.pf);
     expect(files["game.yml"]).toContain("{ramp_points}");
     expect(card.lines.map((l) => l.text)).toEqual([
       "Roll over all three lanes to light the next star.",
@@ -67,7 +67,7 @@ describe.skipIf(!built)("the rule card", () => {
   });
 
   it("takes the flipper a shot names, and the far one otherwise", () => {
-    const card = ruleCard(game.title, rules(), wordsOf(files), model.pf);
+    const card = ruleCard(game.title, rules(), wordsOf(files, model.hw.config.shots), model.pf);
     const shots = new Map(card.lines.flatMap((l) => l.shots).map((s) => [s.name, s]));
     expect(shots.get("scoop")).toMatchObject({ title: "Scoop", from: "right", path: [] });
     expect(shots.get("sea_lion")!.from).toBe("right");
@@ -76,19 +76,19 @@ describe.skipIf(!built)("the rule card", () => {
   });
 
   it("reads the steps of a mode with their shots and objects", () => {
-    const rescue = wordsOf(files).modes.get("rescue")!;
+    const rescue = wordsOf(files, model.hw.config.shots).modes.get("rescue")!;
     expect(rescue.title).toBe("Sea Lion Rescue");
     expect(rescue.steps.map((s) => [s.shots, s.object ?? null])).toEqual([
       [["scoop"], null],
       [["sea_lion"], "hits"],
-      [["blue_ramp"], "bonus"],
+      [["blue"], "bonus"],
       [[], null],
     ]);
   });
 
   it("fills a step's braces, its count and its time from the definition", () => {
     const r = rules();
-    const rule = exploreOf(r, wordsOf(files), model.pf, "rescue")!;
+    const rule = exploreOf(r, wordsOf(files, model.hw.config.shots), model.pf, "rescue")!;
     expect(rule.title).toBe("Sea Lion Rescue");
     expect(rule.steps.map((s) => [s.text, s.count, s.time])).toEqual([
       ["Shoot the scoop to start the mission.", null, null],
@@ -101,11 +101,11 @@ describe.skipIf(!built)("the rule card", () => {
     expect(figureOf(r, rescue, "score")).toBe("0");
     expect(figureOf(r, rescue, "rounds")).toBe("3");
     expect(figureOf(r, rescue, "hits.from")).toBe("{hits.from}");
-    expect(exploreOf(r, wordsOf(files), model.pf, "base")).toBeNull();
+    expect(exploreOf(r, wordsOf(files, model.hw.config.shots), model.pf, "base")).toBeNull();
   });
 
   it("runs a shot's arrow from its flipper through its path to the shot", () => {
-    const rule = exploreOf(rules(), wordsOf(files), model.pf, "rescue")!;
+    const rule = exploreOf(rules(), wordsOf(files, model.hw.config.shots), model.pf, "rescue")!;
     const scoop = rule.steps[0]!.shots[0]!;
     expect(wayOf(scoop, model.pf)!.ids).toEqual(["flipper-right-bat", "ball-scoop"]);
     expect(wayOf({ ...scoop, path: ["spinner"] }, model.pf)!.ids).toEqual(["flipper-right-bat", "spinner", "ball-scoop"]);
@@ -212,7 +212,7 @@ describe.skipIf(!built)("the rule card", () => {
         const arrow = () => root.querySelector('[data-arrow="1"]:not(.faded)')!;
         expect(arrow().getAttribute("data-shown")).toBe("0");
         expect(root.querySelector('[data-badge="1"]')).toBeNull();
-        const rule = exploreOf(rules(), wordsOf(files), model.pf, "rescue")!;
+        const rule = exploreOf(rules(), wordsOf(files, model.hw.config.shots), model.pf, "rescue")!;
         const chevrons = (step: number) =>
           chevronsOf(smoothWay(wayOf(rule.steps[step]!.shots[0]!, model.pf)!.points).points).length;
         const count = chevrons(0);

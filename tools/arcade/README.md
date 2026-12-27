@@ -19,6 +19,12 @@ python -m pip install cmake ninja
 
 Without Emscripten the app starts with the module it has.
 
+`npm test` compares the figures with the models, which needs the package PyYAML:
+
+```
+python -m pip install pyyaml
+```
+
 ## Views
 
 | View | Shows |

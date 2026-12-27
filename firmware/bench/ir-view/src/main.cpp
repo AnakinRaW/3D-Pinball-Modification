@@ -38,6 +38,7 @@
 #include "drivers/ir-phases.h"
 #include "drivers/ir-sensing.h"
 
+// TODO(IR board): delete with IrReader::TEENSY_ADC.
 #if defined(IR_SMALL_BENCH)
 constexpr IrReader READER = IrReader::TEENSY_ADC;
 #else

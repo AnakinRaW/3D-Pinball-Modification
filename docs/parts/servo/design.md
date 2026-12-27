@@ -26,13 +26,13 @@ At power-up, the servo's position is unknown. Its first move runs at full speed 
 
 ## Circuit
 
-A servo board beside the Teensy carries U1, R1 to R3, C1 and C2. The servo plugs into it. The board takes 5 V and GND from the power board's J-SERVO and the signal from the Teensy's pin [0](../../pin-assignment.md "Servo signal"). Its ground comes from the power board's star point, so no ground wire runs from the Teensy.
+A servo board beside the Teensy carries U1, R1 to R3, C1 and C2. The servo plugs into it. The board takes 5 V and GND from the power board's J-SERVO and the signal from the Teensy's pin [1](../../pin-assignment.md "Servo signal"). Its ground comes from the power board's star point, so no ground wire runs from the Teensy.
 
 ![Servo schematic](servo-schematic.svg)
 
 ### Signal
 
-The Teensy's pin [0](../../pin-assignment.md "Servo signal") drives the servo through the level shifter U1, which turns the 3.3 V pulse into a 5 V pulse. Because the SER0049's datasheet states no input level, a direct drive from the pin was rejected. U1 also protects the Teensy's pin against faults on the servo's cable.
+The Teensy's pin [1](../../pin-assignment.md "Servo signal") drives the servo through the level shifter U1, which turns the 3.3 V pulse into a 5 V pulse. Because the SER0049's datasheet states no input level, a direct drive from the pin was rejected. U1 also protects the Teensy's pin against faults on the servo's cable.
 
 R1 pulls the pin to ground through 10 kΩ. The servo thus gets no pulse from a floating pin. R3 with 2.2 kΩ between the Teensy and U1 protects the Teensy's pin with the machine off and the Teensy on USB. The pin then delivers at most 1.85 mA. R2 with 1.2 kΩ between U1 and the servo protects U1 against a signal wire shorted to 5 V or ground.
 
@@ -50,7 +50,7 @@ The servo gets the machine's 5 V over the servo board. U1 takes its 5 V and its 
 
 | Signal | What the pin has to be |
 |---|---|
-| Servo signal | A pin that a channel X of FlexPWM1 drives, the only kind [PWMServoT4](../../firmware/drivers/servo.md) takes. PWMServo sets the timer to 50 Hz for every pin on it. No other pin in use may sit on it. Pin [0](../../pin-assignment.md "Servo signal") shares its timer FlexPWM1.1 only with pins 42 and 43. The SD card holds both |
+| Servo signal | A pin that a channel X of FlexPWM1 drives, the only kind [PWMServoT4](../../firmware/drivers/servo.md) takes. PWMServo sets the timer to 50 Hz for every pin on it. No other pin in use may sit on it. Pin [1](../../pin-assignment.md "Servo signal") shares its timer FlexPWM1.0 only with pins 44 and 45. The SD card holds both |
 
 [`pin-assignment.md`](../../pin-assignment.md) lists what the pin costs elsewhere in the build.
 

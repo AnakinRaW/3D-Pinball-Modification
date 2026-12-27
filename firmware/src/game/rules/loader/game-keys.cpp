@@ -1,5 +1,6 @@
 #include "game-keys.h"
 #include "game/game.h"
+#include "game/machine-parts.h"
 #include "game/rules/engine/variable-store.h"
 #include "game/rules/interpreter/game-names.h"
 #include <stdint.h>
@@ -80,7 +81,9 @@ constexpr Key PHASE_KEYS[] = {
     plain("done_when", Value::TEXT, "The condition that ends the phase."),
 };
 constexpr Key SHOT_KEYS[] = {
-    plain("event", Value::TEXT, "The event that hits the shot, such as top_lane_passed:1.", true),
+    plain("event", Value::TEXT,
+          "The event that hits the shot, such as top_lane_passed:1. A shot the machine lacks needs "
+          "one."),
     plain("lamp", Value::TEXT, "The lamp that marks the shot."),
     plain("stay", Value::FLAG, "Whether the shot stays lit once hit."),
     plain("period", Value::DURATION,
@@ -91,8 +94,11 @@ constexpr Key SHOT_KEYS[] = {
     choice("from", GameKeys::FLIPPER_NAMES, "The flipper the shot's arrow starts at."),
     plain("path", Value::TEXTS, "The placements the shot's arrow passes on its way."),
 };
-constexpr Key SHOT = section("", SHOT_KEYS, "A place on the playfield the player aims at.");
-constexpr Key GROUP = plain("", Value::TEXTS, "The shots of the group.");
+constexpr Key SHOT = section("", SHOT_KEYS,
+                             "A place on the playfield the player aims at. A shot of the machine's "
+                             "takes the keys given here and keeps its others.");
+constexpr Key GROUP =
+    plain("", Value::TEXTS, "The shots of the group, in place of the machine's group of the name.");
 constexpr Key COMBO_KEYS[] = {
     plain("shots", Value::TEXTS, "The shots of the combo.", true),
     plain("within", Value::DURATION, "The time the next shot of a run has.", true),
@@ -157,6 +163,8 @@ constexpr Key CARD_LINE_KEYS[] = {
 };
 constexpr Key CARD_LINE = section("", CARD_LINE_KEYS, "A line of the rule card.");
 
+constexpr Key NEED = choice("", MachineParts::NAMES, "A part of the machine.");
+
 constexpr Key GAME_KEYS[] = {
     whole("format", Value::WHOLE, GameKeys::FORMAT, GameKeys::FORMAT,
           "The version of the format the file follows.", true),
@@ -166,12 +174,15 @@ constexpr Key GAME_KEYS[] = {
     whole("balls", Value::WHOLE_OR_NAME, 1, BALLS_MAX,
           "The balls of each player, the setting that gives them, or unlimited for a game that "
           "plays until its goal."),
+    listOf("needs", NEED,
+           "The parts of the machine the game cannot do without. The game choice marks the game on "
+           "a machine without one of them."),
     named("variables", VARIABLE, "The game's variables by their names."),
     named("champions", CHAMPION, "A title for the best value of a variable, by its name."),
     section("intro", PHASE_KEYS, "What runs before Play."),
     section("post_game", PHASE_KEYS, "What runs after Play."),
-    named("shots", SHOT, "The shots by their names."),
-    named("groups", GROUP, "Groups of shots by their names."),
+    named("shots", SHOT, "The game's shots by their names, beside the machine's."),
+    named("groups", GROUP, "Groups of shots by their names, beside the machine's."),
     named("combos", COMBO, "Combos by their names."),
     named("settings", SETTING, "The settings by their names."),
     GOAL,

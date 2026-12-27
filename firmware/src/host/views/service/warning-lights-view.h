@@ -23,7 +23,7 @@ public:
     /// A tile: a device and what its bulb shows.
     struct Tile {
         const char* name = "";
-        controls::Light light = controls::Light::WORKS;   // WORKS, UNCONFIRMED or FAILED
+        controls::Light light = controls::Light::WORKS;   // WORKS, UNCONFIRMED, FAILED or UNLIT
     };
 
     /// @param count     The tiles, up to TILES_MAX.

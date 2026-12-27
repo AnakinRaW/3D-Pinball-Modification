@@ -7,7 +7,7 @@ timeout: 30s
 lamps:
   target_right: amber
 counters:
-  seal: {events: shot.whirlpool.hit, target: 5}
+  seal: {events: shot.sea_lion.hit, target: 5}
 hurry:
   value_3: {from: 750000, to: 0, over: 30s}
 on:

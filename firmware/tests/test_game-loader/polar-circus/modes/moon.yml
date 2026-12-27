@@ -4,7 +4,7 @@ about: "Three neighboring shots are lit, some of them double. The scoop is the l
 timeout: 45s
 done_when: moon_stage == 2
 counters:
-  search: {events: [shot.lane_1.collected, shot.lane_2.collected, shot.lane_3.collected, shot.green.collected, shot.blue.collected, shot.red.collected, shot.whirlpool.collected], target: 3}
+  search: {events: [shot.lane_1.collected, shot.lane_2.collected, shot.lane_3.collected, shot.green.collected, shot.blue.collected, shot.red.collected, shot.sea_lion.collected], target: 3}
 on:
   "mode.moon.started":
     - "moon_stage = 0"
@@ -46,7 +46,7 @@ on:
     - "score += 2000000 * (1 + (event.value == 4))"
   "shot.red.collected":
     - "score += 2000000 * (1 + (event.value == 4))"
-  "shot.whirlpool.collected":
+  "shot.sea_lion.collected":
     - "score += 2000000 * (1 + (event.value == 4))"
   "counter.search.done":
     - "moon_stage = 1"

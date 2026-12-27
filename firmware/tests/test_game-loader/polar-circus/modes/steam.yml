@@ -27,9 +27,9 @@ on:
   "shot.scoop.collected":
     - "steam_jp += 500000"
     - "light scoop white"
-  "shot.whirlpool.collected":
+  "shot.sea_lion.collected":
     - "steam_jp += 500000"
-    - "light whirlpool white"
+    - "light sea_lion white"
   "shot.blue.collected":
     - "steam_stage = 1"
     - "start steam_mb"

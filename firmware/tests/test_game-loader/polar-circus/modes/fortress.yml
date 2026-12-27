@@ -61,11 +61,11 @@ on:
     - "unlight scoop"
     - "unlight scoop"
     - "raise fortress_check"
-  "shot.whirlpool.collected{fort_open == 0}":
+  "shot.sea_lion.collected{fort_open == 0}":
     - "score += 750000 * (1 + crew_tried[7] + crew_done[7])"
     - "fort_jp += 1 + crew_combo[7]"
     - "light main red"
-    - "unlight whirlpool"
+    - "unlight sea_lion"
     - "unlight scoop"
     - "raise fortress_check"
   "fortress_check{fort_jp >= 14 and fort_open == 0}":

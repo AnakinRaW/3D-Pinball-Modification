@@ -18,7 +18,7 @@ The Teensy notices a change only when INT falls. When one chip pulls INT low whi
 
 The first `attach()` sets the chips up. At each chip it first writes IOCON, which makes INT open-drain, so no chip drives INT high while the other pulls it low. It then writes GPPU and GPINTEN, which switch on the pull-up and the interrupt on change at every pin. Every other setting keeps its power-on value. Every pin is then an input. A change at any pin pulls INT low.
 
-A chip that does not answer counts as not fitted. Its pins stay high as open contacts leave them. No transfer addresses it again. The set-up needs one chip that answers.
+A chip that does not answer counts as not fitted. Its pins stay high as open contacts leave them. No transfer addresses it again. The set-up needs one chip that answers. A machine without any is no failure.
 
 The set-up then reads each fitted chip once to learn every pin's starting level. Later changes are found against these levels. Last, the set-up switches on the pin's pull-up, which holds the open-drain INT high, and arms the pin interrupt, which reacts when INT falls.
 
@@ -26,7 +26,7 @@ The set-up then reads each fitted chip once to learn every pin's starting level.
 
 ## Errors
 
-The port expander does not report faults itself. It remembers for each chip when a read last worked. It also keeps each chip's error code of the last read that failed. A driver that uses the expander's pins checks both in its `failed()`. When no read has worked for longer than the driver allows, the driver counts as failed and reports that error code. A driver whose pins lie on a chip that is not fitted counts as failed from its `begin()` until the next start.
+The port expander does not report faults itself. It remembers for each chip when a read last worked. It also keeps each chip's error code of the last read that failed. A driver that uses the expander's pins checks both in its `failed()`. When no read has worked for longer than the driver allows, the driver counts as failed and reports that error code. A driver whose pins lie on a chip that is not fitted reports no fault, since the machine lacks its part.
 
 ## Existing libraries
 

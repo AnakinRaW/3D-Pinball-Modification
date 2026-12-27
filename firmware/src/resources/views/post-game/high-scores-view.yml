@@ -7,85 +7,85 @@
 # and CHAMPIONS stand in the header's band at the right, each with a bulb that the class lights for
 # a new entry behind it, and their touch areas reach 44 px down. A game without records gets no
 # tabs and its name in the band's middle.
-widgets:
-  - type: sunburst_background
-    dim: true
-  - {type: header, name: header, centered: false}
-  - type: rect
-    name: tab_list
-    on_press: list
-    clickable: true
-    x: 146
-    width: 74
-    height: 44
-    opacity: 0
-    widgets:
-      - type: rect
-        name: face_list
-        width: 70
-        height: 26
-        h_align: center
-        margin: [0, 4, 0, 0]
-        radius: 13
-        color: gold
-        border_width: 1
-        border_color: gold_dark
-        widgets:
-          - {type: label, name: text_list, text: TOP 5, font: display, size: 9, color: on_gold, v_align: center, margin: [12, 0, 0, 0]}
-          - {type: bulb, name: new_list, light: lit, width: 8, h_align: right, v_align: center, margin: [0, 0, 9, 0]}
-  - type: rect
-    name: tab_champions
-    on_press: champions
-    clickable: true
-    x: 220
-    width: 100
-    height: 44
-    opacity: 0
-    widgets:
-      - type: rect
-        name: face_champions
-        width: 96
-        height: 26
-        h_align: left
-        margin: [0, 4, 0, 0]
-        radius: 13
-        color: coal
-        opacity: 230
-        border_width: 1
-        border_color: gold_dark
-        widgets:
-          - {type: label, name: text_champions, text: CHAMPIONS, font: display, size: 9, color: cream, v_align: center, margin: [8, 0, 0, 0]}
-          - {type: bulb, name: new_champions, light: lit, width: 8, h_align: right, v_align: center, margin: [0, 0, 8, 0]}
-  - type: stack
-    name: table
-    x: 8
-    y: 46
-    gap: 1
-    widgets:
-      - type: score_line
-        name: line
-        repeat: entries
-        width: 304
-        widgets:
-          - {type: label, name: place, font: display, size: 12, color: gold, v_align: center, margin: [7, 0, 0, 0]}
-          - {type: bulb, name: fresh, light: lit, width: 8, v_align: center, margin: [43, 0, 0, 0]}
-          - {type: label, name: holder, v_align: center, margin: [57, 0, 0, 0]}
-          - {type: label, name: score, font: mono, color: cyan, h_align: right, v_align: center, margin: [0, 0, 8, 0]}
-  - type: stack
-    name: records
-    hidden: true
-    x: 8
-    y: 46
-    gap: 1
-    widgets:
-      - type: score_line
-        name: record
-        repeat: records
-        width: 304
-        widgets:
-          - {type: label, name: title, font: text, color: gold, width: 150, dots: true, v_align: center, margin: [7, 0, 0, 0]}
-          - {type: label, name: record_holder, v_align: center, margin: [164, 0, 0, 0]}
-          - {type: label, name: value, font: mono, color: cyan, h_align: right, v_align: center, margin: [0, 0, 8, 0]}
-  - {type: label, name: others, font: text, color: muted, width: 304, dots: true, x: 8, y: 168}
-  - {type: button, name: games, plaque: violet, text: GAMES, width: 120, x: 8, y: 188, on_press: games}
-  - {type: button, name: again, plaque: gold, width: 176, recolor: true, x: 136, y: 188, on_press: play_again}
+page:
+  - sunburst_background:
+      dim: true
+  - header: {name: header, centered: false}
+  - rect:
+      name: tab_list
+      on_press: list
+      clickable: true
+      x: 146
+      width: 74
+      height: 44
+      opacity: 0
+      children:
+        - rect:
+            name: face_list
+            width: 70
+            height: 26
+            h_align: center
+            margin: [0, 4, 0, 0]
+            radius: 13
+            color: gold
+            border_width: 1
+            border_color: gold_dark
+            children:
+              - label: {name: text_list, text: TOP 5, font: display, size: 9, color: on_gold, v_align: center, margin: [12, 0, 0, 0]}
+              - bulb: {name: new_list, light: lit, width: 8, h_align: right, v_align: center, margin: [0, 0, 9, 0]}
+  - rect:
+      name: tab_champions
+      on_press: champions
+      clickable: true
+      x: 220
+      width: 100
+      height: 44
+      opacity: 0
+      children:
+        - rect:
+            name: face_champions
+            width: 96
+            height: 26
+            h_align: left
+            margin: [0, 4, 0, 0]
+            radius: 13
+            color: coal
+            opacity: 230
+            border_width: 1
+            border_color: gold_dark
+            children:
+              - label: {name: text_champions, text: CHAMPIONS, font: display, size: 9, color: cream, v_align: center, margin: [8, 0, 0, 0]}
+              - bulb: {name: new_champions, light: lit, width: 8, h_align: right, v_align: center, margin: [0, 0, 8, 0]}
+  - stack:
+      name: table
+      x: 8
+      y: 46
+      gap: 1
+      children:
+        - score_line:
+            name: line
+            repeat: entries
+            width: 304
+            children:
+              - label: {name: place, font: display, size: 12, color: gold, v_align: center, margin: [7, 0, 0, 0]}
+              - bulb: {name: fresh, light: lit, width: 8, v_align: center, margin: [43, 0, 0, 0]}
+              - label: {name: holder, v_align: center, margin: [57, 0, 0, 0]}
+              - label: {name: score, font: mono, color: cyan, h_align: right, v_align: center, margin: [0, 0, 8, 0]}
+  - stack:
+      name: records
+      hidden: true
+      x: 8
+      y: 46
+      gap: 1
+      children:
+        - score_line:
+            name: record
+            repeat: records
+            width: 304
+            children:
+              - label: {name: title, font: text, color: gold, width: 150, dots: true, v_align: center, margin: [7, 0, 0, 0]}
+              - label: {name: record_holder, v_align: center, margin: [164, 0, 0, 0]}
+              - label: {name: value, font: mono, color: cyan, h_align: right, v_align: center, margin: [0, 0, 8, 0]}
+  - label: {name: others, font: text, color: muted, width: 304, dots: true, x: 8, y: 168}
+  - button: {name: games, plaque: violet, text: GAMES, width: 120, x: 8, y: 188, on_press: games}
+  - button: {name: again, plaque: gold, width: 176, recolor: true, x: 136, y: 188, on_press: play_again}

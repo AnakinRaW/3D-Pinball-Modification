@@ -1,7 +1,7 @@
-widgets:
-  - {type: label, text: "GOLD {gold}", font: display, size: 12, color: gold, h_align: center, y: 20}
-  - {type: button, name: potion, text: POTIONS, h_align: center, y: 60}
-  - {type: button, name: blade, text: BLADE, h_align: center, y: 100}
-  - {type: button, name: armor_up, text: ARMOR, h_align: center, y: 140}
-  - {type: button, name: extra, text: EXTRA BALL, h_align: center, y: 180}
-  - {type: button, name: leave, text: LEAVE, h_align: center, y: 215}
+page:
+  - label: {text: "GOLD {gold}", font: display, size: 12, color: gold, h_align: center, y: 20}
+  - button: {name: potion, text: POTIONS, h_align: center, y: 60}
+  - button: {name: blade, text: BLADE, h_align: center, y: 100}
+  - button: {name: armor_up, text: ARMOR, h_align: center, y: 140}
+  - button: {name: extra, text: EXTRA BALL, h_align: center, y: 180}
+  - button: {name: leave, text: LEAVE, h_align: center, y: 215}

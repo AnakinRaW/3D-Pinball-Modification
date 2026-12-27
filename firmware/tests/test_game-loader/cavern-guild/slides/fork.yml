@@ -1,4 +1,4 @@
-widgets:
-  - {type: label, text: WHICH WAY, font: display, size: 12, color: gold, h_align: center, y: 40}
-  - {type: button, name: left_way, text: LEFT, h_align: center, y: 100}
-  - {type: button, name: right_way, text: RIGHT, h_align: center, y: 150}
+page:
+  - label: {text: WHICH WAY, font: display, size: 12, color: gold, h_align: center, y: 40}
+  - button: {name: left_way, text: LEFT, h_align: center, y: 100}
+  - button: {name: right_way, text: RIGHT, h_align: center, y: 150}

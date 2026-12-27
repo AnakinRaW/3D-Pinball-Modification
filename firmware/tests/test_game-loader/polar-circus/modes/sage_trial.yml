@@ -68,10 +68,10 @@ on:
   "shot.scoop.collected{event.value != 1 and trial_x[6] > 0}":
     - "score += trial_base * trial_x[6]"
     - "trial_x[6] += 1"
-  "shot.whirlpool.collected{event.value == 1}":
+  "shot.sea_lion.collected{event.value == 1}":
     - "score += trial_base * trial_x[7] * 3"
     - "trial_x[7] = 0"
-  "shot.whirlpool.collected{event.value != 1 and trial_x[7] > 0}":
+  "shot.sea_lion.collected{event.value != 1 and trial_x[7] > 0}":
     - "score += trial_base * trial_x[7]"
     - "trial_x[7] += 1"
   "timer.phase.done":
@@ -84,5 +84,5 @@ on:
     - "light blue white"
     - "light red white"
     - "light scoop white"
-    - "light whirlpool white"
+    - "light sea_lion white"
     - "timer.start phase"

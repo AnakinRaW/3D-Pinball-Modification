@@ -1,7 +1,7 @@
 priority: 60
 group: final
 title: Station Final
-about: Three orbits arm the cannon, a bell fires it. Four spinner turns down the walker. Then both ramps and the orbit.
+about: Three orbits arm the cannon, a bell fires it. Four sea lion turns down the walker. Then both ramps and the orbit.
 stop_on: [multiball.ended]
 counters:
   walker: {events: "sea_lion_shot{abs(event.value) >= 360}", target: 4}

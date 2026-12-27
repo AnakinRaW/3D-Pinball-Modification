@@ -49,7 +49,9 @@ describe.skipIf(!built)("game files' schema", () => {
     expect(game({ ...base, variables: { bonus: { scope: "team" } } })).toBe(false);
     expect(game({ ...base, variables: { prices: { value: [250, 500, 750] } } })).toBe(true);
     expect(game({ ...base, variables: { prices: { value: [250, "much"] } } })).toBe(false);
-    expect(game({ ...base, shots: { left: { lamp: "lane_1" } } })).toBe(false); // event missing
+    // a machine shot takes no event, so the loader alone knows whether one is missing
+    expect(game({ ...base, shots: { sea_lion: { title: "Whirlpool" } } })).toBe(true);
+    expect(game({ ...base, shots: { left: { event: "orbit_passed", from: "middle" } } })).toBe(false);
     const options = {
       ...base,
       balls: 3,
@@ -71,6 +73,8 @@ describe.skipIf(!built)("game files' schema", () => {
     expect(game(options), JSON.stringify(game.errors)).toBe(true);
     expect(game({ ...base, balls: "unlimited", goal: { within: "2min" } })).toBe(true);
     expect(game({ ...base, high_scores: "best" })).toBe(false);
+    expect(game({ ...base, needs: ["bells", "flipper_buttons"] })).toBe(true);
+    expect(game({ ...base, needs: ["magnet"] })).toBe(false);
     expect(game({ ...base, goal: { reach: "score >= 10", pause: "tilt" } })).toBe(false);
     expect(game({ ...base, goal: { win: "score >= 10" } })).toBe(false);
     expect(game({ ...base, options: { play: { choices: { a: { label: "A" } } } } })).toBe(false); // label missing

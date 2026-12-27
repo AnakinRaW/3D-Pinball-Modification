@@ -3,7 +3,8 @@
 // profile. A pass of the clock hands the drawing and the current readout the chains' colors.
 import { signal } from "@preact/signals";
 import type { Adapter } from "../../../../model/current";
-import { drawingColors, fillSkipped, loadLights, readChains, type LightsModule } from "../../../../sim/lights";
+import { withConfig } from "../../../../model/config";
+import { drawingColors, loadLights, readChains, spreadSkipped, type LightsModule } from "../../../../sim/lights";
 import type { Model, State } from "../../../../state";
 
 export type Status = "loading" | "missing" | "failed" | "ready";
@@ -47,12 +48,24 @@ export function ensureLoaded(model: Model): Promise<void> {
   return loading;
 }
 
+// Starts the lamps again with another machine config on a fresh module, since a module takes one
+// config, and hands the page that config until it loads again. Returns false where the module does
+// not start, which leaves the old one.
+export async function restartLights(model: Model, configText: string): Promise<boolean> {
+  const m = await loadLights();
+  if (!m?.setUp(configText)) return false;
+  Object.assign(model.hw, withConfig(model.hw, configText));
+  if (m.adapterA() !== adapter.value) m.setAdapter(adapter.value);
+  lights.value = m;
+  return true;
+}
+
 export const setView = (v: { model: Model; state: State } | null) => {
   view = v;
 };
 
 // Runs the main loop for ms of simulated time and hands the drawing and the readout the colors. The
-// drawing shows the perimeter LEDs the profile leaves dark in the color of their lit neighbor.
+// drawing spreads the light of the perimeter LEDs over the ones the profile leaves dark.
 export function advance(m: LightsModule, ms: number): void {
   m.step(ms);
   nowMs.value = m.nowMs();
@@ -60,7 +73,7 @@ export function advance(m: LightsModule, ms: number): void {
   chains.value = readChains(m);
   if (view) {
     const { pf, hw } = view.model;
-    view.state.glow.value = fillSkipped(drawingColors(pf, hw, chains.value), pf, hw, m.profile().perimeterStep);
+    view.state.glow.value = spreadSkipped(drawingColors(pf, hw, chains.value), pf, hw, m.profile().perimeterStep);
   }
 }
 

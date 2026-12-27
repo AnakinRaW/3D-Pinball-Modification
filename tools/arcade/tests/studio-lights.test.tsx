@@ -16,9 +16,7 @@ import { writeShow } from "../server/light-files";
 import { lightsOptions, loadLights } from "../src/sim/lights";
 import { sources } from "../src/sources";
 import { createState, loadModel, type State } from "../src/state";
-import { ambientBrightness, playfieldBrightness } from "../src/ui/studio/tabs/lights/lights-state";
 import {
-  LightsBrightness,
   LightsFiles,
   LightsSide,
   LightsStage,
@@ -54,9 +52,13 @@ function Tab({ state }: { state: State }) {
       <div class="side">
         <LightsSide model={model} state={state} />
       </div>
-      <LightsBrightness model={model} />
     </div>
   );
+}
+
+// Expects a color within the steps a lamp of several LEDs rounds by.
+function expectNear(seen: number[], wanted: number[]) {
+  expect(Math.max(...seen.map((v, i) => Math.abs(v - wanted[i]!))), `${seen} is not ${wanted}`).toBeLessThan(4);
 }
 
 beforeEach(() => {
@@ -223,21 +225,52 @@ describe.runIf(built)("the Lights tab's playground", () => {
     expect(studio.showInfo.value!.ok).toBe(true);
   });
 
-  it("sets the brightness of the playfield and of the ambient strips", async () => {
+  it("calibrates the brightness of the playfield and of the ambient strips in white and in colors", async () => {
     await open();
-    const spy = vi.spyOn(studio.lights.value!, "setBrightness");
-    act(() => {
-      const el = $('[data-field="playfield-brightness"]') as HTMLInputElement;
-      el.value = "0.5";
-      el.dispatchEvent(new Event("input", { bubbles: true }));
-    });
-    expect(playfieldBrightness.value).toBe(0.5);
-    expect(spy).toHaveBeenLastCalledWith(0.5, ambientBrightness.value);
-    act(() => {
-      const el = $('[data-field="playfield-brightness"]') as HTMLInputElement;
-      el.value = "1";
-      el.dispatchEvent(new Event("input", { bubbles: true }));
-    });
+    const m = studio.lights.value!;
+    const spy = vi.spyOn(m, "setBrightness");
+    const slide = (field: string, value: number) =>
+      act(() => {
+        const el = $(`[data-field="${field}-brightness"]`) as HTMLInputElement;
+        el.value = String(value);
+        el.dispatchEvent(new Event("input", { bubbles: true }));
+      });
+    const held = () => $('[data-testid="ambient-held"]')!.textContent;
+    const coils = () => $('[data-testid="current-coils"]')!.textContent;
+    // an effect of the playground leaves the lamps while the calibration shows
+    click($('.swatch[data-color="#ff0000"]'));
+    click($('[data-kind="set"]'));
+    click($('[data-action="calibration"]'));
+    expect(glow("lamp-scoop")).toEqual([255, 255, 255]);
+    expect(coils()).toBe("2.17 A");
+    // the adapter cannot carry both in white, and says what the ambient lights reach
+    const white = m.ambientLimit();
+    expect(white).toBeLessThan(255);
+    expect(held()).toBe(`Held at ${Math.round((white / 255) * 100)} %`);
+    // a single color draws less and reaches more
+    click($('[data-area="ambient"] [data-color="#ff0000"]'));
+    advance();
+    expect(m.ambientLimit()).toBeGreaterThan(white);
+    expect(held()).toBe("");
+    slide("playfield", 0.5);
+    slide("ambient", 0.2);
+    expect(spy).toHaveBeenLastCalledWith(0.5, 0.2);
+    advance();
+    expect(glow("lamp-scoop")![0]).toBeLessThan(140);
+    click($('[data-field="coils-pull"]'));
+    expect(coils()).toBe("0 mA");
+    click($('[data-field="coils-pull"]'));
+    // the playground gets its effect and the full brightness back
+    click($('[data-file=""]'));
+    expect(spy).toHaveBeenLastCalledWith(1, 1);
+    advance();
+    expect(glow("lamp-scoop")).toEqual([255, 0, 0]);
+    expect($('[data-action="add-as-step"]')).not.toBeNull();
+    // the levels stand again as the calibration opens
+    click($('[data-action="calibration"]'));
+    expect(spy).toHaveBeenLastCalledWith(0.5, 0.2);
+    slide("playfield", 1);
+    slide("ambient", 1);
   });
 }, TAB_MS);
 
@@ -535,7 +568,7 @@ describe.runIf(built)("a show in the Lights tab", () => {
     openShow("attract");
     drag($('[data-testid="ruler"]'), 70, 0);
     expect(studio.playhead.value).toBe(700);
-    expect(glow("lamp-star-200")).toEqual([255, 120, 0]);
+    expectNear(glow("lamp-star-200")!, [255, 120, 0]);
     expect(glow("lamp-star-300")).not.toEqual([255, 120, 0]);
     drag($('[data-testid="ruler"]'), 70, -60);
     expect(studio.playhead.value).toBe(100);
@@ -566,7 +599,7 @@ describe.runIf(built)("a show in the Lights tab", () => {
     act(() => render(<Tab state={state} />, root));
     expect(studio.running.value).toBe(false);
     expect(studio.playhead.value).toBe(700);
-    expect(glow("lamp-star-200")).toEqual([255, 120, 0]);
+    expectNear(glow("lamp-star-200")!, [255, 120, 0]);
   });
 
   it("starts the show again at its end while Loop is on, and stops it there otherwise", async () => {

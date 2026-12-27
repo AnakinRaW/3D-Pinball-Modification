@@ -5,6 +5,8 @@
 //               is found
 //   heap        a block from malloc() before main() and one in the main task both lie in RAM2,
 //               apart
+//   heap-spare  blocks that leave the heap less than its spare room are counted and warned of, and
+//               the check passes before them and after their end
 //   ram2-statics  the host's and the game's static variables in RAM2 start at zero after a
 //               restart that left a pattern there
 //   layouts     the host's layouts read from a card without layouts, as the start reads them,
@@ -19,6 +21,8 @@
 #include <task.h>
 #include "components/file-report.h"
 #include "core/clock.h"
+#include "core/heap-floor.h"
+#include "core/heap-spare.h"
 #include "core/interrupt-priorities.h"
 #include "drivers/audio.h"
 #include "drivers/display.h"
@@ -114,6 +118,58 @@ static void testHeap() {
         test::pass();
     }
     free(late);
+}
+
+// One of the blocks that fill the heap, linked to the block taken before it.
+struct Filler {
+    Filler* before;
+    uint8_t rest[BLOCK_BYTES - sizeof(Filler*)];
+};
+
+// Fills the heap up to half of its spare room, then gives every block back. Small blocks reach the
+// gaps between the heap's other blocks as well as the room behind them.
+static void testHeapSpare() {
+    const size_t before = freeHeapBytes();
+    if (!checkHeapSpare()) {
+        char seen[48];
+        snprintf(seen, sizeof seen, "%u bytes free", unsigned(before));
+        test::fail(seen, "more than the spare room before the blocks");
+        return;
+    }
+    Filler* last = nullptr;
+    size_t taken = 0;
+    bool full = false;
+    while (!full && freeHeapBytes() > HEAP_SPARE_BYTES / 2) {
+        Filler* const block = static_cast<Filler*>(malloc(sizeof(Filler)));
+        if (block == nullptr) {
+            full = true;
+        } else {
+            block->before = last;
+            last = block;
+            taken += sizeof(Filler);
+        }
+    }
+    const size_t during = freeHeapBytes();
+    const bool low = !checkHeapSpare();
+    while (last != nullptr) {
+        Filler* const block = last;
+        last = block->before;
+        free(block);
+    }
+    const size_t after = freeHeapBytes();
+    Serial.printf("%u bytes free, %u with %u bytes taken, %u after them\n", unsigned(before),
+                  unsigned(during), unsigned(taken), unsigned(after));
+    if (full) {
+        test::fail("no block", "blocks down to half of the spare room");
+    } else if (during + taken > before) {
+        test::fail("the blocks are not counted", "less free by the blocks' bytes");
+    } else if (!low) {
+        test::fail("no warning", "a warning with half of the spare room free");
+    } else if (after != before || !checkHeapSpare()) {
+        test::fail("less free after the blocks", "as much as before them");
+    } else {
+        test::pass();
+    }
 }
 
 // the bounds that the linker script sets around the host's and the game's static variables in RAM2
@@ -229,6 +285,7 @@ static void testLayouts() {
 static const Test TESTS[] = {
     {"start-up.priorities", RunsOn::TEENSY, LIMIT_S, LIMIT_S, testPriorities, nullptr},
     {"start-up.heap", RunsOn::TEENSY, LIMIT_S, LIMIT_S, testHeap, nullptr},
+    {"start-up.heap-spare", RunsOn::TEENSY, LIMIT_S, LIMIT_S, testHeapSpare, nullptr},
     {"start-up.ram2-statics", RunsOn::TEENSY, LIMIT_S, LIMIT_S, testRam2Statics, resumeRam2Statics},
     {"start-up.layouts", RunsOn::TEENSY, LIMIT_S, LIMIT_S, testLayouts, nullptr},
 };

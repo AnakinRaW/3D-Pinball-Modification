@@ -1,7 +1,7 @@
-// Tests on the Teensy whether the backlight driver hands its pin to FlexPWM2.1 at the brightness
+// Tests on the Teensy whether the backlight driver hands its pin to FlexPWM2.3 at the brightness
 // set() asks for, and whether a person sees the screen dim.
 //
-//   registers  begin() sets FlexPWM2.1's period to PWM_HZ, set(25) holds channel A high for 75 %
+//   registers  begin() sets FlexPWM2.3's period to PWM_HZ, set(25) holds channel B high for 75 %
 //              of it with the pin on the timer, and 100 % and 0 % drive the pin low and high as a
 //              plain output
 //   dim        a white screen steps from full brightness down to dark (asks at the bench)
@@ -11,16 +11,16 @@
 
 #include <Arduino.h>
 #include <string.h>
+#include "core/pins.h"
 #include "drivers/backlight.h"
 #include "drivers/display.h"
 #include "drivers/touch.h"
 #include "test-drivers.h"
 #include "test-harness.h"
 
-constexpr uint8_t PIN = 5;                // pin-assignment.md: Backlight
-constexpr uint32_t SUBMODULE = 1;         // pin-assignment.md: FlexPWM2.1 channel A
+constexpr uint32_t SUBMODULE = 3;         // pin-assignment.md: FlexPWM2.3 channel B
 constexpr uint32_t MUX_MASK = 0x7;        // IMXRT1060RM, IOMUXC: MUX_MODE in bits 0 to 2
-constexpr uint32_t MUX_PWM = 1;           // the core's pwm.c: pin 5, FLEXPWM2_PWMA01 at ALT1
+constexpr uint32_t MUX_PWM = 6;           // the core's pwm.c: pin 37, FLEXPWM2_PWMB03 at ALT6
 constexpr uint32_t MUX_GPIO = 5;          // the core's digital.c: pinMode() selects ALT5
 constexpr uint32_t DUTY_STEPS = 4096;     // the 12-bit steps set() hands the timer
 constexpr uint32_t QUARTER_DARK = 3072;   // 25 %: 75 % of 4096 steps high
@@ -77,14 +77,15 @@ static bool showWhite() {
 
 // Gets the pin's MUX_MODE.
 static uint32_t mux() {
-    return *portConfigRegister(PIN) & MUX_MASK;
+    return *portConfigRegister(pins::BACKLIGHT) & MUX_MASK;
 }
 
 // Checks that the pin is a plain output at a level, and fails the test otherwise.
 static bool plain(uint8_t level, const char* what) {
-    if (mux() != MUX_GPIO || digitalReadFast(PIN) != level) {
+    if (mux() != MUX_GPIO || digitalReadFast(pins::BACKLIGHT) != level) {
         char seen[TEXT];
-        snprintf(seen, sizeof seen, "%s: mux %lu, level %u", what, mux(), digitalReadFast(PIN));
+        snprintf(seen, sizeof seen, "%s: mux %lu, level %u", what, mux(),
+                 digitalReadFast(pins::BACKLIGHT));
         char wanted[TEXT];
         snprintf(wanted, sizeof wanted, "mux %lu, level %u", MUX_GPIO, level);
         test::fail(seen, wanted);
@@ -103,20 +104,20 @@ static void testRegisters() {
     }
     const uint8_t quarter = Backlight::FULL_PERCENT / 4;
     backlight.set(quarter);
-    // The timer loads VAL1 and VAL3 at the end of the running period.
+    // The timer loads VAL1 and VAL5 at the end of the running period.
     delayMicroseconds(2 * US_PER_S / Backlight::PWM_HZ);
     const IMXRT_FLEXPWM_t& pwm = IMXRT_FLEXPWM2;
     const uint32_t period = uint32_t(pwm.SM[SUBMODULE].VAL1) + 1;
     const uint32_t wantedPeriod = F_BUS_ACTUAL / Backlight::PWM_HZ;
-    const uint32_t high = pwm.SM[SUBMODULE].VAL3;
+    const uint32_t high = pwm.SM[SUBMODULE].VAL5;
     const uint32_t wantedHigh = (QUARTER_DARK * period) / DUTY_STEPS;
-    const bool enabled = (pwm.OUTEN & FLEXPWM_OUTEN_PWMA_EN(1u << SUBMODULE)) != 0;
+    const bool enabled = (pwm.OUTEN & FLEXPWM_OUTEN_PWMB_EN(1u << SUBMODULE)) != 0;
     if (period != wantedPeriod || high != wantedHigh || !enabled || mux() != MUX_PWM) {
         char seen[TEXT];
-        snprintf(seen, sizeof seen, "period %lu, VAL3 %lu, PWMA %s, mux %lu", period, high,
+        snprintf(seen, sizeof seen, "period %lu, VAL5 %lu, PWMB %s, mux %lu", period, high,
                  enabled ? "on" : "off", mux());
         char wanted[TEXT];
-        snprintf(wanted, sizeof wanted, "period %lu, VAL3 %lu, PWMA on, mux %lu", wantedPeriod,
+        snprintf(wanted, sizeof wanted, "period %lu, VAL5 %lu, PWMB on, mux %lu", wantedPeriod,
                  wantedHigh, MUX_PWM);
         test::fail(seen, wanted);
         return;

@@ -3,47 +3,47 @@
 # the setup plays for beside Play. The class builds the option once for each option, keeps as many
 # chips as the option has choices and sizes them to share the row, and skips Reset while every
 # option stands at its first choice.
-widgets:
-  - type: sunburst_background
-    dim: true
-  - type: header
-    name: header
-    widgets:
-      - {type: header_button, name: back, symbol: left, on_press: back}
-      - {type: header_button, name: reset, side: right, symbol: reset, font: text_bold, on_press: reset}
-  - type: scroll_list
-    name: options
-    y: 46
-    height: 122
-    widgets:
-      - type: stack
-        name: option
-        repeat: options
-        width: 100%
-        gap: 2
-        widgets:
-          - {type: label, name: label, font: display, size: 9, color: gold, letter_space: 1, margin: [2, 0, 0, 0]}
-          - type: stack
-            flow: row
-            gap: 8
+page:
+  - sunburst_background:
+      dim: true
+  - header:
+      name: header
+      children:
+        - header_button: {name: back, symbol: left, on_press: back}
+        - header_button: {name: reset, side: right, symbol: reset, font: text_bold, on_press: reset}
+  - scroll_list:
+      name: options
+      y: 46
+      height: 122
+      children:
+        - stack:
+            name: option
+            repeat: options
             width: 100%
-            widgets:
-              - {type: button, name: chip_0, plaque: violet, height: 40, on_press: pick_0}
-              - {type: button, name: chip_1, plaque: violet, height: 40, on_press: pick_1}
-              - {type: button, name: chip_2, plaque: violet, height: 40, on_press: pick_2}
-              - {type: button, name: chip_3, plaque: violet, height: 40, on_press: pick_3}
-  - {type: label, name: about, font: text, color: cream, width: 304, dots: true, text_align: center, x: 8, y: 172}
-  - type: rect
-    x: 8
-    y: 190
-    width: 148
-    height: 44
-    color: coal
-    opacity: 230
-    radius: 8
-    border_width: 2
-    border_color: gold
-    widgets:
-      - {type: label, name: best_label, font: display, size: 9, color: gold, letter_space: 1, h_align: center, margin: [0, 5, 0, 0]}
-      - {type: label, name: best, font: mono, size: 16, color: cyan, h_align: center, margin: [0, 17, 0, 0]}
-  - {type: button, name: play, plaque: gold, text: PLAY, width: 148, x: 164, y: 190, on_press: play}
+            gap: 2
+            children:
+              - label: {name: label, font: display, size: 9, color: gold, letter_space: 1, margin: [2, 0, 0, 0]}
+              - stack:
+                  flow: row
+                  gap: 8
+                  width: 100%
+                  children:
+                    - button: {name: chip_0, plaque: violet, height: 40, on_press: pick_0}
+                    - button: {name: chip_1, plaque: violet, height: 40, on_press: pick_1}
+                    - button: {name: chip_2, plaque: violet, height: 40, on_press: pick_2}
+                    - button: {name: chip_3, plaque: violet, height: 40, on_press: pick_3}
+  - label: {name: about, font: text, color: cream, width: 304, dots: true, text_align: center, x: 8, y: 172}
+  - rect:
+      x: 8
+      y: 190
+      width: 148
+      height: 44
+      color: coal
+      opacity: 230
+      radius: 8
+      border_width: 2
+      border_color: gold
+      children:
+        - label: {name: best_label, font: display, size: 9, color: gold, letter_space: 1, h_align: center, margin: [0, 5, 0, 0]}
+        - label: {name: best, font: mono, size: 16, color: cyan, h_align: center, margin: [0, 17, 0, 0]}
+  - button: {name: play, plaque: gold, text: PLAY, width: 148, x: 164, y: 190, on_press: play}

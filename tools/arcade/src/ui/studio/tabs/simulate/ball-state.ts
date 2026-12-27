@@ -10,12 +10,13 @@
 // bats follow its flipper buttons.
 import { computed, effect, signal } from "@preact/signals";
 import flipperSvg from "../../../../../../../assets/playfield/parts/flipper.svg?raw";
+import { partOfContact, placeHitTargets } from "../../../../model/config";
 import { sources } from "../../../../sources";
 import { FLIPPER_PIVOTS } from "../../../../sim/flippers";
 import { COIL_PARTS } from "../../../../sim/host";
 import { machineNoises } from "../../../../sim/noises";
 import type { Side } from "../../../../sim/physics";
-import type { PlayModule, VirtualPlay } from "../../../../sim/play";
+import type { PlayModule, PlayTarget, VirtualPlay } from "../../../../sim/play";
 import type { Placement } from "../../../../model/playfield";
 import type { Model } from "../../../../state";
 import type { Moving, Turn } from "../../../View3D";
@@ -120,6 +121,12 @@ async function build(model: Model): Promise<VirtualPlay | null> {
   const lanes = [...model.pf.items.values()]
     .filter((i): i is Placement => i.kind === "placement" && i.id.startsWith(LANE_PREFIX))
     .map((i) => ({ id: i.id, point: i.point as [number, number] }));
+  // the hit targets of the machine config on the parts of the drawing their shots name
+  const targets = placeHitTargets(model.hw.config).targets.flatMap((t): PlayTarget[] => {
+    const part = partOfContact(model.hw.config, t.pin - 1);
+    const item = part ? model.pf.items.get(part) : undefined;
+    return item?.kind === "placement" ? [{ id: item.id, point: item.point as [number, number], source: t.pin - 1 }] : [];
+  });
   return new VirtualPlay(faces, { left: outline("left"), right: outline("right") }, lanes, {
     coil: (coil, pullMs) => {
       const m = machine.value;
@@ -133,7 +140,7 @@ async function build(model: Model): Promise<VirtualPlay | null> {
     virtual: (feature, turns) => noteVirtual(feature, turns * SPINNER_POINTS),
     lost: () => ++lostBalls.value,
     noise: (noise, speed) => machineNoises.play(noise, speed),
-  });
+  }, targets);
 }
 
 // Puts a ball on the plunger, which rolls with the machine on and off.

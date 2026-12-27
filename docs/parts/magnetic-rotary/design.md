@@ -29,9 +29,9 @@ The AS5600 faces the magnet at a gap of 0 to 1.9 mm. The datasheet allows the ax
 
 ### Signal
 
-The module sits on `Wire`, the Teensy's first I²C port. SDA is on pin [18](../../pin-assignment.md "SDA on Wire") and SCL on pin [19](../../pin-assignment.md "SCL on Wire"). The [port expander](../port-expander/design.md) shares the bus.
+The module sits on `Wire2`, the Teensy's third I²C port. SDA is on pin [25](../../pin-assignment.md "SDA on Wire2") and SCL on pin [24](../../pin-assignment.md "SCL on Wire2"). The [port expander](../port-expander/design.md) shares the bus.
 
-The bus runs at 100 kHz, the Standard-mode rate `Wire` starts with.
+The bus runs at 100 kHz, the Standard-mode rate `Wire2` starts with.
 
 ### Supply
 
@@ -105,5 +105,5 @@ SUPPLY    the Teensy's rail                        3.3 V
 - [`datasheets/UM10204-NXP.pdf`](../../datasheets/UM10204-NXP.pdf): the I²C specification, Rev. 7.0, with the Standard-mode rise time and the capacitance of an I/O pin in Table 10
 - [3M TS-0342-E](https://www.farnell.com/datasheets/655678.pdf): the capacitance of a 26 AWG line to its neighbors
 - [`research/teensy-4.1.md`](../../research/teensy-4.1.md): the pins are not 5 V tolerant
-- [`pin-assignment.md`](../../pin-assignment.md): `Wire`
+- [`pin-assignment.md`](../../pin-assignment.md): `Wire2`
 - [PJRC, `WireIMXRT.cpp`](https://github.com/PaulStoffregen/Wire/blob/master/WireIMXRT.cpp): the 100 kHz start

@@ -89,8 +89,8 @@ constexpr State STATES[] = {
 };
 constexpr char DEFAULT_TEMPLATE[] = "players";   // a strip of players' template without a name
 // The keys a state cannot change: what the widget is called, holds and reports.
-constexpr const char* FIXED_KEYS[] = {"name",     "widgets", "states",  "transitions",
-                                      "on_press", "repeat",  "content", "template"};
+constexpr const char* FIXED_KEYS[] = {"name",     "children", "states",  "transitions",
+                                      "on_press", "repeat",   "content", "template"};
 
 /// Gets whether a key keeps one value across a widget's states.
 bool fixed(const char* key) {
@@ -363,8 +363,8 @@ constexpr Key BORDER_SIDE =
               "The sides the border runs along.");
 constexpr Key CLICKABLE = flagKey("clickable", put<&SlideWidget::clickable>,
                                   "Takes a touch, so a press reaches nothing beneath it.");
-constexpr Key WIDGETS =
-    readerKey("widgets", Value::WIDGETS,
+constexpr Key CHILDREN =
+    readerKey("children", Value::CHILDREN,
               "The widgets inside this one. A widget is one element of the screen, such as a "
               "text, a picture or a button. Its x and y count from this widget's corner.");
 constexpr Key FLOW = choiceKey("flow", FLOWS, setFlow,
@@ -473,29 +473,29 @@ constexpr const Key* VIDEO_KEYS[] = {&FILE_KEY, &LOOP};
 constexpr const Key* ANIMATION_KEYS[] = {&FRAMES, &FRAME_MS, &LOOP};
 constexpr const Key* RECT_KEYS[] = {
     &COLOR,      &OPACITY,      &RADIUS,   &BORDER_COLOR, &BORDER_WIDTH, &CLICKABLE, &GLOW,
-    &GLOW_COLOR, &GLOW_OPACITY, &GRADIENT, &BORDER_SIDE,  &PADDING,      &WIDGETS};
-constexpr const Key* STACK_KEYS[] = {&FLOW, &COLUMNS, &GAP,     &ROW_GAP,     &PADDING,
-                                     &MAIN, &CROSS,   &WIDGETS, &STACK_SCROLL};
+    &GLOW_COLOR, &GLOW_OPACITY, &GRADIENT, &BORDER_SIDE,  &PADDING,      &CHILDREN};
+constexpr const Key* STACK_KEYS[] = {&FLOW, &COLUMNS, &GAP,      &ROW_GAP,     &PADDING,
+                                     &MAIN, &CROSS,   &CHILDREN, &STACK_SCROLL};
 constexpr const Key* PLAQUE_KEYS[] = {&FLOW,    &COLUMNS, &GAP,   &ROW_GAP,
-                                      &PADDING, &MAIN,    &CROSS, &WIDGETS};
+                                      &PADDING, &MAIN,    &CROSS, &CHILDREN};
 constexpr const Key* BUTTON_KEYS[] = {&TEXT, &PLAQUE, &RECOLOR};
-constexpr const Key* CARD_KEYS[] = {&TITLE, &TONE, &WIDGETS};
+constexpr const Key* CARD_KEYS[] = {&TITLE, &TONE, &CHILDREN};
 constexpr const Key* BULB_KEYS[] = {&LIGHT};
 constexpr const Key* SUNBURST_BACKGROUND_KEYS[] = {&DIM};
-constexpr const Key* BACKDROP_KEYS[] = {&SHADE, &WIDGETS};
-constexpr const Key* HEADER_KEYS[] = {&BAND_TITLE, &CENTERED, &COLOR, &WIDGETS};
-constexpr const Key* HEADER_BUTTON_KEYS[] = {&SIDE,      &SYMBOL, &TEXT,   &FONT,
-                                             &FONT_SIZE, &COLOR,  &WIDGETS};
-constexpr const Key* TILE_KEYS[] = {&TONE, &WIDGETS};
-constexpr const Key* SCROLL_LIST_KEYS[] = {&WIDGETS, &LIST_SCROLL};
-constexpr const Key* ROW_KEYS[] = {&ROW_TITLE, &DETAIL, &COLOR, &ICON, &ICON_COLOR, &WIDGETS};
+constexpr const Key* BACKDROP_KEYS[] = {&SHADE, &CHILDREN};
+constexpr const Key* HEADER_KEYS[] = {&BAND_TITLE, &CENTERED, &COLOR, &CHILDREN};
+constexpr const Key* HEADER_BUTTON_KEYS[] = {&SIDE,      &SYMBOL, &TEXT,    &FONT,
+                                             &FONT_SIZE, &COLOR,  &CHILDREN};
+constexpr const Key* TILE_KEYS[] = {&TONE, &CHILDREN};
+constexpr const Key* SCROLL_LIST_KEYS[] = {&CHILDREN, &LIST_SCROLL};
+constexpr const Key* ROW_KEYS[] = {&ROW_TITLE, &DETAIL, &COLOR, &ICON, &ICON_COLOR, &CHILDREN};
 constexpr const Key* TOGGLE_KEYS[] = {&TEXT, &ON};
 constexpr const Key* LEVEL_KEYS[] = {&TEXT, &FILL, &LEVEL_VALUE};
 constexpr const Key* PROGRESS_KEYS[] = {&LEVEL_VALUE};
 constexpr const Key* COMPASS_KEYS[] = {&COMPASS_VALUE};
 constexpr const Key* PAGER_KEYS[] = {&PAGES, &SHOWN};
-constexpr const Key* KEY_KEYS[] = {&TEXT, &LIT, &WIDGETS};
-constexpr const Key* SCORE_LINE_KEYS[] = {&LIT, &DARK, &WIDGETS};
+constexpr const Key* KEY_KEYS[] = {&TEXT, &LIT, &CHILDREN};
+constexpr const Key* SCORE_LINE_KEYS[] = {&LIT, &DARK, &CHILDREN};
 constexpr const Key* CURTAIN_KEYS[] = {&GLOW, &GLOW_COLOR, &GLOW_OPACITY};
 constexpr const Key* LETTERING_KEYS[] = {&TEXT, &FONT, &FONT_SIZE, &OUTLINE};
 constexpr const Key* TAG_KEYS[] = {&TEXT, &FONT, &FONT_SIZE, &PADDING};
@@ -571,7 +571,7 @@ constexpr Kind KINDS[] = {
 /// through its mover.
 constexpr bool sets(const Key& k, bool animation) {
     const bool reader = k.value == Value::FONT || k.value == Value::FONT_SIZE ||
-                        k.value == Value::WIDGETS || k.value == Value::FILES ||
+                        k.value == Value::CHILDREN || k.value == Value::FILES ||
                         k.value == Value::ANIMATION || k.value == Value::TRANSITIONS ||
                         k.value == Value::STATES || k.value == Value::TEMPLATE;
     if (animation) {
@@ -688,7 +688,7 @@ private:
     bool animation(WidgetAnimation& a, YamlTree::Id id, const char* what);
     void transitions(const SlideWidget& w, YamlTree::Id id);
     uint16_t widget(YamlTree::Id item, uint8_t depth, uint16_t owner, YamlTree::Id& children);
-    const SlideLayout* templateOf(YamlTree::Id item);
+    const SlideLayout* templateOf(YamlTree::Id keys);
     void take(const SlideLayout& from, uint16_t at);
     void states(SlideWidget& w, const Kind& kind, YamlTree::Id id);
     void templateRules(YamlTree::Id top);
@@ -965,7 +965,7 @@ bool Reader::value(YamlTree::Id id, const Key& key, SlideReader::Reading& v) {
     case Value::FONT:
     case Value::FONT_SIZE:
     case Value::FILES:
-    case Value::WIDGETS:
+    case Value::CHILDREN:
     case Value::ANIMATION:
     case Value::TRANSITIONS:
     case Value::STATES:
@@ -1008,18 +1008,24 @@ void Reader::apply(SlideWidget& w, YamlTree::Id id, const Key& key) {
 
 uint16_t Reader::widget(YamlTree::Id item, uint8_t depth, uint16_t owner, YamlTree::Id& children) {
     children = YamlTree::NONE;
-    if (tree.kind(item) != YamlTree::Kind::SECTION) {
-        problem(item, "a widget is a section of keys");
+    // A widget is a section of one entry, named after the widget's kind, which holds its keys.
+    const YamlTree::Id type =
+        tree.kind(item) == YamlTree::Kind::SECTION ? tree.first(item) : YamlTree::NONE;
+    if (type == YamlTree::NONE || tree.next(type) != YamlTree::NONE) {
+        problem(item, "a widget is one kind with its keys, such as label: {text: Hi}");
         return SlideLayout::NONE;
     }
-    const YamlTree::Id type = tree.child(item, "type", strlen("type"));
     const Kind* kind = nullptr;
     for (const Kind& k : KINDS) {
-        kind = type != YamlTree::NONE && strcmp(k.name, tree.text(type)) == 0 ? &k : kind;
+        kind = strcmp(k.name, tree.name(type)) == 0 ? &k : kind;
     }
     if (kind == nullptr) {
-        problem(type == YamlTree::NONE ? item : type, "type \"%s\" is no kind of widget",
-                type == YamlTree::NONE ? "" : tree.text(type));
+        problem(type, "%s is no kind of widget", tree.name(type));
+        return SlideLayout::NONE;
+    }
+    if (tree.kind(type) != YamlTree::Kind::SECTION &&
+        (tree.kind(type) != YamlTree::Kind::VALUE || !YamlTree::isUnset(tree.text(type)))) {
+        problem(type, "a %s holds a section of keys", kind->name);
         return SlideLayout::NONE;
     }
     if (kind->host && !host) {
@@ -1029,12 +1035,12 @@ uint16_t Reader::widget(YamlTree::Id item, uint8_t depth, uint16_t owner, YamlTr
     const SlideWidget* holder = owner != SlideLayout::NONE ? &layout[owner] : nullptr;
     if (kind->kind == WidgetKind::HEADER_BUTTON &&
         (holder == nullptr || holder->kind != WidgetKind::HEADER)) {
-        problem(type, "a header_button stands in a header's widgets");
+        problem(type, "a header_button stands among a header's children");
         return SlideLayout::NONE;
     }
     const SlideLayout* from = nullptr;   // the template the widget takes its widgets from
     if (kind->kind == WidgetKind::PLAYERS) {
-        from = templateOf(item);
+        from = templateOf(type);
         if (from == nullptr) {
             return SlideLayout::NONE;
         }
@@ -1066,9 +1072,9 @@ uint16_t Reader::widget(YamlTree::Id item, uint8_t depth, uint16_t owner, YamlTr
     YamlTree::Id pressed = YamlTree::NONE;     // the widget's on_press
     YamlTree::Id contained = YamlTree::NONE;   // the widget's content
     YamlTree::Id looks = YamlTree::NONE;       // the widget's states
-    for (YamlTree::Id k = tree.first(item); k != YamlTree::NONE; k = tree.next(k)) {
+    for (YamlTree::Id k = tree.first(type); k != YamlTree::NONE; k = tree.next(k)) {
         const char* name = tree.name(k);
-        if (strcmp(name, "type") == 0 || strcmp(name, "template") == 0) {
+        if (strcmp(name, "template") == 0) {
             continue;
         }
         if (strcmp(name, "states") == 0) {
@@ -1088,9 +1094,9 @@ uint16_t Reader::widget(YamlTree::Id item, uint8_t depth, uint16_t owner, YamlTr
             family = k;
         } else if (key->value == Value::FONT_SIZE) {
             size = k;
-        } else if (key->value == Value::WIDGETS) {
+        } else if (key->value == Value::CHILDREN) {
             if (tree.kind(k) != YamlTree::Kind::LIST) {
-                problem(k, "widgets is a list of widgets");
+                problem(k, "children is a list of widgets");
             } else {
                 children = k;
             }
@@ -1145,17 +1151,18 @@ uint16_t Reader::widget(YamlTree::Id item, uint8_t depth, uint16_t owner, YamlTr
 
 /// Gets the template a control takes its widgets from, as its key template names it.
 ///
-/// @return  nullptr where there is none, with the mistake reported.
-const SlideLayout* Reader::templateOf(YamlTree::Id item) {
-    const YamlTree::Id key = tree.child(item, "template", strlen("template"));
+/// @param keys  The control's keys.
+/// @return      nullptr where there is none, with the mistake reported.
+const SlideLayout* Reader::templateOf(YamlTree::Id keys) {
+    const YamlTree::Id key = tree.child(keys, "template", strlen("template"));
     const char* name = key != YamlTree::NONE ? tree.text(key) : DEFAULT_TEMPLATE;
     if (templated) {
-        problem(item, "a template holds no control that takes a template");
+        problem(keys, "a template holds no control that takes a template");
         return nullptr;
     }
     const SlideLayout* t = templates != nullptr ? templates->find(name) : nullptr;
     if (t == nullptr || t->size() == 0) {
-        problem(key != YamlTree::NONE ? key : item, "no template is called %s", name);
+        problem(key != YamlTree::NONE ? key : keys, "no template is called %s", name);
         return nullptr;
     }
     return t;
@@ -1236,12 +1243,9 @@ void Reader::states(SlideWidget& w, const Kind& kind, YamlTree::Id id) {
     w.end = layout.size();
 }
 
-/// Reports what a template may not hold: more than one widget at its top, an animation, whose
-/// pictures a slide does not take with it, and a transition.
+/// Reports what a template may not hold: an animation, whose pictures a slide does not take with
+/// it, and a transition.
 void Reader::templateRules(YamlTree::Id top) {
-    if (layout.size() == 0 || layout[0].end != layout.size()) {
-        problem(top, "a template holds one widget, which holds the others");
-    }
     for (uint16_t i = 0; i < layout.size(); ++i) {
         if (layout[i].kind == WidgetKind::ANIMATION) {
             problem(top, "a template holds no animation");
@@ -1255,15 +1259,27 @@ void Reader::templateRules(YamlTree::Id top) {
 
 bool Reader::read() {
     layout.clear();
+    // A page holds the list of its widgets under page, a template its one widget under template.
+    const char* rootKey = templated ? "template" : "page";
+    const char* rootMistake = templated ? "a template holds its widget under template"
+                                        : "a page holds its widgets under page";
     const YamlTree::Id root = tree.root();
+    bool foreign = false;   // a key other than the root's was reported
     for (YamlTree::Id k = tree.first(root); k != YamlTree::NONE; k = tree.next(k)) {
-        if (strcmp(tree.name(k), "widgets") != 0) {
-            problem(k, "%s: unknown key of a slide", tree.name(k));
+        if (strcmp(tree.name(k), rootKey) != 0) {
+            problem(k, rootMistake);
+            foreign = true;
         }
     }
-    const YamlTree::Id top = tree.find("widgets");
-    if (top == YamlTree::NONE || tree.kind(top) != YamlTree::Kind::LIST) {
-        problem(top, "a slide needs a list of widgets");
+    const YamlTree::Id top = tree.find(rootKey);
+    if (top == YamlTree::NONE) {
+        if (!foreign) {
+            problem(top, rootMistake);
+        }
+        return false;
+    }
+    if (!templated && tree.kind(top) != YamlTree::Kind::LIST) {
+        problem(top, "page is a list of widgets");
         return false;
     }
     // The widgets inside a widget follow it in the layout. A stack of the lists being read walks
@@ -1274,7 +1290,7 @@ bool Reader::read() {
     };
     Level levels[SlideReader::DEPTH];
     uint8_t depth = 1;
-    levels[0] = {tree.first(top), SlideLayout::NONE};
+    levels[0] = {templated ? top : tree.first(top), SlideLayout::NONE};
     while (depth > 0) {
         Level& level = levels[depth - 1];
         if (level.item == YamlTree::NONE) {
@@ -1285,7 +1301,8 @@ bool Reader::read() {
             continue;
         }
         const YamlTree::Id item = level.item;
-        level.item = tree.next(item);
+        // A template's one widget is the top's whole list.
+        level.item = templated && depth == 1 ? YamlTree::NONE : tree.next(item);
         YamlTree::Id children = YamlTree::NONE;
         const uint16_t at = widget(item, uint8_t(depth - 1), level.owner, children);
         if (at == SlideLayout::NONE || children == YamlTree::NONE ||

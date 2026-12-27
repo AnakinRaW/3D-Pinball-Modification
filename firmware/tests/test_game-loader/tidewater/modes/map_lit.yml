@@ -8,7 +8,7 @@ awards:
   amount: {count: 3, order: weighted, weights: [5, 3, 1]}
   object: {count: 4, order: weighted, weights: [3, 3, 2, 1]}
 on:
-  shot.chest_r.hit: [award verb, award amount, award object]
+  shot.target_right.hit: [award verb, award amount, award object]
   awards.verb.given: map_verb = event.value
   awards.amount.given: map_count = event.value + 1
   "awards.object.given:0": score += 25000 * map_count * (1 + map_verb)

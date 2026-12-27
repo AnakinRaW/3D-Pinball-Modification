@@ -134,6 +134,14 @@ public:
     /// failed as far as the monitor knows.
     bool watches(Device device) const;
 
+    /// Notes that the machine lacks a device, which is neither working nor failed then.
+    ///
+    /// @note  Before the main loop only.
+    void leaveOut(Device device);
+
+    /// Gets whether leaveOut() noted that the machine lacks a device.
+    bool lacks(Device device) const { return (left & (1u << unsigned(device))) != 0; }
+
 private:
     /// One slot for each device. A device that reports nothing leaves its slot empty.
     static constexpr uint8_t SLOTS = uint8_t(Device::COUNT);   // firmware model: n_monitor_slots
@@ -158,6 +166,7 @@ private:
     bool checking = false;   // the driver tick took the check
     Slot slots[SLOTS] = {};
     volatile uint8_t count = 0;
+    uint16_t left = 0;   // the devices the machine lacks, bit n for Device n
 };
 
 extern DeviceMonitor deviceMonitor;

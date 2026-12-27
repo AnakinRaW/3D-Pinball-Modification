@@ -20,6 +20,11 @@ try {
   built = false;
 }
 
+// Expects a color within the steps a lamp of several LEDs rounds by.
+function expectNear(seen: number[], wanted: number[]) {
+  expect(Math.max(...seen.map((v, i) => Math.abs(v - wanted[i]!))), `${seen} is not ${wanted}`).toBeLessThan(4);
+}
+
 describe.runIf(built)("playing a show on the firmware's lamps", () => {
   let m: LightsModule;
   beforeEach(async () => {
@@ -50,7 +55,7 @@ describe.runIf(built)("playing a show on the firmware's lamps", () => {
     m.showLoad(attract, "attract.lights");
     m.showStart(200, 10);
     m.step(700);
-    expect(color("lamp-star-200")).toEqual([255, 120, 0]);
+    expectNear(color("lamp-star-200"), [255, 120, 0]);
     m.step(6000 - 700 + 50);
     expect(["255,0,0", "255,120,0"]).toContain(color("lamp-scoop").join(","));
     m.step(8000 - 6050 + 100);
@@ -62,7 +67,7 @@ describe.runIf(built)("playing a show on the firmware's lamps", () => {
     m.showSeek(200, 10, 690);
     m.step(10);
     expect(m.showPlaying()).toBe(true);
-    expect(color("lamp-star-200")).toEqual([255, 120, 0]);
+    expectNear(color("lamp-star-200"), [255, 120, 0]);
     expect(color("lamp-star-300")).not.toEqual([255, 120, 0]);
     // star_100 lasts from 500 ms for 2900 ms, so at 3500 ms it has ended
     m.showSeek(200, 10, 3490);
@@ -70,7 +75,7 @@ describe.runIf(built)("playing a show on the firmware's lamps", () => {
     expect(color("lamp-star-100")).not.toEqual([255, 120, 0]);
     m.showSeek(200, 10, 990);
     m.step(10);
-    expect(color("lamp-star-100")).toEqual([255, 120, 0]);
+    expectNear(color("lamp-star-100"), [255, 120, 0]);
   });
 
   it("plays the whole attract show with no effect refused, and stop() leaves the lamps dark", () => {

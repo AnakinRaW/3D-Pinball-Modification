@@ -4,8 +4,9 @@ import { existsSync, readFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { beforeEach, describe, expect, it } from "vitest";
 import { CHAINS, lampSpans } from "../src/model/config";
+import { setCount, setLit3a, wiringOf, writeWiring } from "../src/model/lamp-wiring";
 import { hiddenStretches, type Strip } from "../src/model/playfield";
-import { drawingColors, fillSkipped, lightsOptions, loadLights, readChains, type LightsModule } from "../src/sim/lights";
+import { drawingColors, lightsOptions, loadLights, readChains, spreadSkipped, type LightsModule } from "../src/sim/lights";
 import { sources } from "../src/sources";
 import { loadModel } from "../src/state";
 
@@ -49,6 +50,7 @@ describe.runIf(built)("the firmware's lamps in the browser", () => {
     const spans = lampSpans(hw.config);
     expect(m.adapterA()).toBe(hw.config.adapterA);
     expect(m.lampNames()).toEqual(spans.map((s) => s.name));
+    m.setAdapter(6); // it lights every LED of a lamp
     for (const span of spans) {
       m.clearLamps();
       m.effect({ target: "playfield", first: span.index, count: 1, key: 1, priority: 1, kind: "set", a: RED });
@@ -62,6 +64,7 @@ describe.runIf(built)("the firmware's lamps in the browser", () => {
   it("takes the named groups the Arcade's model gives, and runs an effect along a group in its order", () => {
     expect(m.lampGroups()).toEqual([...hw.groups].map(([name, lamps]) => ({ name, size: lamps.length })));
     const [name, lamps] = [...hw.groups].find(([, l]) => l.length > 2)!;
+    m.setAdapter(6); // it lights every LED of a lamp
     m.effect({ target: "group", group: name, key: 1, priority: 1, kind: "run", pattern: "chase", a: RED, b: { r: 0, g: 0, b: 0 }, step: 40 });
     for (const lamp of lamps) {
       m.step(FRAME_MS);
@@ -71,7 +74,7 @@ describe.runIf(built)("the firmware's lamps in the browser", () => {
     }
   });
 
-  it("lights every second perimeter LED at the 3 A profile's ambient brightness, every one at 6 A", () => {
+  it("lights every second perimeter LED in full white at 3 A, every one at the 6 A profile's white limit", () => {
     const strip = pf.strips.find((s) => s.id === "lights-perimeter-left") as Strip;
     const hidden = new Set(hiddenStretches(strip).flatMap(([a, n]) => Array.from({ length: n }, (_, i) => a + i)));
     const visible = strip.leds.map((l) => l.index).filter((i) => !hidden.has(i));
@@ -82,26 +85,27 @@ describe.runIf(built)("the firmware's lamps in the browser", () => {
     let chain = readChains(m)[0];
     const lit3 = visible.filter((i) => chain[3 * i] > 0);
     expect(lit3).toEqual(visible.filter((_, k) => k % 2 === 0));
-    expect(chain[3 * lit3[0]]).toBe(p3.ambientMax);
+    expect(chain[3 * lit3[0]]).toBe(p3.ambientWhite);
     for (const i of hidden) expect(chain[3 * i]).toBe(0);
 
     expect(m.setAdapter(6)).toBe(true);
     m.step(FRAME_MS);
     const p6 = m.profile();
     chain = readChains(m)[0];
-    expect(visible.every((i) => chain[3 * i] === p6.ambientMax)).toBe(true);
+    expect(visible.every((i) => chain[3 * i] === p6.ambientWhite)).toBe(true);
   });
 
-  it("shows the perimeter LEDs the 3 A profile leaves dark in the color of the LED that lights for them", () => {
+  it("spreads the light of the perimeter LEDs over the ones the 3 A profile leaves dark", () => {
     const strip = pf.strips.find((s) => s.id === "lights-perimeter-left") as Strip;
     m.effect({ target: "perimeterLeft", key: 1, priority: 1, kind: "set", a: WHITE });
     m.step(FRAME_MS);
     const raw = drawingColors(pf, hw, readChains(m));
-    const shown = fillSkipped(new Map(raw), pf, hw, m.profile().perimeterStep);
+    const shown = spreadSkipped(new Map(raw), pf, hw, m.profile().perimeterStep);
     const lit = raw.get(strip.leds[0].id)!;
-    for (const led of strip.leds) expect(shown.get(led.id)).toEqual(led.hidden ? [0, 0, 0] : lit);
+    const half = lit.map((v) => Math.round(v / 2));
+    for (const led of strip.leds) expect(shown.get(led.id)).toEqual(led.hidden ? [0, 0, 0] : half);
     // a step of 1 leaves every color as the chain gives it
-    expect(fillSkipped(new Map(raw), pf, hw, 1)).toEqual(raw);
+    expect(spreadSkipped(new Map(raw), pf, hw, 1)).toEqual(raw);
   });
 
   // the LED a run's head lights, the brightest of the chain, or -1 while the chain is dark
@@ -196,6 +200,39 @@ describe.runIf(built)("the firmware's lamps in the browser", () => {
     m.step(FRAME_MS);
     colors = drawingColors(pf, hw, readChains(m));
     expect(colors.get("lamp-scoop")).toEqual([255, 0, 0]);
+  });
+
+  it("shares a lamp's color among its LEDs, and shows the insert as bright as one of a single LED", () => {
+    const [lampId, span] = [...hw.spans].find(([, s]) => s.leds.length > 1)!;
+    m.setAdapter(6); // it lights every LED of a lamp
+    m.effect({ target: "playfield", first: span.index, count: 1, key: 1, priority: 1, kind: "set", a: RED });
+    m.step(FRAME_MS);
+    const chain = readChains(m)[CHAINS.indexOf(span.chain as never)];
+    // each LED holds 255 / n of the red, and together they give the whole red
+    for (const led of span.leds) expect(chain[3 * led]).toBe(Math.round(255 / span.leds.length));
+    expect(drawingColors(pf, hw, readChains(m)).get(lampId)).toEqual([255, 0, 0]);
+  });
+
+  it("lights the first and the last LED of an insert of three at 3 A, and all three at 6 A, as bright as before", async () => {
+    let w = setLit3a(setCount(wiringOf(hw.configText), "target_left", 2), "target_left", [1]);
+    w = setCount(w, "scoop", 3);
+    const text = writeWiring(hw.configText, w);
+    const wired = loadModel({ ...sources, configYml: text }).hw;
+    m = (await loadLights())!;
+    expect(m.setUp(text)).toBe(true);
+    const reds = (id: string) => {
+      const span = wired.spans.get(id)!;
+      const chain = readChains(m)[CHAINS.indexOf(span.chain as never)];
+      return span.leds.map((led) => chain[3 * led]);
+    };
+    m.effect({ target: "playfield", key: 1, priority: 1, kind: "set", a: RED });
+    for (const [adapter, scoop, target] of [[3, [128, 0, 128], [0, 255]], [6, [85, 85, 85], [128, 128]]] as const) {
+      m.setAdapter(adapter);
+      for (let i = 0; i <= RAMP_FRAMES; i++) m.step(FRAME_MS);
+      expect(reds("lamp-scoop"), `${adapter} A`).toEqual(scoop);
+      expect(reds("lamp-target-left"), `${adapter} A`).toEqual(target);
+      expect(drawingColors(pf, wired, readChains(m)).get("lamp-scoop"), `${adapter} A`).toEqual([255, 0, 0]);
+    }
   });
 
   it("gives every lamp and strip LED of the drawing a color", () => {

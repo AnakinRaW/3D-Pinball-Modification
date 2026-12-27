@@ -11,13 +11,14 @@
 //                (asks at the bench)
 //   taken        a second listener on a held pin is refused, and the first keeps its changes
 //
-// Wiring: the port expander board on Wire and on INT, as pin-assignment.md gives it. A pin is
+// Wiring: the port expander board on Wire2 and on INT, as pin-assignment.md gives it. A pin is
 // pulled low with a jumper wire to GND on the port expander board, and a step waits until the
 // wire's contact has come to rest. Each MCP23008 is checked where it answers, and a test that needs
 // the first chip skips without it. A test without an answer at either address skips. The listener
 // holds every pin, so no driver of the firmware takes them.
 
 #include <Arduino.h>
+#include "core/pins.h"
 #include "core/clock.h"
 #include "drivers/driver-base.h"
 #include "io/i2c-bus.h"
@@ -25,7 +26,6 @@
 #include "test-drivers.h"
 #include "test-harness.h"
 
-constexpr uint8_t INT_PIN = 1;      // pin-assignment.md: Interrupt from the port expander
 constexpr uint8_t ADDRESS = 0x20;   // port-expander design: A0 to A2 at GND
 constexpr uint8_t SECOND = 0x21;    // port-expander design: the second chip's A0 at VDD
 constexpr uint8_t IOCON = 0x05;     // DS20001919F, Table 1-2
@@ -89,9 +89,9 @@ static bool ready() {
     if (attached) {
         return true;
     }
-    if (io::wireBus.requestAndWait(probeFirst) != 0 &&
-        io::wireBus.requestAndWait(probeSecond) != 0) {
-        test::skip("no MCP23008 answers at 0x20 or 0x21 on Wire");
+    if (io::wire2Bus.requestAndWait(probeFirst) != 0 &&
+        io::wire2Bus.requestAndWait(probeSecond) != 0) {
+        test::skip("no MCP23008 answers at 0x20 or 0x21 on Wire2");
         return false;
     }
     attached = expander.attach(EVERY_PIN_OF_BOTH, note);
@@ -178,7 +178,7 @@ static uint8_t answering() {
 // it answers.
 static bool firstFitted() {
     if (!expander.fitted(0)) {
-        test::skip("no MCP23008 answers at 0x20 on Wire");
+        test::skip("no MCP23008 answers at 0x20 on Wire2");
         return false;
     }
     return true;
@@ -187,7 +187,7 @@ static bool firstFitted() {
 // Reads one configuration register back, and gets whether it holds the value wanted.
 static bool holds(ConfigReads& chip, io::I2cTransfer& read, uint8_t wanted, const char* name) {
     chip.value = uint8_t(~wanted);
-    const uint32_t errors = io::wireBus.requestAndWait(read);
+    const uint32_t errors = io::wire2Bus.requestAndWait(read);
     if (errors != 0 || chip.value != wanted) {
         char text[TEXT];
         char want[TEXT];
@@ -216,20 +216,21 @@ static void testRegisters() {
     Serial.printf("first MCP23008 %s, second %s\n", expander.fitted(0) ? "fitted" : "not fitted",
                   expander.fitted(1) ? "fitted" : "not fitted");
     // Both chips drive INT open-drain, so the pin's pull-up holds it high.
-    const uint32_t pad = *portControlRegister(INT_PIN);
+    const uint32_t pad = *portControlRegister(pins::EXPANDER_INT);
     if ((pad & IOMUXC_PAD_PKE) == 0 || (pad & IOMUXC_PAD_PUE) == 0) {
         char text[TEXT];
         snprintf(text, sizeof text, "INT pad 0x%08lx", pad);
         test::fail(text, "PKE and PUE set, the pull-up");
         return;
     }
-    if (digitalReadFast(INT_PIN) != HIGH) {
+    if (digitalReadFast(pins::EXPANDER_INT) != HIGH) {
         test::fail("INT low", "high");
         return;
     }
     // The pin's GPIO: IMR enables the interrupt, EDGE_SEL is clear, and ICR picks the falling edge.
-    const auto* gpio = reinterpret_cast<const volatile IMXRT_GPIO_t*>(portOutputRegister(INT_PIN));
-    const uint32_t mask = digitalPinToBitMask(INT_PIN);
+    const auto* gpio =
+        reinterpret_cast<const volatile IMXRT_GPIO_t*>(portOutputRegister(pins::EXPANDER_INT));
+    const uint32_t mask = digitalPinToBitMask(pins::EXPANDER_INT);
     const uint32_t bit = __builtin_ctz(mask);
     const uint32_t icr =
         (bit < ICR_PINS ? gpio->ICR1 : gpio->ICR2) >> ((bit % ICR_PINS) * ICR_BITS) & ICR_MASK;
@@ -336,12 +337,12 @@ static void testRestart() {
         return;
     }
     // Without the bus's interrupt no read runs, so the next change leaves INT low.
-    NVIC_DISABLE_IRQ(IRQ_LPI2C1);
+    NVIC_DISABLE_IRQ(IRQ_LPI2C4);
     test::step("take the jumper wire off E-1");
     const uint32_t t0 = millis();
-    while (digitalReadFast(INT_PIN) == HIGH) {
+    while (digitalReadFast(pins::EXPANDER_INT) == HIGH) {
         if (millis() - t0 >= STEP_TIMEOUT_MS) {
-            NVIC_ENABLE_IRQ(IRQ_LPI2C1);
+            NVIC_ENABLE_IRQ(IRQ_LPI2C4);
             test::fail("INT stayed high", "low once E-1 is free");
             return;
         }
@@ -350,15 +351,15 @@ static void testRestart() {
 }
 
 static void resumeRestart() {
-    pinMode(INT_PIN, INPUT);
-    if (digitalReadFast(INT_PIN) != LOW) {
+    pinMode(pins::EXPANDER_INT, INPUT);
+    if (digitalReadFast(pins::EXPANDER_INT) != LOW) {
         test::fail("INT high after the restart", "low, as the restart left it");
         return;
     }
     if (!ready()) {
         return;
     }
-    const int intLevel = digitalReadFast(INT_PIN);
+    const int intLevel = digitalReadFast(pins::EXPANDER_INT);
     // A wire that still bounced at the restart has come to rest at the regular read after it.
     if (intLevel != HIGH || !steady(0x01, false)) {
         char text[TEXT];

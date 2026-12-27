@@ -1,11 +1,11 @@
 #include "lighting.h"
+#include "core/pins.h"
 #include "logging/logger.h"
 #include <Arduino.h>
 #include <inttypes.h>
 #include <new>
 
-constexpr uint8_t PINS[] = {32, 6, 7, 8, 9, 10};   // pin-assignment.md: LED chain A to F
-static_assert(sizeof PINS == Lighting::CHAINS, "a pin for every chain");
+static_assert(sizeof pins::LED_CHAINS == Lighting::CHAINS, "a pin for every chain");
 constexpr uint8_t FULL_BRIGHTNESS = 255;   // FastLED's brightness at full value
 // show() hands the output each chain's colors as bytes, three to an LED, red, green, blue
 static_assert(sizeof(CRGB) == 3, "FastLED's CRGB holds an LED in three bytes");
@@ -13,7 +13,7 @@ static_assert(sizeof(CRGB) == 3, "FastLED's CRGB holds an LED in three bytes");
 bool Lighting::blank() {
     Ws2812Flexio2::Lane lanes[CHAINS];
     for (uint8_t c = 0; c < CHAINS; ++c) {
-        lanes[c] = {PINS[c], MAX_CHAIN_LEDS};
+        lanes[c] = {pins::LED_CHAINS[c], MAX_CHAIN_LEDS};
     }
     return Ws2812Flexio2::blank(lanes, CHAINS);
 }
@@ -33,25 +33,10 @@ FLASHMEM void Lighting::configure(const Settings& given) {
     }
 }
 
-FLASHMEM Profile Lighting::profileFor(uint8_t adapterA, const ambient::Layout& layout) {
-    Profile p = adapterA >= ADAPTER_MAX_A ? PROFILE_6A : PROFILE_3A;
-    const ambient::Power power = {p.capMa * VOLTS, uint16_t(RED_MW + GREEN_MW + BLUE_MW), DARK_MW};
-    p.ambientMax =
-        ambient::maxBrightness(layout, power, p.perimeterStep, p.playfieldMax, p.ambientMax);
-    return p;
-}
-
 FLASHMEM bool Lighting::begin() {
-    ambient::Layout layout;
-    for (const uint16_t n : settings.leds) {
-        layout.leds += n;
-    }
-    layout.perimeterLeft = settings.perimeterLeftLeds;
-    layout.perimeterRight = settings.perimeterRightLeds;
-    layout.ceiling = settings.ceilingLeds;
-    current = profileFor(settings.adapterA, layout);
-    logInfo("lighting", "%u A adapter, the LEDs capped at %" PRIu32 " mA, the ambient lights at %u",
-            settings.adapterA, current.capMa, current.ambientMax);
+    current = settings.adapterA >= ADAPTER_MAX_A ? PROFILE_6A : PROFILE_3A;
+    logInfo("lighting", "%u A adapter, the LEDs capped at %" PRIu32 " mA", settings.adapterA,
+            current.capMa);
     FastLED.setPowerModel(PowerModelRGB(RED_MW, GREEN_MW, BLUE_MW, DARK_MW));
     // The colors come from the heap, once, during the start, so a later begin() keeps the chains
     // of the first.
@@ -64,6 +49,7 @@ FLASHMEM bool Lighting::begin() {
             if (colors == nullptr) {
                 logWarning("lighting", "no room for the colors of %u LEDs", total);
                 total = 0;
+                code = NO_ROOM;
                 return false;
             }
         }
@@ -88,9 +74,16 @@ FLASHMEM bool Lighting::begin() {
     }
     Ws2812Flexio2::Lane lanes[CHAINS];
     for (uint8_t c = 0; c < CHAINS; ++c) {
-        lanes[c] = {PINS[c], counts[c]};
+        lanes[c] = {pins::LED_CHAINS[c], counts[c]};
     }
-    return output.begin(lanes, CHAINS);
+    code = output.begin(lanes, CHAINS) ? 0 : NO_OUTPUT;
+    return code == 0;
+}
+
+uint32_t Lighting::colorRoomMw() const {
+    const uint32_t capMw = current.capMa * VOLTS;
+    const uint32_t darkMw = uint32_t(DARK_MW) * total;
+    return capMw > darkMw ? capMw - darkMw : 0;
 }
 
 uint16_t Lighting::leds(uint8_t c) const {

@@ -44,7 +44,7 @@ on:
     - "rings[ring_lit[event.source]] += 1 + timer.ring_combo.running"
     - timer.start ring_combo
     - raise ring_got
-  "bell_hit:1{shot.k_lane.lit}": ["rings[random(0, 2)] += 1", unlight k_lane, raise ring_got]
+  "bell_hit:1{shot.inlane_1.lit}": ["rings[random(0, 2)] += 1", unlight inlane_1, raise ring_got]
   ring_got: [score += 25000, raise ring_draw]
   "ring_got{rings[0] >= 3}": start quest_lit
   "ring_got{rings[1] >= 9}": start shadow_lit
@@ -53,14 +53,14 @@ on:
   group.seven.hit: ["members[event.source] = 1", raise member_check]
   shot.green.hit | shot.blue.hit | shot.red.hit: score += 50000
   shot.scoop.hit: score += 75000
-  shot.spinner.hit:
+  shot.sea_lion.hit:
     - score += 1000 * abs(event.value) / 36
     - ring_bonus += 1000 * abs(event.value) / 360
-  "shot.spinner.hit{balls.in_play == 1 and not running(fights)}":
+  "shot.sea_lion.hit{balls.in_play == 1 and not running(fights)}":
     - souls += (1 + abs(event.value) / 360) * sum(path)
     - raise soul_check
   shot.orbit.hit: score += 40000
-  shot.meadow.hit | shot.seer.hit: score += 25000
+  shot.target_left.hit | shot.target_right.hit: score += 25000
   counter.pops.done: ["members[7] = 1", raise member_check]
   bumper_hit: score += 5000 + 15000 * super_pops
   "group.targets.hit{lowest(path) == 250}": "path[find(path, 250)] = 500"
@@ -68,7 +68,7 @@ on:
   "soul_check{souls >= 5000 and battles[2] == 0}": start throne_lit
   "member_check{count(members) >= 8 and battles[0] == 0}": start company_lit
   accrual.lanes.done: "lane_x = min(10, lane_x + 1)"
-  shot.k_lane.hit: light k_lane white
+  shot.inlane_1.hit: light inlane_1 white
   group.keep_lanes.hit: ["keep[event.source] = 1", raise keep_check]
   "keep_check{count(keep) >= 4 and (keep_round == 0 or locks_lit == 0)}":
     - locks_lit += 1
@@ -78,7 +78,7 @@ on:
   "counter.tower.counted{event.value == 7 and tower_past == 0}": start eb_lit
   counter.tower.done: [score += 2000000, tower_past = 1]
   "shot.orbit.hit{gifts_lit > 0 and count(gifts) < 6}": [gifts_lit -= 1, award gift_road]
-  shot.meadow.hit: award.skip gift_road
+  shot.target_left.hit: award.skip gift_road
   awards.gift_road.given: "gifts[event.source] = 1"
   "awards.gift_road.given:0": start eb_lit
   "awards.gift_road.given:1": start ring_mb

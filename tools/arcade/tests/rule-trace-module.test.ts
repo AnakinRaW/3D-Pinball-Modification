@@ -14,7 +14,8 @@ const wasm = resolve("src/wasm/simulator.wasm");
 if (existsSync(wasm)) lightsOptions.wasmBinary = readFileSync(wasm);
 const built = hasTrace(await loadLights());
 
-// a game of the card whose base mode scores 10 for each bumper hit and counts the hits
+// a game of the card whose base mode scores 10 for each bumper hit and counts the hits, and scores 100
+// for each target hit
 const GAME: Record<string, string> = {
   "game.yml": ["format: 1", "title: Bumps", "variables: {score: 0}"].join("\n"),
   "modes/base.yml": [
@@ -23,6 +24,7 @@ const GAME: Record<string, string> = {
     "counters: {hits: {events: [bumper_hit], target: 5}}",
     "on:",
     "  bumper_hit: [score += 10]",
+    "  target_hit: [score += 100]",
   ].join("\n"),
 };
 
@@ -66,6 +68,20 @@ describe.runIf(built)("the trace of the module's rules", () => {
     expect(step!.state.modes.map((x) => x.name)).toContain("base");
     // the steps went to the browser, which the next call does not get again
     expect(m.ruleTrace().filter((s) => s.event.startsWith("bumper_hit"))).toEqual([]);
+  });
+
+  it("takes a closure of a hit target's contact as the target's event, from the pin the config names", async () => {
+    const m = await fresh();
+    expect(runToGame(m, "bumps", 5)).not.toBeNull();
+    runFast(m, 2000, () => {});
+    m.ruleTrace();
+    // E-11 takes target_hit:3 in the machine config, E-9 is the left flipper's button
+    expect(m.driverEvent("contactClosed", 10, 0)).toBe(true);
+    expect(m.driverEvent("contactClosed", 8, 0)).toBe(true);
+    runFast(m, 300, () => {});
+    const steps = m.ruleTrace().filter((s) => s.event.startsWith("target_hit") || s.event.startsWith("bell_hit"));
+    expect(steps.map((s) => s.event)).toEqual(["target_hit:3"]);
+    expect(steps[0]!.handlers).toEqual([{ mode: "base", priority: 0, event: "target_hit", file: "modes/base.yml", line: 6, score: 100 }]);
   });
 
   it("starts the running game from a ball and values, and refuses while no game runs", async () => {

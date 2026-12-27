@@ -14,7 +14,7 @@ public:
     using Id = uint16_t;
 
     static constexpr Id NONE = 0xFFFF;      // no entry
-    static constexpr uint8_t LEVELS = 16;   // config.md: the levels of a tree, its top included
+    static constexpr uint8_t LEVELS = 23;   // config.md: the levels of a tree, its top included
 
     /// What an entry holds.
     enum class Kind : uint8_t {

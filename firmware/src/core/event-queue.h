@@ -49,7 +49,8 @@ enum class DriverEventType : uint16_t {
     /// sensed solenoid, 0 to 2, and there is no payload.
     SOLENOID_HIT = 11,
     /// A contact on the port expander has closed after it was open long enough. The source is the
-    /// pin, 0 for E-1 up to 6 for E-7, and there is no payload.
+    /// pin, 0 for E-1 up to 15 for E-16, and the payload is how many microseconds the contact was
+    /// open before, 0 where that is unknown.
     CONTACT_CLOSED = 12,
     /// A flipper button has been pressed or let go. The source is the button, 0 for the left and 1
     /// for the right, and the payload is 1 for a press and 0 for a release.
@@ -128,7 +129,7 @@ template <> struct DriverPayloadOf<DriverEventType::TOUCH_UP> {
     using type = TouchPoint;
 };
 template <> struct DriverPayloadOf<DriverEventType::CONTACT_CLOSED> {
-    using type = NoPayload;
+    using type = uint32_t;   // the microseconds the contact was open before, 0 for unknown
 };
 template <> struct DriverPayloadOf<DriverEventType::SOUND_ENDED> {
     using type = SoundEnd;

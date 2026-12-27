@@ -1,11 +1,11 @@
 // Tests on the computer whether the port expander sets both MCP23008 up, reads them when INT falls
 // and every 100 ms, and hands each driver the changes on its pins with the moment INT fell. A fake
-// I²C bus stands in for the bus on Wire, and a test ends each chip's read with the three bytes
+// I²C bus stands in for the bus on Wire2, and a test ends each chip's read with the three bytes
 // INTF, INTCAP and GPIO it wants. The fake pin keeps what the port expander set up on INT, and a
 // test calls the function it attached, as the pin interrupt would. A fake IntervalTimer stands in
 // for the driver tick's, and the tests step it one tick at a time.
 //
-//   absent           no MCP23008 answering fails the set-up for good, with a warning
+//   absent           no MCP23008 answering fails the set-up for good, with an info line
 //   no-tick          a driver tick without a timer fails the set-up, with a warning
 //   no-second-chip   a second MCP23008 that does not answer counts as not fitted, with an info
 //                    line, and is not read
@@ -25,6 +25,7 @@
 //   int-held         INT still low once every read has ended reads both chips again, at most twice
 //   listeners        attach() refuses a held pin, no pin and no function with a warning, and each
 //                    driver gets its pins only
+//   pin-masks        maskOf() gives each pin's bit, and none outside E-1 to E-16
 //   second-expander  a second port expander finds INT held, warns and starts no transfer
 //
 // One port expander holds INT for the whole program and set-up attaches it, so the tests run in the
@@ -32,12 +33,12 @@
 //
 // Run: pio test -e computer, which runs in CI as well.
 
+#include "core/pins.h"
 #include "io/port-expander.h"
 #include "logging/logger.h"
 #include <string>
 #include <unity.h>
 
-constexpr uint8_t INT_PIN = 1;      // pin-assignment.md: Interrupt from the port expander
 constexpr uint8_t FIRST = 0x20;     // port-expander design: A0 to A2 at GND
 constexpr uint8_t SECOND = 0x21;    // port-expander design: the second chip's A0 at VDD
 constexpr uint8_t IOCON = 0x05;     // DS20001919F, Table 1-2
@@ -151,8 +152,8 @@ static uint8_t levelsOf(uint8_t chip) {
 // Lets INT fall at timeUs, as the pin interrupt would see it.
 static void fall(uint32_t timeUs) {
     GPT2_CNT = timeUs;
-    TEST_ASSERT_NOT_NULL(fakePins[INT_PIN].isr);
-    fakePins[INT_PIN].isr();
+    TEST_ASSERT_NOT_NULL(fakePins[pins::EXPANDER_INT].isr);
+    fakePins[pins::EXPANDER_INT].isr();
 }
 
 // Ends chip's requested read at timeUs with INTF, INTCAP and GPIO.
@@ -224,10 +225,11 @@ static void testAbsent() {
     TEST_ASSERT_FALSE(dead.fittedFor(LOW_PINS));
     TEST_ASSERT_EQUAL_HEX32(NO_ANSWER, dead.errors(0));
     TEST_ASSERT_EQUAL_HEX32(NO_ANSWER, dead.errors(1));
-    TEST_ASSERT_NULL(fakePins[INT_PIN].isr);
+    TEST_ASSERT_NULL(fakePins[pins::EXPANDER_INT].isr);
     TEST_ASSERT_NULL(fakeTimers.running);
-    TEST_ASSERT_TRUE(warned("expander", "no MCP23008 answers, error 1024"));
-    TEST_ASSERT_TRUE(warned("expander", "the set-up failed, so pins 0x0030 stay unattached"));
+    TEST_ASSERT_TRUE(logged("I", "expander", "no MCP23008 answers, error 1024"));
+    TEST_ASSERT_FALSE(warned("expander", "no MCP23008 answers, error 1024"));
+    TEST_ASSERT_FALSE(warned("expander", "the set-up failed, so pins 0x0030 stay unattached"));
 }
 
 // Both chips answer, but the driver tick has no IntervalTimer for the regular read.
@@ -246,9 +248,10 @@ static void testNoTick() {
     TEST_ASSERT_EQUAL_HEX16(EVERY_PIN_OF_BOTH, late.levels());
     TEST_ASSERT_EQUAL_UINT32(0, late.lastReadUs(0));
     TEST_ASSERT_EQUAL_UINT32(0, late.lastReadUs(1));
-    TEST_ASSERT_NULL(fakePins[INT_PIN].isr);
+    TEST_ASSERT_NULL(fakePins[pins::EXPANDER_INT].isr);
     TEST_ASSERT_EQUAL_UINT32(0, l.count);
     TEST_ASSERT_TRUE(warned("expander", "the driver tick refused the port expander's reads"));
+    TEST_ASSERT_TRUE(warned("expander", "the set-up failed, so pins 0x000f stay unattached"));
 }
 
 // Only the first chip answers. The driver tick refuses its read as well, so the set-up leaves INT
@@ -360,9 +363,9 @@ static void testSetUp() {
     TEST_ASSERT_EQUAL_UINT32(0, expander.errors());
     TEST_ASSERT_EQUAL_UINT32(0, low.count);
     // INT is open-drain at both chips, so the pin's pull-up holds it high.
-    TEST_ASSERT_EQUAL_INT(INPUT_PULLUP, fakePins[INT_PIN].mode);
-    TEST_ASSERT_EQUAL_INT(FALLING, fakePins[INT_PIN].interruptMode);
-    TEST_ASSERT_NOT_NULL(fakePins[INT_PIN].isr);
+    TEST_ASSERT_EQUAL_INT(INPUT_PULLUP, fakePins[pins::EXPANDER_INT].mode);
+    TEST_ASSERT_EQUAL_INT(FALLING, fakePins[pins::EXPANDER_INT].interruptMode);
+    TEST_ASSERT_NOT_NULL(fakePins[pins::EXPANDER_INT].isr);
     TEST_ASSERT_NOT_NULL(fakeTimers.running);
     TEST_ASSERT_EQUAL_UINT32(DriverTick::PERIOD_US, fakeTimers.periodUs);
 }
@@ -495,7 +498,7 @@ static void testIntHeld() {
     const uint32_t t = T0_US + 12 * io::PortExpander::POLL_US;
     fall(t);
     quiet(0, t + READ_US);
-    fakePins[INT_PIN].level = LOW;
+    fakePins[pins::EXPANDER_INT].level = LOW;
     uint32_t firstRequests = reads[0]->requests;
     uint32_t secondRequests = reads[1]->requests;
     // The round ends with INT low, so both chips are read again, at most twice.
@@ -512,14 +515,14 @@ static void testIntHeld() {
     TEST_ASSERT_EQUAL_UINT32(firstRequests + 2, reads[0]->requests);
     TEST_ASSERT_EQUAL_UINT32(secondRequests + 2, reads[1]->requests);
     // The next fall allows two rounds again.
-    fakePins[INT_PIN].level = HIGH;
+    fakePins[pins::EXPANDER_INT].level = HIGH;
     fall(t + 7 * READ_US);
     quiet(0, t + 8 * READ_US);
-    fakePins[INT_PIN].level = LOW;
+    fakePins[pins::EXPANDER_INT].level = LOW;
     firstRequests = reads[0]->requests;
     quiet(1, t + 9 * READ_US);
     TEST_ASSERT_EQUAL_UINT32(firstRequests + 1, reads[0]->requests);
-    fakePins[INT_PIN].level = HIGH;
+    fakePins[pins::EXPANDER_INT].level = HIGH;
     quiet(0, t + 10 * READ_US);
     quiet(1, t + 11 * READ_US);
     TEST_ASSERT_EQUAL_UINT32(0, low.count);
@@ -567,6 +570,14 @@ static void testSecondExpander() {
     TEST_ASSERT_EQUAL_UINT32(0, l.count);
 }
 
+static void testPinMasks() {
+    TEST_ASSERT_EQUAL_HEX16(0x0001, io::PortExpander::maskOf(1));
+    TEST_ASSERT_EQUAL_HEX16(0x0400, io::PortExpander::maskOf(11));
+    TEST_ASSERT_EQUAL_HEX16(0x8000, io::PortExpander::maskOf(16));
+    TEST_ASSERT_EQUAL_HEX16(0, io::PortExpander::maskOf(0));
+    TEST_ASSERT_EQUAL_HEX16(0, io::PortExpander::maskOf(17));
+}
+
 int main() {
     UNITY_BEGIN();
     RUN_TEST(testAbsent);
@@ -582,6 +593,7 @@ int main() {
     RUN_TEST(testUnnotedEdge);
     RUN_TEST(testIntHeld);
     RUN_TEST(testListeners);
+    RUN_TEST(testPinMasks);
     RUN_TEST(testSecondExpander);
     return UNITY_END();
 }

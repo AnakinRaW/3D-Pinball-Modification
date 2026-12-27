@@ -31,7 +31,7 @@
 
   <!-- one bracket over both bus pins, so the bus label belongs to SDA and SCL together -->
   <polyline points="214,346 208,346 208,436 214,436" fill="none" stroke="#999" stroke-width="1"/>
-  <text x="200" y="386" text-anchor="end" font-size="11.5" fill="#666">Wire, shared with</text>
+  <text x="200" y="386" text-anchor="end" font-size="11.5" fill="#666">Wire2, shared with</text>
   <text x="200" y="402" text-anchor="end" font-size="11.5" fill="#666">the rotary sensor</text>
 
   <!-- ===== the 3V3 rail to R5, R6, R7, RESET and VDD ===== -->

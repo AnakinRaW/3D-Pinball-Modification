@@ -50,11 +50,11 @@ const changedLines = (a: string, b: string) => {
 
 // a schema of the shape the module's slide reader gives, cut down to what the tests reach
 const SCHEMA: LayoutSchema = {
-  properties: { widgets: { $ref: "#/$defs/widgets" } },
+  properties: { page: { $ref: "#/$defs/widgets" } },
   $defs: {
     widgets: { type: "array" },
-    widget: {
-      properties: { type: { enum: ["label", "stack", "card"] } },
+    widget: { properties: { label: { $ref: "#/$defs/kind_label" }, stack: { $ref: "#/$defs/kind_stack" }, card: { $ref: "#/$defs/kind_card" } } },
+    font_sizes: {
       allOf: [
         { if: { not: { required: ["font"] } }, then: { properties: { size: { enum: [12, 14] } } } },
         { if: { required: ["font"], properties: { font: { const: "display" } } }, then: { properties: { size: { enum: [9, 20] } } } },
@@ -67,15 +67,15 @@ const SCHEMA: LayoutSchema = {
     animation: { type: "object", properties: { property: { enum: ["x", "y"] }, ms: { type: "integer", minimum: 0, maximum: 60000 } } },
     kind_label: {
       description: "a text",
-      properties: { type: { const: "label" }, name: { type: "string" }, x: { type: "integer", minimum: -640, maximum: 640, description: "pixels from the left" }, color: { $ref: "#/$defs/color" }, text: { type: "string" }, font: { $ref: "#/$defs/font" }, size: { $ref: "#/$defs/size" }, margin: { anyOf: [{ type: "integer" }, { type: "array" }] } },
+      properties: { name: { type: "string" }, x: { type: "integer", minimum: -640, maximum: 640, description: "pixels from the left" }, color: { $ref: "#/$defs/color" }, text: { type: "string" }, font: { $ref: "#/$defs/font" }, size: { $ref: "#/$defs/size" }, margin: { anyOf: [{ type: "integer" }, { type: "array" }] } },
     },
     kind_stack: {
       description: "widgets in a row or a column",
-      properties: { type: { const: "stack" }, name: { type: "string" }, width: { anyOf: [{ type: "integer" }, { const: "content" }] }, widgets: { $ref: "#/$defs/widgets" } },
+      properties: { name: { type: "string" }, width: { anyOf: [{ type: "integer" }, { const: "content" }] }, children: { $ref: "#/$defs/widgets" } },
     },
     kind_card: {
       description: "a card",
-      properties: { type: { const: "card" }, title: { type: "string" }, wrap: { type: "boolean" }, widgets: { $ref: "#/$defs/widgets" } },
+      properties: { title: { type: "string" }, wrap: { type: "boolean" }, children: { $ref: "#/$defs/widgets" } },
     },
   },
 };
@@ -90,13 +90,19 @@ describe("an edit of a layout file", () => {
       ["stack", "body", 2],
     ]);
     expect(widgets.find((w) => w.name === "bulb")?.parent).toBe(widgets.find((w) => w.name === "line")?.index);
-    expect(widgetsOf("widgets: [")).toEqual([]);
+    expect(widgetsOf("page: [")).toEqual([]);
+    // a template holds one widget, and a kind without keys holds nothing
+    expect(widgetsOf("template:\n  stack:\n    children:\n      - players: {}\n      - label:\n").map((w) => [w.type, w.depth, w.parent])).toEqual([
+      ["stack", 0, null],
+      ["players", 1, 0],
+      ["label", 1, 0],
+    ]);
   });
 
   it("changes a value in place and touches no other line", () => {
     const card = widgetsOf(notice).find((w) => w.name === "card")!.index;
     const next = edit(notice, setKey(notice, card, "width", 280));
-    expect(changedLines(notice, next)).toEqual(["        width: 280"]);
+    expect(changedLines(notice, next)).toEqual(["            width: 280"]);
     expect(valueOf(next, card, "width")).toBe(280);
     expect(valueOf(edit(notice, setKey(notice, card, "title", "NO CARD, NO GAME")), card, "title")).toBe("NO CARD, NO GAME");
   });
@@ -105,30 +111,33 @@ describe("an edit of a layout file", () => {
     const widgets = widgetsOf(notice);
     const card = widgets.find((w) => w.name === "card")!.index;
     const hidden = edit(notice, setKey(notice, card, "hidden", true));
-    expect(hidden).toContain("        v_align: center\n        hidden: true\n        widgets:");
+    expect(hidden).toContain("            v_align: center\n            hidden: true\n            children:");
     const bulb = widgets.find((w) => w.name === "bulb")!.index;
     const lit = edit(notice, setKey(notice, bulb, "light", "failed"));
-    expect(lit).toContain("{type: bulb, name: bulb, margin: [0, 3, 0, 0], light: failed}");
+    expect(lit).toContain("bulb: {name: bulb, margin: [0, 3, 0, 0], light: failed}");
     const named = edit(notice, setKey(notice, bulb, "name", "a, b"));
     expect(valueOf(named, bulb, "name")).toBe("a, b");
     // the sunburst background ends the file's first widget, so the key follows its last line
     const dim = edit(notice, setKey(notice, 0, "x", 4));
-    expect(dim).toContain("    dim: true\n    x: 4\n  - type: backdrop");
+    expect(dim).toContain("      dim: true\n      x: 4\n  - backdrop:");
+    // a kind without keys takes its first key as a flow mapping
+    const bare = "page:\n  - label: {}\n  - label:\n";
+    expect(edit(bare, setKey(bare, 0, "x", 4))).toBe("page:\n  - label: {x: 4}\n  - label:\n");
+    expect(edit(bare, setKey(bare, 1, "x", 4))).toBe("page:\n  - label: {}\n  - label: {x: 4}\n");
   });
 
-  it("takes a key out of a block widget and out of a flow widget, but not the type a list item opens with", () => {
+  it("takes a key out of a block widget and out of a flow widget, but not the widgets a widget holds", () => {
     const widgets = widgetsOf(notice);
     const card = widgets.find((w) => w.name === "card")!.index;
     const plain = edit(notice, setKey(notice, card, "v_align", undefined));
     expect(valueOf(plain, card, "v_align")).toBeUndefined();
     expect(plain.split("\n").length).toBe(notice.split("\n").length - 1);
     const bulb = widgets.find((w) => w.name === "bulb")!.index;
-    expect(edit(notice, setKey(notice, bulb, "margin", undefined))).toContain("{type: bulb, name: bulb}");
+    expect(edit(notice, setKey(notice, bulb, "margin", undefined))).toContain("bulb: {name: bulb}");
     // a margin reads and writes as its list of numbers
     expect(valueOf(notice, bulb, "margin")).toEqual([0, 3, 0, 0]);
-    expect(edit(notice, setKey(notice, bulb, "margin", [0, 4]))).toContain("{type: bulb, name: bulb, margin: [0, 4]}");
-    expect(setKey(notice, card, "type", undefined)).toBeNull();
-    expect(setKey(notice, card, "widgets", 3)).toBeNull();
+    expect(edit(notice, setKey(notice, bulb, "margin", [0, 4]))).toContain("bulb: {name: bulb, margin: [0, 4]}");
+    expect(setKey(notice, card, "children", 3)).toBeNull();
     expect(setKey(notice, 999, "x", 1)).toBeNull();
   });
 
@@ -137,7 +146,7 @@ describe("an edit of a layout file", () => {
     const after = addWidget(notice, "label", 0, false)!;
     const next = applyChange(notice, after.change);
     expect(widgetsOf(next)[after.index]).toMatchObject({ type: "label", depth: 0, index: 1 });
-    expect(next).toContain("    dim: true\n  - type: label\n  - type: backdrop");
+    expect(next).toContain("      dim: true\n  - label: {}\n  - backdrop:");
 
     const buttons = widgets.find((w) => w.name === "buttons")!;
     const inside = addWidget(notice, "label", buttons.index, true)!;
@@ -149,10 +158,16 @@ describe("an edit of a layout file", () => {
     expect(last[last.length - 1]).toMatchObject({ type: "sunburst_background", depth: 0, index: end.index });
 
     const bare = addWidget("# a slide\n", "label", null, false)!;
-    expect(applyChange("# a slide\n", bare.change)).toBe("# a slide\nwidgets:\n  - type: label\n");
+    expect(applyChange("# a slide\n", bare.change)).toBe("# a slide\npage:\n  - label: {}\n");
 
     const nested = addWidget(notice, "label", 0, true)!;
-    expect(applyChange(notice, nested.change)).toContain("    dim: true\n    widgets:\n      - type: label\n");
+    expect(applyChange(notice, nested.change)).toContain("      dim: true\n      children:\n        - label: {}\n");
+    // a kind without keys opens a block for the widgets inside it, and a template's widget takes no neighbor
+    const empty = "page:\n  - stack: {}\n";
+    const opened = addWidget(empty, "label", 0, true)!;
+    expect(applyChange(empty, opened.change)).toBe("page:\n  - stack:\n      children:\n        - label: {}\n");
+    expect(addWidget("template:\n  stack: {}\n", "label", 0, false)).toBeNull();
+    expect(addWidget("template:\n  stack: {}\n", "label", null, false)).toBeNull();
   });
 
   it("takes a widget out with the widgets inside it, and an emptied list with its key", () => {
@@ -160,11 +175,11 @@ describe("an edit of a layout file", () => {
     const card = widgets.find((w) => w.name === "card")!;
     const gone = edit(notice, removeWidget(notice, card.index));
     expect(widgetsOf(gone).map((w) => w.type)).toEqual(["sunburst_background", "backdrop"]);
-    expect(gone).not.toContain("widgets:\n      - type: card");
+    expect(gone).not.toContain("children:\n        - card:");
     expect(gone).toMatch(/name: backdrop\n?$/);
     const first = edit(notice, removeWidget(notice, 0));
     expect(widgetsOf(first)[0].type).toBe("backdrop");
-    expect(first.startsWith(notice.slice(0, notice.indexOf("widgets:")))).toBe(true);
+    expect(first.startsWith(notice.slice(0, notice.indexOf("page:")))).toBe(true);
   });
 });
 
@@ -176,19 +191,27 @@ describe("the completion of a layout file", () => {
   };
 
   it("offers the keys of the widget the cursor stands in, without those written", () => {
-    expect(offer("")).toEqual(["widgets"]);
-    expect(offer("widgets:\n  - type: card\n    title: A\n    ")).toEqual(["wrap", "widgets"]);
-    expect(offer("widgets:\n  - type: stack\n    widgets:\n      - type: label\n        ")).toEqual(["name", "x", "color", "text", "font", "size", "margin"]);
-    expect(offer("widgets:\n  - type: stack\n    widgets:\n      - type: label\n    ")).toEqual(["name", "width"]);
-    expect(offer("widgets:\n  - {type: label, ")).toEqual(["name", "x", "color", "text", "font", "size", "margin"]);
+    expect(offer("")).toEqual(["page"]);
+    expect(offer("page:\n  - card:\n      title: A\n      ")).toEqual(["wrap", "children"]);
+    expect(offer("page:\n  - stack:\n      children:\n        - label:\n            ")).toEqual(["name", "x", "color", "text", "font", "size", "margin"]);
+    expect(offer("page:\n  - stack:\n      children:\n        - label:\n      ")).toEqual(["name", "width"]);
+    expect(offer("page:\n  - label: {")).toEqual(["name", "x", "color", "text", "font", "size", "margin"]);
+    expect(offer("page:\n  - label: {x: 2, ")).toEqual(["name", "color", "text", "font", "size", "margin"]);
+  });
+
+  it("offers the kinds of widgets where a widget starts, in a page's list and under template", () => {
+    expect(offer("page:\n  - ")).toEqual(["label", "stack", "card"]);
+    expect(offer("page:\n  - stack:\n      children:\n        - ")).toEqual(["label", "stack", "card"]);
+    expect(offer("template:\n  ")).toEqual(["label", "stack", "card"]);
+    expect(offer("template:\n  stack:\n    ")).toEqual(["name", "width", "children"]);
   });
 
   it("offers an animation's keys under animate and under each transition's name, and no name for a transition", () => {
-    const label = "widgets:\n  - type: label\n";
-    expect(offer(`${label}    animate:\n      `)).toEqual(["property", "ms"]);
-    expect(offer(`${label}    transitions:\n      `)).toEqual([]);
-    expect(offer(`${label}    transitions:\n      close:\n        property: x\n        `)).toEqual(["ms"]);
-    expect(offer(`${label}    transitions:\n      close:\n        ms: 9\n      open:\n        `)).toEqual(["property", "ms"]);
+    const label = "page:\n  - label:\n";
+    expect(offer(`${label}      animate:\n        `)).toEqual(["property", "ms"]);
+    expect(offer(`${label}      transitions:\n        `)).toEqual([]);
+    expect(offer(`${label}      transitions:\n        close:\n          property: x\n          `)).toEqual(["ms"]);
+    expect(offer(`${label}      transitions:\n        close:\n          ms: 9\n        open:\n          `)).toEqual(["property", "ms"]);
   });
 
   it("offers the file's values inside a text's braces and closes the brace", () => {
@@ -196,19 +219,19 @@ describe("the completion of a layout file", () => {
       const state = EditorState.create({ doc: text + after, extensions: [yaml()] });
       return layoutCompletions(SCHEMA, () => ["score", "ball"])(new CompletionContext(state, text.length, true)) as CompletionResult | null;
     };
-    const typed = complete('widgets:\n  - {type: label, text: "Score {sc');
+    const typed = complete('page:\n  - label: {text: "Score {sc');
     expect(typed!.options.map((o) => [o.label, o.apply])).toEqual([
       ["score", "score}"],
       ["ball", "ball}"],
     ]);
-    expect(typed!.from).toBe('widgets:\n  - {type: label, text: "Score {'.length);
-    expect(complete("widgets:\n  - type: label\n    text: {", "}")!.options.map((o) => o.apply)).toEqual(["score", "ball"]);
+    expect(typed!.from).toBe('page:\n  - label: {text: "Score {'.length);
+    expect(complete("page:\n  - label:\n      text: {", "}")!.options.map((o) => o.apply)).toEqual(["score", "ball"]);
     // a flow mapping's brace opens no value
-    expect(offer("widgets:\n  - {")).not.toContain("score");
+    expect(offer("page:\n  - label: {")).not.toContain("score");
   });
 
   it("finds each name in braces inside a text, and nothing outside one", () => {
-    const text = 'widgets:\n  - {type: label, text: "{score} of {best}"}\n  - {type: label, name: x}\n';
+    const text = 'page:\n  - label: {text: "{score} of {best}"}\n  - label: {name: x}\n';
     expect(valuesUsed(text).map((u) => [u.name, text.slice(u.from, u.to)])).toEqual([
       ["score", "{score}"],
       ["best", "{best}"],
@@ -216,7 +239,7 @@ describe("the completion of a layout file", () => {
   });
 
   it("says what a key under the mouse is, with its values, and what a kind is", () => {
-    const text = "widgets:\n  - type: label\n    x: 4\n  - {type: card, x: 2}\n";
+    const text = "page:\n  - label:\n      x: 4\n  - card: {x: 2}\n";
     const at = (word: string, nth = 0) => {
       let i = -1;
       for (let n = 0; n <= nth; n++) i = text.indexOf(word, i + 1);
@@ -224,34 +247,33 @@ describe("the completion of a layout file", () => {
     };
     expect(describeAt(SCHEMA, text, at("x:"))).toEqual({ from: at("x:") - 1, to: at("x:"), text: "x: pixels from the left\n-640 to 640" });
     expect(describeAt(SCHEMA, text, at("label"))!.text).toBe("label: a text");
-    expect(describeAt(SCHEMA, text, at("type"))!.text).toBe("type: what the widget is\nlabel / stack / card");
-    expect(describeAt(SCHEMA, text, at("widgets"))!.text).toBe("widgets: the widgets of the layout\nlist");
+    expect(describeAt(SCHEMA, text, at("card"))!.text).toBe("card: a card");
+    expect(describeAt(SCHEMA, text, at("page"))!.text).toBe("page: the widgets of the page\nlist");
     // a card takes no x, and a value names nothing
     expect(describeAt(SCHEMA, text, at("x:", 1))).toBeNull();
     expect(describeAt(SCHEMA, text, at("4"))).toBeNull();
   });
 
   it("offers the values of the key before the cursor", () => {
-    expect(offer("widgets:\n  - type: ")).toEqual(["label", "stack", "card"]);
-    expect(offer("widgets:\n  - type: label\n    color: ")).toEqual(["cream", "gold"]);
-    expect(offer("widgets:\n  - type: card\n    wrap: ")).toEqual(["true", "false"]);
-    expect(offer("widgets:\n  - {type: label, color: ")).toEqual(["cream", "gold"]);
-    expect(offer("widgets:\n  - type: label\n    x: ")).toEqual([]);
-    expect(offer("widgets:\n  - type: label\n    margin: ")).toEqual([]);
+    expect(offer("page:\n  - label:\n      color: ")).toEqual(["cream", "gold"]);
+    expect(offer("page:\n  - card:\n      wrap: ")).toEqual(["true", "false"]);
+    expect(offer("page:\n  - label: {color: ")).toEqual(["cream", "gold"]);
+    expect(offer("page:\n  - label:\n      x: ")).toEqual([]);
+    expect(offer("page:\n  - label:\n      margin: ")).toEqual([]);
   });
 
   it("offers only the sizes the widget's font comes in, the standard font's without one", () => {
-    expect(offer("widgets:\n  - {type: label, font: display, size: ")).toEqual(["9", "20"]);
-    expect(offer("widgets:\n  - {type: label, size: ")).toEqual(["12", "14"]);
-    expect(offer("widgets:\n  - type: label\n    font: mono\n    size: ")).toEqual(["16"]);
-    expect(offer("widgets:\n  - type: label\n    font: display\n  - type: label\n    size: ")).toEqual(["12", "14"]);
+    expect(offer("page:\n  - label: {font: display, size: ")).toEqual(["9", "20"]);
+    expect(offer("page:\n  - label: {size: ")).toEqual(["12", "14"]);
+    expect(offer("page:\n  - label:\n      font: mono\n      size: ")).toEqual(["16"]);
+    expect(offer("page:\n  - label:\n      font: display\n  - label:\n      size: ")).toEqual(["12", "14"]);
     expect(sizesFor(SCHEMA, "mono")).toEqual([16]);
     expect(sizesFor(SCHEMA, "comic")).toEqual([]);
   });
 
   it("names the choices of each key and the keys that take a color", () => {
     const choices = choicesByKey(SCHEMA);
-    expect([...choices.get("type")!]).toEqual(["label", "stack", "card"]);
+    expect(choices.has("type")).toBe(false);
     expect([...choices.get("font")!]).toEqual(["display", "mono"]);
     expect(choices.has("x")).toBe(false);
     expect([...colorKeys(SCHEMA)]).toEqual(["color"]);
@@ -412,7 +434,7 @@ describe("the layout editor", () => {
     click("[data-action=layout-text]");
     expect(pane.hidden).toBe(false);
     expect($("[data-testid=text-split]")!.hidden).toBe(false);
-    expect(editor.querySelector(".cm-content")!.textContent).toContain("type: sunburst_background");
+    expect(editor.querySelector(".cm-content")!.textContent).toContain("- sunburst_background:");
     click("[data-action=layout-text]");
     expect(pane.hidden).toBe(true);
     expect($("[data-testid=layout-problems]")!.textContent).toBe("No problems");
@@ -592,7 +614,7 @@ describe("the layout editor", () => {
     const m = fakeModule();
     both(m);
     const view = EditorView.findFromDOM($(".cm-content")!)!;
-    const doc = "widgets:\n  - {type: label, color: gold, text: card}\n  - type: stack\n    widgets:\n      - {type: card, title: A}\n";
+    const doc = "page:\n  - label: {color: gold, text: card}\n  - stack:\n      children:\n        - card: {title: A}\n";
     act(() => view.dispatch({ changes: { from: 0, to: view.state.doc.length, insert: doc } }));
     const marked = [...root.querySelectorAll(".cm-layout-choice")].map((e) => e.textContent);
     expect(marked).toEqual(["label", "gold", "stack", "card"]);
@@ -601,7 +623,7 @@ describe("the layout editor", () => {
     const select = (word: string) => act(() => view.dispatch({ selection: { anchor: doc.indexOf(word) }, userEvent: "select.pointer" }));
     select("title: A");
     expect(picked.value).toBe(2);
-    select("widgets:\n      -");
+    select("children:\n        -");
     expect(picked.value).toBe(1);
     select("color: gold");
     expect(picked.value).toBe(0);
@@ -971,7 +993,7 @@ describe("the layout editor", () => {
     expect([valueOf(text(), 2, "x"), valueOf(text(), 2, "y")]).toEqual([5, -3]);
     // the text's cursor stands on the picked widget's first line
     const view = EditorView.findFromDOM($(".cm-content")!)!;
-    expect(view.state.doc.lineAt(view.state.selection.main.head).text).toBe("      - type: card");
+    expect(view.state.doc.lineAt(view.state.selection.main.head).text).toBe("        - card:");
     expect(m.touch).not.toHaveBeenCalled();
     // the corner of the picked card sizes it
     pointer("pointerdown", 14 + 292 - 1, 40 + 160 - 1);
@@ -1026,19 +1048,19 @@ describe("the dev server's writer of layout files", () => {
     const folder = mkdtempSync(join(tmpdir(), "layouts-"));
     mkdirSync(join(folder, "views", "in-game"), { recursive: true });
     mkdirSync(join(folder, "games", "free-play", "slides"), { recursive: true });
-    writeFileSync(join(folder, "views", "notice-view.yml"), "widgets:\r\n  - type: sunburst_background\r\n");
-    writeFileSync(join(folder, "views", "in-game", "toast-view.yml"), "widgets: []\n");
-    writeFileSync(join(folder, "games", "free-play", "slides", "play.yml"), "widgets: []\n");
-    const written = await post(folder, "/layouts/notice-view", "widgets:\n  - type: card\n");
+    writeFileSync(join(folder, "views", "notice-view.yml"), "page:\r\n  - sunburst_background: {}\r\n");
+    writeFileSync(join(folder, "views", "in-game", "toast-view.yml"), "page: []\n");
+    writeFileSync(join(folder, "games", "free-play", "slides", "play.yml"), "page: []\n");
+    const written = await post(folder, "/layouts/notice-view", "page:\n  - card: {}\n");
     expect(written.status).toBe(200);
-    expect(readFileSync(join(folder, "views", "notice-view.yml"), "utf8")).toBe("widgets:\r\n  - type: card\r\n");
+    expect(readFileSync(join(folder, "views", "notice-view.yml"), "utf8")).toBe("page:\r\n  - card: {}\r\n");
     // a view's file in the folder of its group is found by the view's name
-    expect((await post(folder, "/layouts/toast-view", "widgets:\n  - type: label\n")).status).toBe(200);
-    expect(readFileSync(join(folder, "views", "in-game", "toast-view.yml"), "utf8")).toBe("widgets:\n  - type: label\n");
-    expect((await post(folder, "/layouts/free-play%2Fplay", "widgets:\n  - type: label\n")).status).toBe(200);
-    expect(readFileSync(join(folder, "games", "free-play", "slides", "play.yml"), "utf8")).toBe("widgets:\n  - type: label\n");
-    expect((await post(folder, "/layouts/free-play%2Fattract", "widgets: []")).status).toBe(404);
-    expect((await post(folder, "/layouts/new-view", "widgets: []")).status).toBe(404);
+    expect((await post(folder, "/layouts/toast-view", "page:\n  - label: {}\n")).status).toBe(200);
+    expect(readFileSync(join(folder, "views", "in-game", "toast-view.yml"), "utf8")).toBe("page:\n  - label: {}\n");
+    expect((await post(folder, "/layouts/free-play%2Fplay", "page:\n  - label: {}\n")).status).toBe(200);
+    expect(readFileSync(join(folder, "games", "free-play", "slides", "play.yml"), "utf8")).toBe("page:\n  - label: {}\n");
+    expect((await post(folder, "/layouts/free-play%2Fattract", "page: []")).status).toBe(404);
+    expect((await post(folder, "/layouts/new-view", "page: []")).status).toBe(404);
     expect((await post(folder, "/layouts/..%2Fsecret", "x")).status).toBe(404);
     expect((await post(folder, "/layouts/notice-view", "", "GET")).status).toBe(405);
     expect((await post(folder, "/teensy", "")).handled).toBe(false);

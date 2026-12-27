@@ -84,13 +84,13 @@ Each peripheral below belongs to one driver, and no other code or library may us
 |---|---|---|
 | SPI | IR ball sensing | reads the converters |
 | QuadTimer3, all four channels | IR ball sensing | counts the sensor phases and starts the read block |
-| ADC1 | IR ball sensing, on a bench with one or two sensors | reads them on the pins of CS-A and CS-B |
+| ADC1 | IR ball sensing, on a bench with one or two sensors | reads them on two pins of the display's bus, so such a bench runs without the display |
 | FlexIO2 | Lighting | ws2812-flexio2 clocks the six LED chains out, one shifter a chain |
 | I²S2 | Audio | the Audio library hands every block to the amplifier |
-| Wire | I²C bus | runs every transfer of the rotary sensor and the port expander |
-| FlexPWM1.1 | Servo | PWMServoT4, this repository's copy of PWMServo, repeats the servo pulse |
+| Wire | I²C bus | runs every transfer of the touch driver |
+| FlexPWM1.0 | Servo | PWMServoT4, this repository's copy of PWMServo, repeats the servo pulse |
 | FlexIO3 | Display | clocks the 8-bit bus out to the display |
-| Wire2 | I²C bus | runs every transfer of the touch driver |
+| Wire2 | I²C bus | runs every transfer of the rotary sensor and the port expander |
 | GPT2 | Time measurement | counts the microseconds that `nowUs()` reads |
 | FlexSPI2 | PSRAM | Teensyduino's start-up code connects the PSRAM through it |
 

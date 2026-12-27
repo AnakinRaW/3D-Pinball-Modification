@@ -1,6 +1,6 @@
 priority: 31
 title: Dice Lit
-about: The spinner starts the dice game.
+about: The sea lion starts the dice game.
 on:
-  mode.dice_lit.started: light spinner white blink
-  shot.spinner.collected: [start dice, complete]
+  mode.dice_lit.started: light sea_lion white blink
+  shot.sea_lion.collected: [start dice, complete]

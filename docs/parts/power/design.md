@@ -58,7 +58,7 @@ With the Teensy on USB, the USB cable connects the machine's ground to the compu
 
 | Output | To | Current at most |
 |---|---|---|
-| J-LIGHT1, J-LIGHT2 | the ambient and the playfield lighting board | 2.0 A with the 3 A adapter, 2.90 A with the 6 A adapter, each |
+| J-LIGHT1, J-LIGHT2 | lighting boards 1 and 2 | 2.0 A with the 3 A adapter, 2.90 A with the 6 A adapter, each |
 | J-SOL | the solenoids' coil board, with the three bumpers' coils | 2.04 A |
 | J-SCOOP | the scoop board, with the scoop's coil | 0.806 A |
 | J-SERVO | the servo board | 0.8 A |

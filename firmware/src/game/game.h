@@ -6,6 +6,7 @@
 #pragma once
 #include "components/file-report.h"
 #include "game/machine.h"
+#include "game/machine-parts.h"
 #include "game/pinball-event.h"
 #include "game/score-kind.h"
 #include <stddef.h>
@@ -322,6 +323,9 @@ public:
     /// @return  nullptr for a game that keeps no definition, such as a game written as a class, and
     ///          for a game of the card while another game of the card is bound.
     virtual const GameDefinition* rules() const { return nullptr; }
+
+    /// Gets the parts of the machine the game cannot do without, none unless the game names some.
+    virtual MachineParts needs() const { return {}; }
 
     /// Gets how many balls each player plays, as the rule card names them.
     ///

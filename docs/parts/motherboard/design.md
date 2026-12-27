@@ -37,7 +37,7 @@ The GND rail joins the Teensy's three GND pins, the DFR0954's GND and the incomi
 
 ### Display
 
-The display bus leaves the board in three housings, one for each group of the Teensy's pins it uses. Pin [5](../../pin-assignment.md "Backlight") reaches its backlight line through R1. R8 holds that line at GND while the pin floats. The [display design](../display/design.md#backlight) sets both values and describes the switch on the display board.
+The display bus leaves the board in three housings, one for each group of the Teensy's pins it uses. Pin [37](../../pin-assignment.md "Backlight") reaches its backlight line through R1. R8 holds that line at GND while the pin floats. The [display design](../display/design.md#backlight) sets both values and describes the switch on the display board.
 
 ### Audio
 
@@ -45,7 +45,7 @@ The DFR0954 sits beside the Teensy. Pins [2](../../pin-assignment.md "DIN to the
 
 ### Port expander
 
-INT from pin [1](../../pin-assignment.md "Interrupt from the port expander"), SCL from pin [19](../../pin-assignment.md "SCL on Wire"), SDA from pin [18](../../pin-assignment.md "SDA on Wire"), 3V3 and GND run to the port expander board, where U1, R5, R6, R7 and C1 sit. The [port expander design](../port-expander/design.md) describes them.
+INT from pin [27](../../pin-assignment.md "Interrupt from the port expander"), SCL from pin [24](../../pin-assignment.md "SCL on Wire2"), SDA from pin [25](../../pin-assignment.md "SDA on Wire2"), 3V3 and GND run to the port expander board, where U1, R5, R6, R7 and C1 sit. The [port expander design](../port-expander/design.md) describes them.
 
 ### Contacts
 

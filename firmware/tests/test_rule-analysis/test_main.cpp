@@ -23,6 +23,8 @@
 //               that no slide shows the time of
 //   shared      an option and a setting with scores: shared that change the score, and one
 //               that cannot
+//   machine-shots  a shot and a group the machine offers raise no warning in a game that
+//               leaves them alone, and a shot of the game that takes a machine shot's event does
 //   overflow    a run whose events fill the queue reports it once with the first seed
 //   ball-limit  a ball that never ends is reported at its time limit with its modes
 //   number      a variable that reaches the range of a 64-bit number is reported
@@ -33,6 +35,8 @@
 //   watch       a watcher of the rules sees the games after a check by playing, not its runs
 //   repeat      a run gives the same outcome from its seed, alone or after other runs, and the
 //               machine's variables return to their values
+//   hit-numbers  the numbers of the bells and the targets that the machine config names decide
+//               which of their events come, in the analysis and in the runs
 //
 // Run: pio test -e computer, which runs in CI as well.
 
@@ -264,8 +268,10 @@ static YamlTree::Entry entries[GameLoader::TREE_ENTRIES];
 static char treeText[GameLoader::TREE_TEXT_BYTES];
 static char fileRoom[GameLoader::FILE_BYTES];
 static char textRoom[GameLoader::TEXT_BYTES];
+// The machine's shots, which testMachineShots() fills and empties.
+static MachineShots machineShots;
 static GameLoader loader(files, {entries, treeText, fileRoom, textRoom}, nullptr, &viewFiles(),
-                         &lights);
+                         &lights, &machineShots);
 static RuleAnalysis analysis;
 
 using GameFiles = std::map<std::string, std::string>;
@@ -337,8 +343,10 @@ static Problems analyse(const char* id, const GameFiles& gameFiles) {
 }
 
 // Plays the game analyse() read last and gives the findings of the runs.
-static Findings play(uint16_t runs, uint32_t seed, RandomPlay*& out) {
+static Findings play(uint16_t runs, uint32_t seed, RandomPlay*& out,
+                     const HitNumbers& numbers = HitNumbers{}) {
     out = new (playRoom) RandomPlay(*game, machine, testClock);
+    out->hitNumbers(numbers);
     Findings report;
     TEST_ASSERT_EQUAL_UINT16(runs, out->play(runs, seed, report));
     return report;
@@ -362,6 +370,12 @@ const GameFiles SOURCE = {
     {"modes/base.yml", "priority: 0\nruns: play\non:\n  screen_tapped: score += 10\n"},
     {"modes/side.yml",
      "priority: 10\nstart_on: [top_lane_passed:9]\non:\n  screen_held: score += 1\n"},
+};
+// hit-numbers
+const GameFiles THIRD_TARGET = {
+    {"game.yml", "format: 1\ntitle: T\nvariables:\n  score: 0\n"},
+    {"modes/base.yml", "priority: 0\nruns: play\non:\n  screen_tapped: score += 10\n"},
+    {"modes/side.yml", "priority: 10\nstart_on: [target_hit:3]\non:\n  screen_held: score += 1\n"},
 };
 // condition
 const GameFiles CONDITION = {
@@ -467,8 +481,8 @@ const GameFiles PICKED_SLIDE = {
      "priority: 0\nruns: play\nslide: base.yml\non:\n  screen_tapped: score += 10\n"},
     {"modes/clock.yml", "priority: 10\nruns: play\nstart_on:\n  - play.started{option.play.clock}\n"
                         "slide: clock.yml\n"},
-    {"slides/base.yml", "widgets:\n  - {type: label, text: \"{score}\"}\n"},
-    {"slides/clock.yml", "widgets:\n  - {type: label, text: \"{score}\"}\n"},
+    {"slides/base.yml", "page:\n  - label: {text: \"{score}\"}\n"},
+    {"slides/clock.yml", "page:\n  - label: {text: \"{score}\"}\n"},
 };
 // shot-crowded
 const GameFiles SHOT_CROWDED = {
@@ -816,6 +830,28 @@ static void testShared() {
     TEST_ASSERT_EQUAL(0, report.holding("setting \"music\" has scores"));
 }
 
+// machine-shots
+const GameFiles TWIN = {
+    {"game.yml", "format: 1\ntitle: T\nvariables:\n  score: 0\nshots:\n  lane: {event: "
+                 "\"top_lane_passed:1\"}\n"},
+    {"modes/base.yml", "priority: 0\nruns: play\non:\n  screen_tapped: light lane\n  "
+                       "shot.lane.collected: score += 1\n"},
+};
+
+static void testMachineShots() {
+    static const char* const LANES[] = {"lane_1"};
+    machineShots.clear();
+    machineShots.shots[0] = MachineShots::Shot{"lane_1", "top_lane_passed:1", "top_lane_1"};
+    machineShots.shotCount = 1;
+    machineShots.groups[0] = MachineShots::Group{"top_lanes", LANES, 1};
+    machineShots.groupCount = 1;
+    // A game that leaves the machine's shot and group alone gets no warning for them.
+    TEST_ASSERT_EQUAL(0, analyse("clean", CLEAN).seen.size());
+    expectHolds(analyse("twin", TWIN),
+                "game.yml:6:3: shot \"lane\": the machine's shot \"lane_1\" takes its event");
+    machineShots.clear();
+}
+
 static void testOverflow() {
     analyse("overflow", OVERFLOW);
     RandomPlay* runs = nullptr;
@@ -899,6 +935,22 @@ static void testRepeat() {
     TEST_ASSERT_TRUE(card.files.count("/games/repeat/machine.yml") == 0);
 }
 
+static void testHitNumbers() {
+    constexpr char NEVER[] = "\"target_hit:3\" never comes: \"target_hit\" comes from 1 to 2";
+    expectHolds(analyse("third", THIRD_TARGET), NEVER);
+    RandomPlay* runs = nullptr;
+    play(RUNS, 1, runs);
+    TEST_ASSERT_EQUAL_UINT16(0, runs->modeRuns(1));
+    // A machine with three targets and no bell.
+    const HitNumbers three{0, 3};
+    analysis.hitNumbers(three);
+    const Problems report = analyse("third", THIRD_TARGET);
+    analysis.hitNumbers(HitNumbers{});
+    TEST_ASSERT_EQUAL(0, report.holding("never comes"));
+    play(RUNS, 1, runs, three);
+    TEST_ASSERT_TRUE(runs->modeRuns(1) > 0);
+}
+
 static void testHandlerPlace() {
     analyse("never", NEVER_STARTS);
     const EntryPlace base = RuleAnalysis::handlerPlace(*game, 0);
@@ -948,6 +1000,7 @@ int main() {
     RUN_TEST(testOptions);
     RUN_TEST(testGoals);
     RUN_TEST(testShared);
+    RUN_TEST(testMachineShots);
     RUN_TEST(testOverflow);
     RUN_TEST(testBallLimit);
     RUN_TEST(testNumber);
@@ -956,5 +1009,6 @@ int main() {
     RUN_TEST(testHandlerPlace);
     RUN_TEST(testWatch);
     RUN_TEST(testRepeat);
+    RUN_TEST(testHitNumbers);
     return UNITY_END();
 }

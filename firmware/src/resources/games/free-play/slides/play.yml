@@ -3,14 +3,14 @@
 # strip holds a slot for each player with the score, the player whose turn it is lit, and + PLAYER
 # after the last slot while a player may join. The game skips the strip for a single player while
 # nobody may join, and hands over the scores, which the labels show and follow.
-widgets:
-  - {type: label, name: score, text: "{score}", font: mono, size: 20, color: cyan, h_align: center, v_align: center}
-  - type: label
-    name: hint
-    text: Tap to score, hold to end
-    font: text
-    color: muted
-    h_align: center
-    v_align: center
-    y: 30
-  - {type: players}
+page:
+  - label: {name: score, text: "{score}", font: mono, size: 20, color: cyan, h_align: center, v_align: center}
+  - label:
+      name: hint
+      text: Tap to score, hold to end
+      font: text
+      color: muted
+      h_align: center
+      v_align: center
+      y: 30
+  - players: {}

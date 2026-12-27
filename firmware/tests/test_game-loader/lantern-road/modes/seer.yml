@@ -6,8 +6,8 @@ about: The lit right target picks an award that suits the moment.
 awards:
   vision: {count: 10, order: shuffled, when: {0: "find(members, 0) >= 0", 1: "find(keep, 0) >= 0"}}
 on:
-  shot.orbit.hit: light seer white
-  shot.seer.collected: award vision
+  shot.orbit.hit: light target_right white
+  shot.target_right.collected: award vision
   "awards.vision.given:0": ["members[find(members, 0)] = 1", raise member_check]
   "awards.vision.given:1": ["keep[find(keep, 0)] = 1", raise keep_check]
   "awards.vision.given:2": ["rings[random(0, 2)] += 1", raise ring_got]

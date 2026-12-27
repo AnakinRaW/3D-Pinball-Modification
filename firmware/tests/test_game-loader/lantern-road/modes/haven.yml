@@ -13,7 +13,7 @@ on:
   mode.haven.started: [ball.add, start ball_save]
   sea_lion_shot: score += 25000 * abs(event.value) / 36
   bumper_hit: score += 50000
-  shot.meadow.hit: score += random(6, 10) * 100000
+  shot.target_left.hit: score += random(6, 10) * 100000
   shot.scoop.hit: [score += 1000000, light orbit rainbow]
   shot.orbit.collected: score += 2500000
   "(counter.g.done | counter.b.done | counter.r.done | counter.o.done){balls.in_play < 2}": ball.add

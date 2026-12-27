@@ -29,6 +29,12 @@
 //                 the check
 //   option-mistakes  each mistake of the options, the goals and the lists of high scores is
 //                 reported with the file, the line and the column
+//   needs         the parts a game needs land in the definition, from its file and from C++, and
+//                 an unknown part is reported with its place
+//   machine-shots the machine config's shots and shot groups are read without the entries they
+//                 cannot keep, every game holds them, a game's shot overrides the keys it names,
+//                 a game's group takes the place of the machine's, and a shot the machine lacks
+//                 needs its event
 //
 // Run: pio test -e computer, which runs in CI as well.
 
@@ -47,6 +53,7 @@
 #include "game/rules/interpreter/game-interpreter.h"
 #include "game/rules/interpreter/rule-figures.h"
 #include "game/rules/loader/game-loader.h"
+#include "game/rules/loader/machine-shots.h"
 #include "host/file-system-access.h"
 #include "host/screen-access.h"
 #include "host/sounds-access.h"
@@ -213,8 +220,10 @@ static YamlTree::Entry entries[GameLoader::TREE_ENTRIES];
 static char treeText[GameLoader::TREE_TEXT_BYTES];
 static char fileRoom[GameLoader::FILE_BYTES];
 static char textRoom[GameLoader::TEXT_BYTES];
+// The machine's shots, which a test fills and empties again.
+static MachineShots machineShots;
 static GameLoader loader(files, {entries, treeText, fileRoom, textRoom}, nullptr, &viewFiles(),
-                         &lights);
+                         &lights, &machineShots);
 static GameDefinition definition;
 static CardGames::Engine engine;
 static CardGames cardGames(machine, loader, engine);
@@ -284,36 +293,37 @@ static std::vector<std::string> load(const char* id, bool expected) {
 static void testRead() {
     put("full",
         {
-            {"game.yml", "format: 1\n"
-                         "version: 1.2.0\n"
-                         "title: Full House\n"
-                         "players: 2\n"
-                         "balls: rounds\n"
-                         "settings:\n"
-                         "  rounds: {label: Balls, default: 3, min: 1, max: 5}\n"
-                         "  level: {label: Difficulty, default: hard, options: [easy, hard]}\n"
-                         "variables:\n"
-                         "  score: 0\n"
-                         "  bonus: {value: 5, scope: ball, times: multiplier}\n"
-                         "  heroes: {value: [1, 2, 3, 4], scope: game}\n"
-                         "  multiplier: 1\n"
-                         "champions:\n"
-                         "  bonus: Bonus Hunter\n"
-                         "intro:\n"
-                         "  do: [score = 5, bonus += 1]\n"
-                         "  done_when: score == 5\n"
-                         "post_game:\n"
-                         "  do: music outro.wav\n"
-                         "shots:\n"
-                         "  lane: {event: \"screen_tapped:0\", lamp: left, stay: true, title: Lane,"
-                         " period: 400ms, place: lane-1, from: left, path: [spinner, orbit]}\n"
-                         "groups:\n"
-                         "  lanes: [lane]\n"
-                         "combos:\n"
-                         "  orbit: {shots: [lane], within: 3s, ordered: false}\n"
-                         "card:\n"
-                         "  - {title: LANES, text: \"Roll over the lane.\", shots: [lane, lanes],"
-                         " explore: jackpot}\n"},
+            {"game.yml",
+             "format: 1\n"
+             "version: 1.2.0\n"
+             "title: Full House\n"
+             "players: 2\n"
+             "balls: rounds\n"
+             "settings:\n"
+             "  rounds: {label: Balls, default: 3, min: 1, max: 5}\n"
+             "  level: {label: Difficulty, default: hard, options: [easy, hard]}\n"
+             "variables:\n"
+             "  score: 0\n"
+             "  bonus: {value: 5, scope: ball, times: multiplier}\n"
+             "  heroes: {value: [1, 2, 3, 4], scope: game}\n"
+             "  multiplier: 1\n"
+             "champions:\n"
+             "  bonus: Bonus Hunter\n"
+             "intro:\n"
+             "  do: [score = 5, bonus += 1]\n"
+             "  done_when: score == 5\n"
+             "post_game:\n"
+             "  do: music outro.wav\n"
+             "shots:\n"
+             "  lane: {event: \"top_lane_passed:1\", lamp: left, stay: true, title: Lane,"
+             " period: 400ms, place: lane-1, from: left, path: [spinner, orbit]}\n"
+             "groups:\n"
+             "  lanes: [lane]\n"
+             "combos:\n"
+             "  orbit: {shots: [lane], within: 3s, ordered: false}\n"
+             "card:\n"
+             "  - {title: LANES, text: \"Roll over the lane.\", shots: [lane, lanes],"
+             " explore: jackpot}\n"},
             {"modes/base.yml", "priority: 0\n"
                                "runs: play\n"
                                "slide: play.yml\n"
@@ -327,7 +337,7 @@ static void testRead() {
                                "counters:\n"
                                "  taps: {events: screen_tapped, target: 3, repeat: true}\n"
                                "accruals:\n"
-                               "  both: {events: [\"screen_tapped:0\", \"screen_tapped:1\"]}\n"
+                               "  both: {events: [\"top_lane_passed:1\", \"screen_tapped:1\"]}\n"
                                "sequences:\n"
                                "  combo: {events: [toggle_switched, sea_lion_shot], "
                                "within: 2s, ordered: false}\n"
@@ -439,7 +449,7 @@ static void testRead() {
     TEST_ASSERT_EQUAL_UINT8(11, d.objectCount);
     const GameDefinition::Object* o = d.objects;
     TEST_ASSERT_TRUE(o[0].kind == RuleKind::SHOT);
-    TEST_ASSERT_EQUAL_STRING("screen_tapped:0", o[0].event);
+    TEST_ASSERT_EQUAL_STRING("top_lane_passed:1", o[0].event);
     TEST_ASSERT_EQUAL_STRING("left", o[0].lamp);
     TEST_ASSERT_TRUE(o[0].flag);
     TEST_ASSERT_EQUAL_UINT32(400, o[0].ms);
@@ -749,8 +759,8 @@ static void testRoom() {
 }
 
 static void testSlides() {
-    const std::string slide = "widgets:\n"
-                              "  - {type: label, name: score, text: \"{score}\"}\n";
+    const std::string slide = "page:\n"
+                              "  - label: {name: score, text: \"{score}\"}\n";
     put("shown", {
                      {"game.yml", "format: 1\ntitle: Shown\nvariables: {score: 0}\n"},
                      {"modes/base.yml", "priority: 0\nslide: board.yml\n"},
@@ -766,11 +776,11 @@ static void testSlides() {
                        {"game.yml", "format: 1\ntitle: Unshown\nvariables: {score: 0}\n"},
                        {"modes/base.yml", "priority: 0\nslide: board.yml\n"},
                        {"modes/gone.yml", "priority: 10\nslide: gone.yml\n"},
-                       {"slides/board.yml", "widgets:\n  - {type: label, colour: red}\n"},
+                       {"slides/board.yml", "page:\n  - label: {colour: red}\n"},
                    });
     const std::vector<std::string> seen = load("unshown", false);
     TEST_ASSERT_EQUAL_size_t(1, seen.size());
-    TEST_ASSERT_EQUAL_STRING("slides/board.yml:2:19", seen[0].substr(0, 21).c_str());
+    TEST_ASSERT_EQUAL_STRING("slides/board.yml:2:13", seen[0].substr(0, 21).c_str());
     // The earlier game's slide gave its place back.
     TEST_ASSERT_NULL(viewFiles().find("shown/board"));
     TEST_ASSERT_NULL(viewFiles().find("unshown/gone"));
@@ -849,11 +859,12 @@ static void testLights() {
 }
 
 static void testCardGames() {
-    put("good", {
-                    {"game.yml", "format: 1\ntitle: Good Game\nvariables: {score: 0}\n"
-                                 "settings: {level: {label: Level, default: 2, min: 1, max: 3}}\n"},
-                    {"modes/base.yml", "priority: 0\non: {screen_tapped: score += 10}\n"},
-                });
+    put("good",
+        {
+            {"game.yml", "format: 1\ntitle: Good Game\nneeds: [bells]\nvariables: {score: 0}\n"
+                         "settings: {level: {label: Level, default: 2, min: 1, max: 3}}\n"},
+            {"modes/base.yml", "priority: 0\non: {screen_tapped: score += 10}\n"},
+        });
     put("bad", {
                    {"game.yml", "format: 1\ntitle: Bad Game\nvariables: {score: 0}\n"},
                    {"modes/base.yml", "priority: 0\nlamps: {nowhere: red}\n"},
@@ -877,9 +888,11 @@ static void testCardGames() {
                                               std::to_string(unread->mistake()->column))
                                                  .c_str());
     TEST_ASSERT_EQUAL_STRING("format missing", unread->mistake()->text);
-    // A game keeps the count of its settings while another game is bound.
+    // A game keeps the count of its settings and its needs while another game is bound.
     TEST_ASSERT_EQUAL_UINT8(1, good->settingCount());
     TEST_ASSERT_EQUAL_UINT8(0, bad->settingCount());
+    TEST_ASSERT_TRUE(good->needs().has(MachinePart::BELLS));
+    TEST_ASSERT_TRUE(bad->needs().empty());
     // A second offer reads nothing.
     const uint32_t opened = card.reads;
     TEST_ASSERT_EQUAL_PTR(good, cardGames.offer("good"));
@@ -1040,7 +1053,7 @@ static void testCardFigures() {
                          "  ramp_points: 1234567\n"
                          "  penalty: -2500\n"
                          "shots:\n"
-                         "  lane: {event: \"screen_tapped:0\", lamp: left}\n"
+                         "  lane: {event: \"top_lane_passed:1\", lamp: left}\n"
                          "card:\n"
                          "  - {title: RAMP, text: \"Scores {ramp_points}, loses {penalty}.\","
                          " shots: [lane]}\n"
@@ -1142,6 +1155,7 @@ static void testLargeGame() {
     TEST_ASSERT_TRUE(configLighting.begin());
     TEST_ASSERT_TRUE(configLamps.begin());
     static Machine onConfig{screen, sounds, configLamps, player, files, seaLion, viewFiles()};
+    machineShotSettings(machineConfig, machineShots);
     // The game passes its check against those lamps.
     putFolder(LARGE_ID);
     static LargeFiles source;
@@ -1166,6 +1180,7 @@ static void testLargeGame() {
     TEST_ASSERT_TRUE(game.running(LARGE_TRYOUTS));
     TEST_ASSERT_TRUE(game.score(0) > 0);
     game.stop();
+    machineShots.clear();
     card.files.erase(Config::PATH);
 }
 
@@ -1290,6 +1305,45 @@ static void testOptions() {
     TEST_ASSERT_EQUAL_UINT8(0, definition.optionCount);
 }
 
+static void defineNeedy(GameBuilder& game) {
+    game.needs(MachinePart::TOGGLE_SWITCH);
+}
+
+static void testNeeds() {
+    put("needy", {{"game.yml", "format: 1\ntitle: Needy\nneeds: [bells, flipper_buttons]\n"},
+                  {"modes/base.yml", "priority: 0\nruns: play\n"}});
+    TEST_ASSERT_TRUE(load("needy", true).empty());
+    TEST_ASSERT_TRUE(definition.needs.has(MachinePart::BELLS));
+    TEST_ASSERT_TRUE(definition.needs.has(MachinePart::FLIPPER_BUTTONS));
+    TEST_ASSERT_FALSE(definition.needs.has(MachinePart::TARGETS));
+    TEST_ASSERT_FALSE(definition.needs.has(MachinePart::TOGGLE_SWITCH));
+    // A machine with bells alone lacks the buttons, and one with every part lacks nothing.
+    MachineParts bells;
+    bells.add(MachinePart::BELLS);
+    bells.add(MachinePart::TARGETS, false);
+    const MachineParts lacking = definition.needs.without(bells);
+    TEST_ASSERT_TRUE(lacking.has(MachinePart::FLIPPER_BUTTONS));
+    TEST_ASSERT_FALSE(lacking.has(MachinePart::BELLS));
+    TEST_ASSERT_FALSE(lacking.empty());
+    TEST_ASSERT_TRUE(definition.needs.without(MachineParts::all()).empty());
+    static GameInterpreter needy("needy-c", "NEEDY", defineNeedy);
+    TEST_ASSERT_TRUE(needy.needs().has(MachinePart::TOGGLE_SWITCH));
+    TEST_ASSERT_FALSE(needy.needs().has(MachinePart::BELLS));
+
+    put("needs-wrong", {{"game.yml", "format: 1\ntitle: Wrong\nneeds: [bells, magnet]\n"},
+                        {"modes/base.yml", "priority: 0\nruns: play\n"}});
+    std::vector<std::string> seen = load("needs-wrong", false);
+    TEST_ASSERT_EQUAL_size_t(1, seen.size());
+    TEST_ASSERT_EQUAL_STRING("game.yml:3:16: needs \"magnet\" unknown, bells, targets, "
+                             "flipper_buttons or toggle_switch expected",
+                             seen[0].c_str());
+    put("needs-text", {{"game.yml", "format: 1\ntitle: Wrong\nneeds: bells\n"},
+                       {"modes/base.yml", "priority: 0\nruns: play\n"}});
+    seen = load("needs-text", false);
+    TEST_ASSERT_EQUAL_size_t(1, seen.size());
+    TEST_ASSERT_EQUAL_STRING("game.yml:3:1: needs: a list of parts expected", seen[0].c_str());
+}
+
 static void testOptionMistakes() {
     put("options-wrong",
         {{"game.yml", "format: 1\n"
@@ -1406,6 +1460,80 @@ static void testOptionMistakes() {
     TEST_ASSERT_EQUAL_STRING("game.yml:0:0: more than 16 lists of high scores", seen[1].c_str());
 }
 
+// Gets the object of a name in the definition, failing the test where it holds none.
+static const GameDefinition::Object& objectOf(const char* name) {
+    for (uint8_t i = 0; i < definition.objectCount; ++i) {
+        if (strcmp(definition.objects[i].name, name) == 0) {
+            return definition.objects[i];
+        }
+    }
+    TEST_FAIL_MESSAGE(name);
+    return definition.objects[0];
+}
+
+static void testMachineShots() {
+    // The config's shots and groups, without a shot that lacks its event and a group's shot the
+    // machine lacks.
+    card.files[Config::PATH] = "shots:\n"
+                               "  lane: {event: \"top_lane_passed:1\", lamp: left, title: Lane}\n"
+                               "  b: {event: \"top_lane_passed:2\"}\n"
+                               "  bad: {lamp: left}\n"
+                               "shot_groups:\n"
+                               "  pair: [lane, b]\n"
+                               "  odd: [lane, ghost]\n";
+    static Config shotsConfig(files);
+    shotsConfig.begin();
+    machineShotSettings(shotsConfig, machineShots);
+    card.files.erase(Config::PATH);
+    TEST_ASSERT_EQUAL_UINT8(2, machineShots.shotCount);
+    TEST_ASSERT_EQUAL_STRING("top_lane_passed:1", machineShots.shot("lane")->event);
+    TEST_ASSERT_EQUAL_STRING("left", machineShots.shot("lane")->lamp);
+    TEST_ASSERT_NULL(machineShots.shot("b")->lamp);
+    TEST_ASSERT_NULL(machineShots.shot("bad"));
+    TEST_ASSERT_EQUAL_UINT8(2, machineShots.groupCount);
+    TEST_ASSERT_EQUAL_UINT8(2, machineShots.group("pair")->shotCount);
+    TEST_ASSERT_EQUAL_UINT8(1, machineShots.group("odd")->shotCount);
+    // A game names the machine's shots and overrides what it changes.
+    put("uses", {
+                    {"game.yml", "format: 1\n"
+                                 "title: Uses\n"
+                                 "variables:\n"
+                                 "  score: 0\n"
+                                 "shots:\n"
+                                 "  b: {lamp: right, stay: true}\n"
+                                 "  own: {event: \"top_lane_passed:3\"}\n"
+                                 "groups:\n"
+                                 "  pair: [lane]\n"},
+                    {"modes/base.yml", "priority: 0\n"
+                                       "runs: play\n"
+                                       "on:\n"
+                                       "  shot.lane.hit: score += 1\n"
+                                       "  shot.b.hit: score += 2\n"
+                                       "  shot.own.hit: light pair\n"},
+                });
+    TEST_ASSERT_TRUE(load("uses", true).empty());
+    const GameDefinition::Object& lane = objectOf("lane");
+    TEST_ASSERT_TRUE(lane.machine);
+    TEST_ASSERT_EQUAL_STRING("top_lane_passed:1", lane.event);
+    TEST_ASSERT_EQUAL_STRING("left", lane.lamp);
+    const GameDefinition::Object& b = objectOf("b");
+    TEST_ASSERT_EQUAL_STRING("top_lane_passed:2", b.event);
+    TEST_ASSERT_EQUAL_STRING("right", b.lamp);
+    TEST_ASSERT_TRUE(b.flag);
+    TEST_ASSERT_EQUAL_STRING("game.yml", b.at.file);
+    TEST_ASSERT_FALSE(objectOf("own").machine);
+    TEST_ASSERT_EQUAL_UINT16(1, objectOf("pair").texts.count);
+    TEST_ASSERT_TRUE(objectOf("odd").machine);
+    TEST_ASSERT_EQUAL_UINT16(1, objectOf("odd").texts.count);
+    TEST_ASSERT_TRUE(checked("uses").empty());
+    // A shot the machine lacks needs its event.
+    put("stray", {{"game.yml", "format: 1\ntitle: Stray\nshots:\n  stray: {lamp: left}\n"}});
+    const std::vector<std::string> seen = load("stray", false);
+    TEST_ASSERT_EQUAL_size_t(1, seen.size());
+    TEST_ASSERT_EQUAL_STRING("game.yml:4:3: shot \"stray\": event missing", seen[0].c_str());
+    machineShots.clear();
+}
+
 int main() {
     UNITY_BEGIN();
     RUN_TEST(testRead);
@@ -1421,5 +1549,7 @@ int main() {
     RUN_TEST(testLargeGame);
     RUN_TEST(testOptions);
     RUN_TEST(testOptionMistakes);
+    RUN_TEST(testNeeds);
+    RUN_TEST(testMachineShots);
     return UNITY_END();
 }

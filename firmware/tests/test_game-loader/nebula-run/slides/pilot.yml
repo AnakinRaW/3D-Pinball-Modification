@@ -1,6 +1,6 @@
-widgets:
-  - {type: label, text: PICK A PILOT, font: display, size: 12, color: gold, h_align: center, y: 30}
-  - {type: button, name: ace, text: ACE, h_align: center, y: 70}
-  - {type: button, name: envoy, text: ENVOY, h_align: center, y: 110}
-  - {type: button, name: tinker, text: TINKER, h_align: center, y: 150}
-  - {type: button, name: rogue, text: ROGUE, h_align: center, y: 190}
+page:
+  - label: {text: PICK A PILOT, font: display, size: 12, color: gold, h_align: center, y: 30}
+  - button: {name: ace, text: ACE, h_align: center, y: 70}
+  - button: {name: envoy, text: ENVOY, h_align: center, y: 110}
+  - button: {name: tinker, text: TINKER, h_align: center, y: 150}
+  - button: {name: rogue, text: ROGUE, h_align: center, y: 190}

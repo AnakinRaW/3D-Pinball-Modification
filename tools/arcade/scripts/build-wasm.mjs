@@ -53,6 +53,13 @@ try {
 } catch {
   fail("firmware/tools/config-schema.py could not generate config-keys.h, see above");
 }
+// The drivers take the Teensy's pins from pins.h, which firmware/tools/pins.py writes from the pin
+// table, as the firmware's build does before it compiles.
+try {
+  execFileSync("python", [join(sim, "..", "tools", "pins.py")], { stdio: "inherit" });
+} catch {
+  fail("firmware/tools/pins.py could not write pins.h, see above");
+}
 // The host's views take their layouts from view-layouts.h, which firmware/tools/view-layouts.py
 // writes from their files, as the firmware's build does before it compiles.
 try {

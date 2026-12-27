@@ -1,7 +1,7 @@
-widgets:
-  - {type: label, text: PICK A HERO, font: display, size: 12, color: gold, h_align: center, y: 20}
-  - {type: button, name: knight, text: KNIGHT, h_align: center, y: 55}
-  - {type: button, name: thief, text: THIEF, h_align: center, y: 95}
-  - {type: button, name: priest, text: PRIEST, h_align: center, y: 135}
-  - {type: button, name: mage, text: MAGE, h_align: center, y: 175}
-  - {type: button, name: bard, text: BARD, h_align: center, y: 215}
+page:
+  - label: {text: PICK A HERO, font: display, size: 12, color: gold, h_align: center, y: 20}
+  - button: {name: knight, text: KNIGHT, h_align: center, y: 55}
+  - button: {name: thief, text: THIEF, h_align: center, y: 95}
+  - button: {name: priest, text: PRIEST, h_align: center, y: 135}
+  - button: {name: mage, text: MAGE, h_align: center, y: 175}
+  - button: {name: bard, text: BARD, h_align: center, y: 215}

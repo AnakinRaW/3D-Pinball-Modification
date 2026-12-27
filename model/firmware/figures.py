@@ -60,10 +60,10 @@ MODEL.owns("GPT2", "nowUs() reads its counter, which setup() starts, general-des
 dec("f_scl", 100, "kHz", src="the bus clock on Wire and on Wire2, Standard-mode, the rate a Wire "
     "object's begin() sets with setClock(100000); each I²C bus calls it at its first attach()")
 
-MODEL.owns("Wire", "the I²C bus wireBus runs LPI2C1 and every transfer on the bus, "
-           "docs/firmware/io/i2c-bus.md", serves=("magnetic-rotary", "port-expander"))
-MODEL.owns("Wire2", "the I²C bus wire2Bus runs LPI2C4 and every transfer of the touch "
+MODEL.owns("Wire", "the I²C bus wireBus runs LPI2C1 and every transfer of the touch "
            "driver, docs/firmware/io/i2c-bus.md", serves=("display",))
+MODEL.owns("Wire2", "the I²C bus wire2Bus runs LPI2C4 and every transfer on the bus, "
+           "docs/firmware/io/i2c-bus.md", serves=("magnetic-rotary", "port-expander"))
 
 # the one guard the watchdog keeps, as error-handling.md tabulates it
 MODEL.uses("t_on_actual", of="solenoid", group="Solenoid Driver", section="Watchdog", stated=True)
@@ -198,9 +198,10 @@ dec("n_config_entries", 512, "", src="the sections, list entries and values the 
 dec("config_text", 8, "KB", src="the names and the values of the config's tree together, each "
     "with its end, Config::TEXT_BYTES in firmware/src/components/config.h, a decision: they take "
     "less than the file they come from")
-dec("n_config_levels", 16, "", src="the levels of a YAML tree, its top included, YamlTree::LEVELS "
+dec("n_config_levels", 23, "", src="the levels of a YAML tree, its top included, YamlTree::LEVELS "
     "in firmware/src/components/yaml-tree.h, a decision: the deepest key of the config passes "
-    "four names, and a game's file nests its rules deeper")
+    "four names, a game's file nests its rules deeper, and a layout takes three levels for each "
+    "widget it nests")
 dec("n_config_decimals", 6, "", src="the decimal places of a value set() writes, DECIMALS in "
     "firmware/src/components/config.cpp, a decision: finer than any setting needs")
 dec("n_config_digits", 12, "", src="the digits before the point of a value set() takes, "

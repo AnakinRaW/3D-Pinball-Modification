@@ -1743,7 +1743,7 @@
     },
     {
      "group": "lights-stars",
-     "label": "Score stars (chain D, 10)",
+     "label": "Score stars (chain C, 21)",
      "layer": true,
      "children": [
       {
@@ -1850,7 +1850,7 @@
     },
     {
      "group": "lights-drain",
-     "label": "Drain (chain D, 1)",
+     "label": "Drain (chain C, 3)",
      "layer": true,
      "children": [
       {
@@ -1867,7 +1867,7 @@
     },
     {
      "group": "lights-shooter",
-     "label": "Shooter lane (chain D, 6)",
+     "label": "Shooter lane (chain E, 6)",
      "layer": true,
      "children": [
       {
@@ -1934,7 +1934,7 @@
     },
     {
      "group": "lights-arrows",
-     "label": "Track arrows (chain E, 4)",
+     "label": "Track arrows (chain E, 12)",
      "layer": true,
      "children": [
       {
@@ -2018,7 +2018,7 @@
     },
     {
      "group": "lights-bumper-section",
-     "label": "Bumper section (chain F, 4)",
+     "label": "Bumper section (chain F, 8)",
      "layer": true,
      "children": [
       {
@@ -2065,7 +2065,7 @@
     },
     {
      "group": "lights-inlanes",
-     "label": "Inner and outer lane lights (chain D, 4)",
+     "label": "Inner and outer lane lights (chain C, 4)",
      "layer": true,
      "children": [
       {
@@ -2112,7 +2112,7 @@
     },
     {
      "group": "lights-scoop",
-     "label": "Scoop (chain E, 1)",
+     "label": "Scoop (chain F, 1)",
      "layer": true,
      "children": [
       {
@@ -2380,9 +2380,9 @@
     },
     {
      "strip": "lights-ceiling",
-     "label": "Diorama ceiling (chain C, 26): hidden behind the valance, its glow drawn in front",
+     "label": "Diorama ceiling (chain D, 26): hidden behind the valance, its glow drawn in front",
      "firmware": "ceiling",
-     "chain": "C",
+     "chain": "D",
      "prefix": "led-c-",
      "count": 26,
      "pitch": 6.25,

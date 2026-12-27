@@ -18,7 +18,7 @@ import { TraceScrubber } from "../trace/Trace";
 import { GameForm, hasForm, OPTION_SECTIONS } from "./GameForm";
 import { GameText } from "./GameText";
 import { SetupsView } from "./SetupsView";
-import { ShotsView } from "./ShotsView";
+import { ShotsView, shotsOf } from "./ShotsView";
 import { freeModeName, RECIPES, recipeFiles, type Recipe } from "./recipes";
 import { addingShot, fileView, openAt, openEntry, openFile, openPath, stageView, type StageView } from "./rules-state";
 import { changedPaths, modePaths, redo, saveWorkspace, setFile, undo, workspace, writeFailed } from "./workspace";
@@ -102,7 +102,7 @@ export function RulesTree() {
     </button>
   );
   const inGame = (section: string) => () => openFile("game.yml", [section]);
-  const shots = keysOf(game, ["shots"]);
+  const shots = shotsOf(w.files).map((s) => s.name);
   const modes = [...modePaths(w.files)].map(([name, p]) => ({ name, path: p, pill: modePill(w.files[p] ?? "") }));
   // the modes by priority, the bonus at the end
   modes.sort((a, b) => (a.pill === "B" ? 1 : b.pill === "B" ? -1 : Number(b.pill) - Number(a.pill) || a.name.localeCompare(b.name)));

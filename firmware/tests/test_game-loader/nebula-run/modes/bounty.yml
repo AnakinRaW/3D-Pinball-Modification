@@ -3,7 +3,7 @@ title: Bounty Chase
 about: Five timed hurry-ups in a fixed order. The targets add time.
 timeout: 20s
 sequences:
-  chase: {events: [shot.green.collected, shot.spinner.collected, shot.red.collected, shot.orbit.collected, shot.green.collected]}
+  chase: {events: [shot.green.collected, shot.sea_lion.collected, shot.red.collected, shot.orbit.collected, shot.green.collected]}
 on:
   mode.bounty.started: light green amber
   sequence.chase.advanced: score += (1 + event.source) * 1000000 * (1 + (pilot == 3)) + timer.bounty.remaining * 100

@@ -15,11 +15,11 @@
 //
 // Run: pio test -e computer, which runs in CI as well.
 
+#include "core/pins.h"
 #include "drivers/backlight.h"
 #include <math.h>
 #include <unity.h>
 
-constexpr uint8_t PIN = 5;               // pin-assignment.md: Backlight
 constexpr uint32_t CORE_BITS = 8;        // the resolution the Teensy core starts analogWrite() at
 constexpr uint32_t DUTY_BITS = 12;       // the resolution set() hands the timer its value at
 constexpr int QUARTER_DARK = 3072;       // 25 %: 75 % of 4096 steps high
@@ -32,8 +32,8 @@ constexpr uint8_t MOST = 255;
 static Backlight backlight;
 
 void setUp() {
-    fakePins[PIN] = FakePin{};
-    fakeOutputs[PIN] = LOW;
+    fakePins[pins::BACKLIGHT] = FakePin{};
+    fakeOutputs[pins::BACKLIGHT] = LOW;
     fakeAnalogBits = CORE_BITS;
 }
 
@@ -41,16 +41,16 @@ void tearDown() {}
 
 // Checks that the pin is a plain output at a level, with no timer driving it.
 static void assertPlain(uint8_t level) {
-    TEST_ASSERT_EQUAL_INT(OUTPUT, fakePins[PIN].mode);
-    TEST_ASSERT_EQUAL_UINT32(level, fakeOutputs[PIN]);
-    TEST_ASSERT_EQUAL_INT(-1, fakePins[PIN].duty);
+    TEST_ASSERT_EQUAL_INT(OUTPUT, fakePins[pins::BACKLIGHT].mode);
+    TEST_ASSERT_EQUAL_UINT32(level, fakeOutputs[pins::BACKLIGHT]);
+    TEST_ASSERT_EQUAL_INT(-1, fakePins[pins::BACKLIGHT].duty);
 }
 
 // Checks that the timer drives the pin high for a value at 12 bits, and that the resolution every
 // other pin takes is back at the core's.
 static void assertTimer(int duty) {
-    TEST_ASSERT_EQUAL_INT(duty, fakePins[PIN].duty);
-    TEST_ASSERT_EQUAL_UINT32(DUTY_BITS, fakePins[PIN].dutyBits);
+    TEST_ASSERT_EQUAL_INT(duty, fakePins[pins::BACKLIGHT].duty);
+    TEST_ASSERT_EQUAL_UINT32(DUTY_BITS, fakePins[pins::BACKLIGHT].dutyBits);
     TEST_ASSERT_EQUAL_UINT32(CORE_BITS, fakeAnalogBits);
 }
 
@@ -62,24 +62,24 @@ void testSwitchOff() {
 void testBeforeBegin() {
     Backlight fresh;
     fresh.set(HALF);
-    TEST_ASSERT_EQUAL_INT(-1, fakePins[PIN].mode);
-    TEST_ASSERT_EQUAL_INT(-1, fakePins[PIN].duty);
+    TEST_ASSERT_EQUAL_INT(-1, fakePins[pins::BACKLIGHT].mode);
+    TEST_ASSERT_EQUAL_INT(-1, fakePins[pins::BACKLIGHT].duty);
     TEST_ASSERT_EQUAL_UINT8(0, fresh.brightness());
 }
 
 void testAtStart() {
     TEST_ASSERT_TRUE(backlight.begin());
-    TEST_ASSERT_EQUAL_FLOAT(float(Backlight::PWM_HZ), fakePins[PIN].frequencyHz);
+    TEST_ASSERT_EQUAL_FLOAT(float(Backlight::PWM_HZ), fakePins[pins::BACKLIGHT].frequencyHz);
     assertPlain(HIGH);
     TEST_ASSERT_EQUAL_UINT8(0, backlight.brightness());
 
     // A second begin() changes neither the brightness nor the pin.
     backlight.set(HALF);
-    fakePins[PIN].frequencyHz = 0;
+    fakePins[pins::BACKLIGHT].frequencyHz = 0;
     TEST_ASSERT_TRUE(backlight.begin());
     TEST_ASSERT_EQUAL_UINT8(HALF, backlight.brightness());
-    TEST_ASSERT_EQUAL_FLOAT(0, fakePins[PIN].frequencyHz);
-    TEST_ASSERT_NOT_EQUAL(-1, fakePins[PIN].duty);
+    TEST_ASSERT_EQUAL_FLOAT(0, fakePins[pins::BACKLIGHT].frequencyHz);
+    TEST_ASSERT_NOT_EQUAL(-1, fakePins[pins::BACKLIGHT].duty);
 }
 
 void testLevels() {
@@ -137,7 +137,7 @@ void testScreenLevel() {
     }
     // The floor still lights the backlight through the timer.
     backlight.setLevel(Backlight::LEVEL_MIN);
-    TEST_ASSERT_NOT_EQUAL(-1, fakePins[PIN].duty);
+    TEST_ASSERT_NOT_EQUAL(-1, fakePins[pins::BACKLIGHT].duty);
 }
 
 int main() {

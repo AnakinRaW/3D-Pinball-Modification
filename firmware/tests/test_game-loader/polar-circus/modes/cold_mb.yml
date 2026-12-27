@@ -26,7 +26,7 @@ on:
   "shot.red.collected":
     - "score += queen_total / 20"
     - "cold_points += queen_total / 20"
-  "shot.whirlpool.collected":
+  "shot.sea_lion.collected":
     - "score += queen_total / 20"
     - "cold_points += queen_total / 20"
   "shot.scoop.hit":

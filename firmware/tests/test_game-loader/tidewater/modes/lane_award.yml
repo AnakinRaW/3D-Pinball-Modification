@@ -10,7 +10,7 @@ awards:
     when: {2: "pirate_done % 2 == 0", 5: "pirate_done == 3 or pirate_done >= 10", 7: "balls.in_play >= 2", 8: "pirate_done >= 5"}
 on:
   screen_tapped: award.skip lane
-  shot.chest_l.hit: award lane
+  shot.target_left.hit: award lane
   "awards.lane.given:0": "bonus_x = min(6, bonus_x + 1)"
   "awards.lane.given:1": shot_x = 3
   "awards.lane.given:2": start superx
