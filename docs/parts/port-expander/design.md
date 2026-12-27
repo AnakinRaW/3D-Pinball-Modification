@@ -12,11 +12,11 @@ U1, R5, R6, R7 and C1 sit on the port expander board, which a cable joins to the
 
 ### Signal
 
-U1 is an MCP23008-E/P in a DIP-18 package. It sits on `Wire`, the Teensy's first I²C port. SDA is on pin [18](../../pin-assignment.md "SDA on Wire") and SCL on pin [19](../../pin-assignment.md "SCL on Wire"). The [magnetic rotary sensor](../magnetic-rotary/design.md) shares the bus. U1's address pins A0, A1 and A2 sit at GND, which gives it the address 0x20. The rotary sensor answers at 0x36.
+U1 is an MCP23008-E/P in a DIP-18 package. It sits on `Wire2`, the Teensy's third I²C port. SDA is on pin [25](../../pin-assignment.md "SDA on Wire2") and SCL on pin [24](../../pin-assignment.md "SCL on Wire2"). The [magnetic rotary sensor](../magnetic-rotary/design.md) shares the bus. U1's address pins A0, A1 and A2 sit at GND, which gives it the address 0x20. The rotary sensor answers at 0x36.
 
 U1 and the Teensy only pull SDA and SCL low. R5 and R6 pull the lines back up to the 3V3 rail.
 
-INT goes to pin [1](../../pin-assignment.md "Interrupt from the port expander"). U1 pulls INT low when an input changes. RESET sits at VDD.
+INT goes to pin [27](../../pin-assignment.md "Interrupt from the port expander"). U1 pulls INT low when an input changes. RESET sits at VDD.
 
 U1's inputs GP0 to GP7 are the pins E-1 to E-8. Each takes a contact that closes to GND, such as a hit target, a foil of the ball store or the [toggle switch](../controls/design.md#toggle-switch) on E-3. U1's internal pull-up of 100 kΩ holds an open input high. The firmware switches the pull-up on at every input, so an input without a target stays high as well. E-8 is free and comes out on a header beside a GND pin.
 
@@ -30,7 +30,7 @@ VDD comes from the Teensy's 3V3. C1 and C2 are 100 nF ceramics. Each decouples t
 
 ## Firmware
 
-When INT goes low, the firmware reads the inputs over `Wire`. The read clears INT. [`docs/firmware/io/port-expander.md`](../../firmware/io/port-expander.md) describes how the firmware reads the pins.
+When INT goes low, the firmware reads the inputs over `Wire2`. The read clears INT. [`docs/firmware/io/port-expander.md`](../../firmware/io/port-expander.md) describes how the firmware reads the pins.
 
 ## Part list
 

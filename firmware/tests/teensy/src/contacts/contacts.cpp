@@ -8,10 +8,10 @@
 //   bus-lost  SDA held at GND for longer than 1 s reports the contacts failed with error flags,
 //             and recovered once SDA is free (asks at the bench)
 //
-// Wiring: either port expander board, or both, on Wire and on INT, as pin-assignment.md gives it. A
-// contact on the bench is a wire from GND to its pin. A test without an answer from either MCP23008
-// skips. The driver publishes into the firmware's events, and the firmware's device monitor watches
-// it. Only this program reads them.
+// Wiring: either port expander board, or both, on Wire2 and on INT, as pin-assignment.md gives it.
+// A contact on the bench is a wire from GND to its pin. A test without an answer from either
+// MCP23008 skips. The driver publishes into the firmware's events, and the firmware's device
+// monitor watches it. Only this program reads them.
 
 #include <Arduino.h>
 #include "core/clock.h"
@@ -47,7 +47,7 @@ static bool ready() {
         return false;
     }
     if (contacts.fitted() == 0) {
-        test::skip("no MCP23008 answers at 0x20 or 0x21 on Wire");
+        test::skip("no MCP23008 answers at 0x20 or 0x21 on Wire2");
         return false;
     }
     return true;

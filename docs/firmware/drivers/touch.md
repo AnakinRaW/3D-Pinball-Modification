@@ -4,7 +4,7 @@ The driver reads the touch panel of the [display](../../parts/display/design.md)
 
 ## Start-up
 
-The driver reaches the touch controller on `Wire2` through an [I²C bus](../io/i2c-bus.md).
+The driver reaches the touch controller on `Wire` through an [I²C bus](../io/i2c-bus.md).
 
 The controller answers no earlier than 580 ms after power-up, so `begin()` waits until then. It then checks once through the bus whether the controller answers at its address. `present()` turns true with the controller's first answer. The display and the touch controller sit on one module, so the answer also tells whether the machine has its display.
 

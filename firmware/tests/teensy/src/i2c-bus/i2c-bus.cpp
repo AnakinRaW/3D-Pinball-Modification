@@ -1,26 +1,26 @@
 // Tests on the Teensy whether the I²C bus runs its transfers in turn and reports their errors, on
-// Wire with the rotary sensor and on Wire2 with the display module's touch controller.
+// Wire2 with the rotary sensor and on Wire with the display module's touch controller.
 //
-//   no-answer     a transfer to an empty address on Wire ends with the missing answer, and a read
+//   no-answer     a transfer to an empty address on Wire2 ends with the missing answer, and a read
 //                 of the rotary sensor after it works
 //   turns         a read of the rotary sensor every tick and a read of the port expander after
 //                 each one ends, each run once per request, and the sensor's read never waits
 //                 for more than one read of the expander
 //   probe         the address alone gets an answer from the rotary sensor and none from an empty
-//                 address on Wire
+//                 address on Wire2
 //   held-low      SDA held at GND makes the reads of the rotary sensor end with an error or wait,
 //                 and the reads work again once SDA is free (a person holds the wire at the bench)
-//   wire2-probe   the address alone gets an answer from the controller and none from an empty
+//   touch-probe   the address alone gets an answer from the controller and none from an empty
 //                 address
-//   wire2-turns   two transfers to the controller, one requested every tick and one after each
+//   touch-turns   two transfers to the controller, one requested every tick and one after each
 //                 run of the first, each run once per request and without an error
-//   wire2-repeat  requests during a run add exactly one run
-//   wire2-wait-timeout  a wait the bus's interrupt never answers ends after WAIT_US, and the next
+//   touch-repeat  requests during a run add exactly one run
+//   touch-wait-timeout  a wait the bus's interrupt never answers ends after WAIT_US, and the next
 //                 read works
-//   wire2-held-low  SCL held at GND ends the reads with the line held low as their error, and
+//   touch-held-low  SCL held at GND ends the reads with the line held low as their error, and
 //                 the reads work again once SCL is free (a person holds the wire at the bench)
 //
-// Wiring: the rotary sensor and either port expander on Wire, and the touch controller on Wire2
+// Wiring: the rotary sensor and either port expander on Wire2, and the touch controller on Wire
 // through the level converter, as pin-assignment.md gives them. turns skips without the expander.
 
 #include <Arduino.h>
@@ -29,15 +29,15 @@
 #include "test-harness.h"
 
 constexpr uint8_t ROTARY_ADDRESS = 0x36;   // AS5600 datasheet: the slave address
-/// No device on Wire answers there: the port expanders take 0x20 and 0x21, the AS5600 0x36.
-constexpr uint8_t WIRE_EMPTY_ADDRESS = 0x37;
+/// No device on Wire2 answers there: the port expanders take 0x20 and 0x21, the AS5600 0x36.
+constexpr uint8_t SENSOR_EMPTY_ADDRESS = 0x37;
 constexpr uint8_t RAW_ANGLE = 0x0C;   // AS5600 datasheet, register map: RAW ANGLE's high byte
 constexpr uint8_t ANGLE_BYTES = 2;
 /// port-expander design: A0 to A2 at GND for the first chip, A0 at VDD for the second
 constexpr uint8_t EXPANDER_ADDRESSES[] = {0x20, 0x21};
 constexpr uint8_t GPIO_REGISTER = 0x09;   // DS20001919F, Table 1-2: GPIO
 constexpr uint8_t TOUCH_ADDRESS = 0x38;   // design.md: the CST026
-constexpr uint8_t EMPTY_ADDRESS = 0x39;   // no device on Wire2 answers there
+constexpr uint8_t EMPTY_ADDRESS = 0x39;   // no device on Wire answers there
 constexpr uint8_t TD_STATUS = 0x02;       // FT6x06 register map: the number of touches
 constexpr uint8_t DEVICE_MODE = 0x00;     // FT6x06 register map: the first register
 constexpr uint8_t TOUCH_BYTES = 5;
@@ -46,10 +46,10 @@ constexpr uint32_t NO_ANSWER = LPI2C_MSR_NDF;
 constexpr uint32_t TURNS_QUICK_MS = 3000;
 constexpr uint32_t TURNS_SOAK_MS = 60000;
 constexpr uint32_t SETTLE_MS = 10;   // longer than any transfer here
-constexpr uint32_t REQUESTS = 3;     // wire2-repeat: the requests during one run
+constexpr uint32_t REQUESTS = 3;     // touch-repeat: the requests during one run
 /// RM LPI2C, MSR: PLTF, a line held low past the timeout Wire configures
 constexpr uint32_t HELD_LOW = LPI2C_MSR_PLTF;
-constexpr uint32_t STEP_TIMEOUT_MS = 60000;   // wire2-held-low: the time for each step
+constexpr uint32_t STEP_TIMEOUT_MS = 60000;   // touch-held-low: the time for each step
 constexpr uint32_t WORKING_MS = 500;          // reads without an error that count as working
 /// held-low: no read ending for this long counts as a read waiting for the bus, many times the
 /// 5 ms tick that asks for a read
@@ -60,7 +60,7 @@ constexpr uint32_t TURNS_SOAK_LIMIT_S = 75;
 constexpr uint32_t ALONE_READS = 20;   // turns: the reads each chip's read is timed over alone
 /// turns: what a wait may take past one read of each chip, a decision for the interrupt's start
 constexpr uint32_t TURN_SLACK_US = 100;
-/// wire2-wait-timeout: the latest a wait may end past WAIT_US, a decision far above a loop's pass
+/// touch-wait-timeout: the latest a wait may end past WAIT_US, a decision far above a loop's pass
 constexpr uint32_t TIMEOUT_SLACK_US = 1000;
 
 static uint8_t touchBytes[TOUCH_BYTES];
@@ -73,7 +73,7 @@ static volatile uint32_t bRuns = 0;
 static volatile uint32_t failures = 0;
 static volatile uint32_t lastErrors = 0;
 static volatile bool turning = false;
-static volatile bool holding = false;        // wire2-held-low: its tick asks for reads
+static volatile bool holding = false;        // touch-held-low: its tick asks for reads
 static volatile uint32_t seenErrors = 0;     // every error flag a read ended with
 static volatile uint32_t lastOkMs = 0;       // millis() at the end of the last working read
 static volatile bool angleHolding = false;   // held-low: its tick asks for reads of the sensor
@@ -84,9 +84,9 @@ static volatile uint32_t angleOkMs = 0;     // millis() at the end of the last w
 static volatile uint32_t angleEndMs = 0;    // millis() at the end of the last read
 
 static uint8_t gpioByte;
-static volatile bool wireTurning = false;    // turns: the tick and the expander's end ask again
-static volatile uint32_t turnRequests = 0;   // turns: the sensor's requests
-static volatile uint32_t turnRuns = 0;       // turns: the sensor's runs
+static volatile bool sensorTurning = false;   // turns: the tick and the expander's end ask again
+static volatile uint32_t turnRequests = 0;    // turns: the sensor's requests
+static volatile uint32_t turnRuns = 0;        // turns: the sensor's runs
 static volatile uint32_t expanderRequests = 0;
 static volatile uint32_t expanderRuns = 0;
 static volatile uint32_t turnFailures = 0;
@@ -103,9 +103,9 @@ static void expanderDone(uint32_t errors) {
         turnFailures = turnFailures + 1;
         turnErrors = turnErrors | errors;
     }
-    if (wireTurning) {
+    if (sensorTurning) {
         expanderRequests = expanderRequests + 1;
-        io::wireBus.request(*expander);
+        io::wire2Bus.request(*expander);
     }
 }
 
@@ -129,7 +129,7 @@ static io::I2cTransfer turnAngle(ROTARY_ADDRESS, &RAW_ANGLE, 1, angleBytes, ANGL
                                      }
                                  });
 static io::I2cTransfer probeRotary(ROTARY_ADDRESS, nullptr, 0, nullptr, 0, {});
-static io::I2cTransfer probeWireEmpty(WIRE_EMPTY_ADDRESS, nullptr, 0, nullptr, 0, {});
+static io::I2cTransfer probeSensorEmpty(SENSOR_EMPTY_ADDRESS, nullptr, 0, nullptr, 0, {});
 static io::I2cTransfer readAngle(ROTARY_ADDRESS, &RAW_ANGLE, 1, angleBytes, ANGLE_BYTES, {});
 static io::I2cTransfer tickAngle(ROTARY_ADDRESS, &RAW_ANGLE, 1, angleBytes, ANGLE_BYTES,
                                  [](uint32_t errors) {
@@ -162,15 +162,15 @@ static io::I2cTransfer readTouch(TOUCH_ADDRESS, &TD_STATUS, 1, touchBytes, TOUCH
                                          lastOkMs = millis();
                                      }
                                      if (turning) {
-                                         io::wire2Bus.request(readMode);
+                                         io::wireBus.request(readMode);
                                      }
                                  });
 
 static void testNoAnswer() {
     char seen[64];
-    const uint32_t empty = io::wireBus.requestAndWait(probeWireEmpty);
-    const uint32_t angle = io::wireBus.requestAndWait(readAngle);
-    Serial.printf("0x%02x: errors 0x%lx; angle read: errors 0x%lx\n", WIRE_EMPTY_ADDRESS, empty,
+    const uint32_t empty = io::wire2Bus.requestAndWait(probeSensorEmpty);
+    const uint32_t angle = io::wire2Bus.requestAndWait(readAngle);
+    Serial.printf("0x%02x: errors 0x%lx; angle read: errors 0x%lx\n", SENSOR_EMPTY_ADDRESS, empty,
                   angle);
     if ((empty & NO_ANSWER) == 0 || angle != 0) {
         snprintf(seen, sizeof seen, "0x%lx and 0x%lx", empty, angle);
@@ -182,10 +182,10 @@ static void testNoAnswer() {
 
 static void testProbe() {
     char seen[64];
-    const uint32_t answered = io::wireBus.requestAndWait(probeRotary);
-    const uint32_t empty = io::wireBus.requestAndWait(probeWireEmpty);
+    const uint32_t answered = io::wire2Bus.requestAndWait(probeRotary);
+    const uint32_t empty = io::wire2Bus.requestAndWait(probeSensorEmpty);
     Serial.printf("0x%02x: errors 0x%lx; 0x%02x: errors 0x%lx\n", ROTARY_ADDRESS, answered,
-                  WIRE_EMPTY_ADDRESS, empty);
+                  SENSOR_EMPTY_ADDRESS, empty);
     if (answered != 0 || (empty & NO_ANSWER) == 0) {
         snprintf(seen, sizeof seen, "0x%lx and 0x%lx", answered, empty);
         test::fail(seen, "0 and the missing answer");
@@ -199,7 +199,7 @@ static uint32_t longestAloneUs(io::I2cTransfer& t) {
     uint32_t longest = 0;
     for (uint32_t i = 0; i < ALONE_READS; ++i) {
         const uint32_t startedUs = micros();
-        if (io::wireBus.requestAndWait(t) != 0) {
+        if (io::wire2Bus.requestAndWait(t) != 0) {
             return 0;
         }
         const uint32_t tookUs = micros() - startedUs;
@@ -211,25 +211,25 @@ static uint32_t longestAloneUs(io::I2cTransfer& t) {
 // turns: the expander's read asks again each time it ends, so the bus always has it waiting, and
 // the tick asks for the sensor's read between. The bus takes the transfers in turn, so the
 // sensor's read waits for one read of the expander at most.
-static void testWireTurns() {
+static void testSensorTurns() {
     char seen[128];
     expander = nullptr;
     for (size_t i = 0; i < sizeof readExpanders / sizeof readExpanders[0]; ++i) {
-        if (expander == nullptr && io::wireBus.requestAndWait(probeExpanders[i]) == 0) {
+        if (expander == nullptr && io::wire2Bus.requestAndWait(probeExpanders[i]) == 0) {
             expander = &readExpanders[i];
             expanderAddress = EXPANDER_ADDRESSES[i];
         }
     }
     if (expander == nullptr) {
-        test::skip("no MCP23008 answers at 0x20 or 0x21 on Wire");
+        test::skip("no MCP23008 answers at 0x20 or 0x21 on Wire2");
         return;
     }
-    if (io::wireBus.requestAndWait(probeRotary) != 0) {
-        test::skip("no AS5600 answers on Wire");
+    if (io::wire2Bus.requestAndWait(probeRotary) != 0) {
+        test::skip("no AS5600 answers on Wire2");
         return;
     }
-    io::wireBus.attach(turnAngle);
-    io::wireBus.attach(*expander);
+    io::wire2Bus.attach(turnAngle);
+    io::wire2Bus.attach(*expander);
     const uint32_t angleUs = longestAloneUs(turnAngle);
     const uint32_t expanderUs = longestAloneUs(*expander);
     if (angleUs == 0 || expanderUs == 0) {
@@ -240,24 +240,24 @@ static void testWireTurns() {
     turnRuns = 0;
     expanderRuns = 0;
     longestWaitUs = 0;
-    wireTurning = true;
+    sensorTurning = true;
     if (!driverTick.attach(
             [] {
-                if (wireTurning) {
+                if (sensorTurning) {
                     turnRequests = turnRequests + 1;
                     requestedUs = micros();
-                    io::wireBus.request(turnAngle);
+                    io::wire2Bus.request(turnAngle);
                 }
             },
             DriverTick::PERIOD_US)) {
-        wireTurning = false;
+        sensorTurning = false;
         test::fail("the driver tick refused", "attached");
         return;
     }
     expanderRequests = 1;
-    io::wireBus.request(*expander);
+    io::wire2Bus.request(*expander);
     delay(test::durationMs(TURNS_QUICK_MS, TURNS_SOAK_MS));
-    wireTurning = false;
+    sensorTurning = false;
     delay(SETTLE_MS);
     const uint32_t boundUs = angleUs + expanderUs + TURN_SLACK_US;
     Serial.printf("sensor: %lu requests, %lu runs, alone %lu us, longest wait %lu us; expander at "
@@ -283,11 +283,11 @@ static void testWireTurns() {
 // stalls until SDA is free, so either counts as the line being held.
 static void testHeldLow() {
     char seen[96];
-    io::wireBus.attach(tickAngle);
+    io::wire2Bus.attach(tickAngle);
     if (!driverTick.attach(
             [] {
                 if (angleHolding) {
-                    io::wireBus.request(tickAngle);
+                    io::wire2Bus.request(tickAngle);
                 }
             },
             DriverTick::PERIOD_US)) {
@@ -297,7 +297,7 @@ static void testHeldLow() {
     angleErrors = 0;
     angleHolding = true;
     delay(SETTLE_MS);
-    test::step("hold a wire from GND to pin 18, SDA on Wire, for about a second, then take it "
+    test::step("hold a wire from GND to pin 25, SDA on Wire2, for about a second, then take it "
                "away");
     // The line counts as held once a read failed or no read has ended for STALL_MS.
     uint32_t t0 = millis();
@@ -341,10 +341,10 @@ static void testHeldLow() {
     test::pass();
 }
 
-static void testWire2Probe() {
+static void testTouchProbe() {
     char seen[64];
-    const uint32_t answered = io::wire2Bus.requestAndWait(probeTouch);
-    const uint32_t empty = io::wire2Bus.requestAndWait(probeEmpty);
+    const uint32_t answered = io::wireBus.requestAndWait(probeTouch);
+    const uint32_t empty = io::wireBus.requestAndWait(probeEmpty);
     Serial.printf("0x%02x: errors 0x%lx; 0x%02x: errors 0x%lx\n", TOUCH_ADDRESS, answered,
                   EMPTY_ADDRESS, empty);
     if (answered != 0 || (empty & NO_ANSWER) == 0) {
@@ -357,15 +357,15 @@ static void testWire2Probe() {
 
 static void testTurns() {
     char seen[96];
-    io::wire2Bus.attach(readTouch);
-    io::wire2Bus.attach(readMode);
+    io::wireBus.attach(readTouch);
+    io::wireBus.attach(readMode);
     failures = 0;
     turning = true;
     if (!driverTick.attach(
             [] {
                 if (turning) {
                     aRequests = aRequests + 1;
-                    io::wire2Bus.request(readTouch);
+                    io::wireBus.request(readTouch);
                 }
             },
             DriverTick::PERIOD_US)) {
@@ -390,18 +390,18 @@ static void testTurns() {
 
 static void testRepeat() {
     char seen[64];
-    io::wire2Bus.attach(readTouch);
+    io::wireBus.attach(readTouch);
     delay(SETTLE_MS);
     const uint32_t before = aRuns;
     noInterrupts();
     for (uint32_t i = 0; i < REQUESTS; ++i) {
-        io::wire2Bus.request(readTouch);
+        io::wireBus.request(readTouch);
     }
     interrupts();
     // The first run starts as the interrupt is let in; more requests during it add one run.
     delayMicroseconds(100);
     for (uint32_t i = 0; i < REQUESTS; ++i) {
-        io::wire2Bus.request(readTouch);
+        io::wireBus.request(readTouch);
     }
     delay(SETTLE_MS);
     const uint32_t runs = aRuns - before;
@@ -416,17 +416,17 @@ static void testRepeat() {
 
 static void testWaitTimeout() {
     char seen[96];
-    io::wire2Bus.attach(readMode);
+    io::wireBus.attach(readMode);
     delay(SETTLE_MS);
     // The interrupt never serves the request, so the wait has to give up by itself. Taking the
     // transfer back lets the interrupt in again.
-    NVIC_DISABLE_IRQ(IRQ_LPI2C4);
+    NVIC_DISABLE_IRQ(IRQ_LPI2C1);
     const uint32_t startedUs = micros();
-    const uint32_t blocked = io::wire2Bus.requestAndWait(readMode);
+    const uint32_t blocked = io::wireBus.requestAndWait(readMode);
     const uint32_t waitedUs = micros() - startedUs;
-    NVIC_ENABLE_IRQ(IRQ_LPI2C4);
+    NVIC_ENABLE_IRQ(IRQ_LPI2C1);
     delay(SETTLE_MS);
-    const uint32_t free = io::wire2Bus.requestAndWait(readMode);
+    const uint32_t free = io::wireBus.requestAndWait(readMode);
     Serial.printf("blocked: errors 0x%lx after %lu us; free: errors 0x%lx\n", blocked, waitedUs,
                   free);
     if (blocked != io::I2cBus::TIMED_OUT || waitedUs < io::I2cBus::WAIT_US ||
@@ -438,14 +438,14 @@ static void testWaitTimeout() {
     test::pass();
 }
 
-// wire2-held-low: reads every tick while a person holds SCL at GND and lets it go again.
-static void testWire2HeldLow() {
+// touch-held-low: reads every tick while a person holds SCL at GND and lets it go again.
+static void testTouchHeldLow() {
     char seen[96];
-    io::wire2Bus.attach(readTouch);
+    io::wireBus.attach(readTouch);
     if (!driverTick.attach(
             [] {
                 if (holding) {
-                    io::wire2Bus.request(readTouch);
+                    io::wireBus.request(readTouch);
                 }
             },
             DriverTick::PERIOD_US)) {
@@ -454,7 +454,7 @@ static void testWire2HeldLow() {
     }
     seenErrors = 0;
     holding = true;
-    test::step("hold a wire from GND to pin 24, SCL on Wire2, for about a second, then take it "
+    test::step("hold a wire from GND to pin 19, SCL on Wire, for about a second, then take it "
                "away");
     uint32_t t0 = millis();
     while ((seenErrors & HELD_LOW) == 0 && millis() - t0 < STEP_TIMEOUT_MS) {
@@ -491,13 +491,13 @@ static void testWire2HeldLow() {
 static const Test TESTS[] = {
     {"i2c-bus.no-answer", RunsOn::TEENSY, LIMIT_S, LIMIT_S, testNoAnswer, nullptr},
     {"i2c-bus.probe", RunsOn::TEENSY, LIMIT_S, LIMIT_S, testProbe, nullptr},
-    {"i2c-bus.turns", RunsOn::TEENSY, LIMIT_S, TURNS_SOAK_LIMIT_S, testWireTurns, nullptr},
+    {"i2c-bus.turns", RunsOn::TEENSY, LIMIT_S, TURNS_SOAK_LIMIT_S, testSensorTurns, nullptr},
     {"i2c-bus.held-low", RunsOn::BENCH, HELD_LOW_LIMIT_S, HELD_LOW_LIMIT_S, testHeldLow, nullptr},
-    {"i2c-bus.wire2-probe", RunsOn::TEENSY, LIMIT_S, LIMIT_S, testWire2Probe, nullptr},
-    {"i2c-bus.wire2-turns", RunsOn::TEENSY, LIMIT_S, TURNS_SOAK_LIMIT_S, testTurns, nullptr},
-    {"i2c-bus.wire2-repeat", RunsOn::TEENSY, LIMIT_S, LIMIT_S, testRepeat, nullptr},
-    {"i2c-bus.wire2-wait-timeout", RunsOn::TEENSY, LIMIT_S, LIMIT_S, testWaitTimeout, nullptr},
-    {"i2c-bus.wire2-held-low", RunsOn::BENCH, HELD_LOW_LIMIT_S, HELD_LOW_LIMIT_S, testWire2HeldLow,
+    {"i2c-bus.touch-probe", RunsOn::TEENSY, LIMIT_S, LIMIT_S, testTouchProbe, nullptr},
+    {"i2c-bus.touch-turns", RunsOn::TEENSY, LIMIT_S, TURNS_SOAK_LIMIT_S, testTurns, nullptr},
+    {"i2c-bus.touch-repeat", RunsOn::TEENSY, LIMIT_S, LIMIT_S, testRepeat, nullptr},
+    {"i2c-bus.touch-wait-timeout", RunsOn::TEENSY, LIMIT_S, LIMIT_S, testWaitTimeout, nullptr},
+    {"i2c-bus.touch-held-low", RunsOn::BENCH, HELD_LOW_LIMIT_S, HELD_LOW_LIMIT_S, testTouchHeldLow,
      nullptr},
 };
 

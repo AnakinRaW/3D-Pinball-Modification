@@ -23,6 +23,8 @@ compile_commands.json
 firmware/src/components/fonts/
 # the firmware's config keys and rules, which generate-config-keys.py generates from config.schema.json
 firmware/src/components/config-keys.h
+# the Teensy's pins, which generate-pins.py writes from docs/pin-assignment.md
+firmware/src/core/pins.h
 # the host views' layout files as C++ strings, which generate-view-layouts.py writes from resources/views/*.yml
 firmware/src/host/views/view-layouts.h
 # the host's light shows as C++ strings, which generate-view-layouts.py writes from resources/lights/*.lights

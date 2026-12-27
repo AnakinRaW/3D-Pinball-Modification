@@ -249,7 +249,7 @@ The D24V5F3 plugs into a socket on the board and takes the power board's 5 V on 
 
 VOUT powers the IR board and U3's side 2: in the machine from the D24V5F3, on the bench from the Teensy's 3V3 pin. Side 1 takes the Teensy's 3.3 V, so it can never drive MISO above the Teensy's rail. Side 1 costs the Teensy up to 10.3 mA. On the bench both supplies leave that one pin: 159 mA at eight channels against the 250 mA it allows.
 
-The cable to the Teensy has eight conductors on a plug that cannot go in reversed. [`pin-assignment.md`](../../pin-assignment.md) holds the Teensy pin allocation.
+The cable to the Teensy has eight conductors and one 8-pin Dupont housing at each end. A plug turned round reverses U3's supply, so header and plug carry a mark at pin 1. [`pin-assignment.md`](../../pin-assignment.md) holds the Teensy pin allocation.
 
 >Before the Teensy is plugged in for the first time, every pin of the Teensy cable should be measured against the IR board's ground, with the isolator board connected and the IR board powered through the module's socket. All values must measure under 0.25 V, ideally 0 V. Otherwise a board-rail net has reached the connector and would kill an unpowered Teensy. The ground pin must show no connection to the IR board's ground, or the two grounds have met on the isolator board.
 

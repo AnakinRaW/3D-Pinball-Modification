@@ -32,7 +32,7 @@ FileSystem files(storage);
 Sounds sounds(audio, files);
 Backlight backlight;
 Display display;
-Touch touch(io::wire2Bus, events, driverTick);
+Touch touch(io::wireBus, events, driverTick);
 Screen screen(display);
 VideoPlayer videoPlayer(screen, files, sounds);
 SolenoidDriver solenoids(events, driverTick);
@@ -40,12 +40,12 @@ Lighting lighting;
 IrPhases irPhases;
 IrSensing irSensing(irPhases, events);
 BreakBeamDriver breakBeam(events, irSensing);
-io::PortExpander expander(io::wireBus, driverTick);
+io::PortExpander expander(io::wire2Bus, driverTick);
 ContactDriver contacts(expander, events);
 HitTargets hitTargets(contacts);
 ToggleSwitch toggleSwitch(expander, events, driverTick);
 FlipperButtons flipperButtons(expander, events, driverTick);
-MagneticRotaryDriver rotary(io::wireBus, events, driverTick);
+MagneticRotaryDriver rotary(io::wire2Bus, events, driverTick);
 RotatingSeaLion seaLion;
 
 }   // namespace test

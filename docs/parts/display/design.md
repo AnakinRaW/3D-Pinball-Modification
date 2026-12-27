@@ -29,9 +29,9 @@ With the type B cable, the [display board](display-board.svg) holds only with A3
 
 ### Bus
 
-The data lines D0 to D7 run from pins [22](../../pin-assignment.md "D0 to the display"), [23](../../pin-assignment.md "D1 to the display"), [20](../../pin-assignment.md "D2 to the display"), [21](../../pin-assignment.md "D3 to the display"), [38](../../pin-assignment.md "D4 to the display"), [39](../../pin-assignment.md "D5 to the display"), [26](../../pin-assignment.md "D6 to the display") and [27](../../pin-assignment.md "D7 to the display"). 
+The data lines D0 to D7 run from pins [40](../../pin-assignment.md "D0 to the display"), [41](../../pin-assignment.md "D1 to the display"), [17](../../pin-assignment.md "D2 to the display"), [16](../../pin-assignment.md "D3 to the display"), [22](../../pin-assignment.md "D4 to the display"), [23](../../pin-assignment.md "D5 to the display"), [20](../../pin-assignment.md "D6 to the display") and [21](../../pin-assignment.md "D7 to the display"). 
 
-FlexIO3 is a programmable I/O block of the i.MX RT. It puts one byte on the data lines with each write, and one of its timers drives WR on pin [17](../../pin-assignment.md "WR to the display"). CS on pin [28](../../pin-assignment.md "CS to the display controller") and D/C on pin [29](../../pin-assignment.md "D/C to the display") are plain digital outputs.
+FlexIO3 is a programmable I/O block of the i.MX RT. It puts one byte on the data lines with each write, and one of its timers drives WR on pin [39](../../pin-assignment.md "WR to the display"). CS on pin [38](../../pin-assignment.md "CS to the display controller") and D/C on pin [15](../../pin-assignment.md "D/C to the display") are plain digital outputs.
 
 The driver sets the bus pins to their weakest drive and their slow slew rate. WR then rises too gently to ring, so the display takes each byte exactly once. That edge is still fast enough for FlexIO3's clock.
 
@@ -50,21 +50,21 @@ The bus cable has three housings at each end and joins its ends by signal. At th
 | GND | J-MB-DISP-A pin 1 | J-DISP-2 pin 1 |
 | D1 | J-MB-DISP-A pin 2 | J-DISP-1 pin 2 |
 | D0 | J-MB-DISP-A pin 3 | J-DISP-3 pin 3 |
-| D3 | J-MB-DISP-A pin 4 | J-DISP-1 pin 3 |
-| D2 | J-MB-DISP-A pin 5 | J-DISP-3 pin 4 |
-| WR | J-MB-DISP-A pin 6 | J-DISP-2 pin 2 |
-| Backlight | J-MB-DISP-B pin 1 | J-DISP-3 pin 2 |
-| D/C | J-MB-DISP-B pin 2 | J-DISP-3 pin 1 |
-| CS | J-MB-DISP-B pin 3 | J-DISP-2 pin 3 |
+| WR | J-MB-DISP-A pin 4 | J-DISP-2 pin 2 |
+| CS | J-MB-DISP-A pin 5 | J-DISP-2 pin 3 |
+| Backlight | J-MB-DISP-A pin 6 | J-DISP-3 pin 2 |
+| GND | J-MB-DISP-B pin 1 | J-DISP-1 pin 1 |
+| D5 | J-MB-DISP-B pin 2 | J-DISP-1 pin 4 |
+| D4 | J-MB-DISP-B pin 3 | J-DISP-3 pin 5 |
 | D7 | J-MB-DISP-B pin 4 | J-DISP-1 pin 5 |
 | D6 | J-MB-DISP-B pin 5 | J-DISP-3 pin 6 |
-| GND | J-MB-DISP-C pin 1 | J-DISP-1 pin 1 |
-| D4 | J-MB-DISP-C pin 2 | J-DISP-3 pin 5 |
-| D5 | J-MB-DISP-C pin 3 | J-DISP-1 pin 4 |
+| D/C | J-MB-DISP-C pin 1 | J-DISP-3 pin 1 |
+| D3 | J-MB-DISP-C pin 2 | J-DISP-1 pin 3 |
+| D2 | J-MB-DISP-C pin 3 | J-DISP-3 pin 4 |
 
 ### Touch
 
-The touch controller sits on `Wire2`, with SDA on pin [25](../../pin-assignment.md "SDA to the touch controller") and SCL on pin [24](../../pin-assignment.md "SCL to the touch controller"). The bus runs at the Standard-mode rate of 100 kHz.
+The touch controller sits on `Wire`, with SDA on pin [18](../../pin-assignment.md "SDA to the touch controller") and SCL on pin [19](../../pin-assignment.md "SCL to the touch controller"). The bus runs at the Standard-mode rate of 100 kHz.
 
 Between the Teensy and the module both lines pass an Adafruit 757, a converter with a BSS138 and a 10 kΩ pull-up per line on each side. Its LV side takes the Teensy's 3.3 V over a third wire of the touch cable, its HV side the board's 5 V. The Teensy's pins therefore see only the Teensy's rail. Without the Teensy's 3.3 V the transistors are off. Their body diodes block toward the Teensy, so nothing reaches a Teensy that is off. On the module R13 and R14 pull the HV side to Vin as well. The converter's GND sits on the board's GND.
 
@@ -78,9 +78,9 @@ The module takes its 5 V from the power board's [J-DISP](../power/design.md#outp
 
 ### Backlight
 
-The backlight dims under PWM from pin [5](../../pin-assignment.md "Backlight"). The module switches the backlight on with its transistor Q4 while its line Lite is high. On the module, R7 pulls Lite toward the module's 5 V and R5 toward its 3.3 V. Lite therefore sits above 3.3 V and stays apart from every Teensy pin.
+The backlight dims under PWM from pin [37](../../pin-assignment.md "Backlight"). The module switches the backlight on with its transistor Q4 while its line Lite is high. On the module, R7 pulls Lite toward the module's 5 V and R5 toward its 3.3 V. Lite therefore sits above 3.3 V and stays apart from every Teensy pin.
 
-Q1 on the display board pulls Lite to GND. Pin [5](../../pin-assignment.md "Backlight") drives Q1's base through R1 on the [Teensy motherboard](../motherboard/design.md#display). While the pin is high, Q1 saturates and the backlight is off. While the pin is low, the backlight is on. The share of each PWM period that the pin spends low sets the brightness.
+Q1 on the display board pulls Lite to GND. Pin [37](../../pin-assignment.md "Backlight") drives Q1's base through R1 on the [Teensy motherboard](../motherboard/design.md#display). While the pin is high, Q1 saturates and the backlight is off. While the pin is low, the backlight is on. The share of each PWM period that the pin spends low sets the brightness.
 
 R8 beside R1 holds the line at GND while the pin floats. The backlight is therefore on from power-up until the firmware drives the pin.
 
@@ -90,11 +90,11 @@ The PWM runs at 4 kHz, fast enough that no flicker shows. Q1 and Q4 take time to
 
 | Signal | What the pin has to be |
 |---|---|
-| D0 to D7 | Eight pins that FlexIO3 numbers in a row, since FlexIO3 puts out a byte on eight such pins at once. FlexIO3's pins 8 to 15 are such a run. No other subsystem needs them |
-| WR | A FlexIO3 pin outside that run, which one of FlexIO3's timers drives. Here FlexIO3's pin 6 |
+| D0 to D7 | Eight pins that FlexIO3 numbers in a row, since FlexIO3 puts out a byte on eight such pins at once. FlexIO3's pins 4 to 11 are such a run |
+| WR | A FlexIO3 pin outside that run, which one of FlexIO3's timers drives. Here FlexIO3's pin 13 |
 | CS, D/C | Plain digital outputs |
-| Backlight | A PWM pin. FlexPWM2.1 drives pin [5](../../pin-assignment.md "Backlight") and no other pin, which leaves its frequency free |
-| SDA, SCL | An I²C port apart from `Wire`. A touch controller that hangs with a line held low then blocks no other device. Sharing `Wire` would save the two pins |
+| Backlight | A PWM pin. FlexPWM2.3 drives pin [37](../../pin-assignment.md "Backlight"). Its other pin is a solenoid sense, an input, which leaves the frequency free |
+| SDA, SCL | An I²C port apart from `Wire2`, which the rotary sensor and the port expander use. A touch controller that hangs with a line held low then blocks no other device. Sharing `Wire2` would save the two pins |
 
 [`pin-assignment.md`](../../pin-assignment.md) lists the pins and what they cost elsewhere in the build.
 
@@ -121,7 +121,7 @@ The video rate needs the card formatted with 32 KB clusters. In its DMA mode SdF
 | 2 | QUARKZMAN FFC/FPC connector board | A3 on the display board, A4 beside the module |
 | 1 | QUARKZMAN flat flex cable, type B | from A3 to A4 |
 | 1 | onsemi BC550C, NPN transistor, TO-92 | Q1, on the display board, pulls Lite to GND |
-| 1 | 1.2 kΩ | R1, on the Teensy motherboard, from pin [5](../../pin-assignment.md "Backlight") to the backlight line |
+| 1 | 1.2 kΩ | R1, on the Teensy motherboard, from pin [37](../../pin-assignment.md "Backlight") to the backlight line |
 | 1 | 100 kΩ | R8, on the Teensy motherboard, from the backlight line to GND |
 ## Appendix: derivations
 

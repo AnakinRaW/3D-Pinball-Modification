@@ -35,14 +35,13 @@
 //
 // Run: pio test -e computer, which runs in CI as well.
 
+#include "core/pins.h"
 #include "drivers/solenoid-driver.h"
 #include "core/clock.h"
 #include "logging/logger.h"
 #include <string>
 #include <unity.h>
 
-constexpr uint8_t TRIGGER_PINS[] = {41, 40, 37, 30};   // pin-assignment.md: Solenoid trigger 1 to 4
-constexpr uint8_t SENSE_PINS[] = {36, 35, 34};         // pin-assignment.md: Solenoid sense 1 to 3
 constexpr uint8_t COILS = SolenoidDriver::COILS;
 constexpr uint8_t SENSES = SolenoidDriver::SENSES;
 constexpr uint32_t US_PER_MS = 1000;
@@ -132,9 +131,9 @@ static void startTicks(uint32_t timeUs) {
 // Sets a sense pin's level at timeUs and calls the interrupt the driver attached.
 static void edge(uint32_t timeUs, uint8_t solenoid, uint8_t level) {
     runUntil(timeUs);
-    fakePins[SENSE_PINS[solenoid]].level = level;
-    TEST_ASSERT_NOT_NULL(fakePins[SENSE_PINS[solenoid]].isr);
-    fakePins[SENSE_PINS[solenoid]].isr();
+    fakePins[pins::SOLENOID_SENSES[solenoid]].level = level;
+    TEST_ASSERT_NOT_NULL(fakePins[pins::SOLENOID_SENSES[solenoid]].isr);
+    fakePins[pins::SOLENOID_SENSES[solenoid]].isr();
 }
 
 // Gets the events published since the last call.
@@ -150,7 +149,7 @@ static void clearWrites() {
 // Gets the coil a trigger pin drives, COILS for another pin.
 static uint8_t coilOf(uint8_t pin) {
     for (uint8_t c = 0; c < COILS; ++c) {
-        if (TRIGGER_PINS[c] == pin) {
+        if (pins::SOLENOID_TRIGGERS[c] == pin) {
             return c;
         }
     }
@@ -201,7 +200,7 @@ static bool findPull(uint8_t coil, Pull& found) {
     bool on = false;
     for (size_t i = 0; i < fakeWriteCount && i < FAKE_WRITES; ++i) {
         const FakeWrite& w = fakeWrites[i];
-        if (w.pin != TRIGGER_PINS[coil]) {
+        if (w.pin != pins::SOLENOID_TRIGGERS[coil]) {
             continue;
         }
         if (w.level != LOW && !on) {
@@ -228,7 +227,7 @@ static bool anyOn() {
 
 // Checks that every trigger pin is an output driven low.
 static void checkTriggersLow() {
-    for (const uint8_t pin : TRIGGER_PINS) {
+    for (const uint8_t pin : pins::SOLENOID_TRIGGERS) {
         TEST_ASSERT_EQUAL_INT(OUTPUT, fakePins[pin].mode);
         TEST_ASSERT_EQUAL_UINT32(0, fakeOutputs[pin]);
     }
@@ -317,7 +316,7 @@ static void testTickStuck() {
 
 static void testAtStart() {
     // Contact 1 is closed at the start.
-    fakePins[SENSE_PINS[1]].level = HIGH;
+    fakePins[pins::SOLENOID_SENSES[1]].level = HIGH;
     const uint32_t t0 = T0_US + 2 * LONG_US;
     startTicks(t0);
     clearWrites();
@@ -339,11 +338,11 @@ static void testAtStart() {
     // begin() wrote each trigger pin low before anything else.
     TEST_ASSERT_TRUE(fakeWriteCount >= COILS);
     for (uint8_t c = 0; c < COILS; ++c) {
-        TEST_ASSERT_EQUAL_UINT8(TRIGGER_PINS[c], fakeWrites[2 * c].pin);
+        TEST_ASSERT_EQUAL_UINT8(pins::SOLENOID_TRIGGERS[c], fakeWrites[2 * c].pin);
         TEST_ASSERT_EQUAL_UINT8(LOW, fakeWrites[2 * c].level);
     }
     checkTriggersLow();
-    for (const uint8_t pin : SENSE_PINS) {
+    for (const uint8_t pin : pins::SOLENOID_SENSES) {
         TEST_ASSERT_EQUAL_INT(INPUT, fakePins[pin].mode);
         TEST_ASSERT_TRUE((fakePins[pin].pad & IOMUXC_PAD_HYS) != 0);
         TEST_ASSERT_EQUAL_INT(CHANGE, fakePins[pin].interruptMode);
@@ -441,7 +440,7 @@ static void testOverdue() {
     ticking = true;
     runUntil(GPT2_CNT + PERIOD_US);
     TEST_ASSERT_EQUAL_UINT8(0, coils.overdue());
-    TEST_ASSERT_EQUAL_UINT32(0, fakeOutputs[TRIGGER_PINS[2]]);
+    TEST_ASSERT_EQUAL_UINT32(0, fakeOutputs[pins::SOLENOID_TRIGGERS[2]]);
     runUntil(GPT2_CNT + LONG_US);
 }
 
@@ -452,7 +451,7 @@ static void testContactHit() {
         clearWrites();
         edge(t, s, HIGH);
         TEST_ASSERT_TRUE(coils.ballOn(s));
-        TEST_ASSERT_EQUAL_UINT32(1, fakeOutputs[TRIGGER_PINS[s]]);
+        TEST_ASSERT_EQUAL_UINT32(1, fakeOutputs[pins::SOLENOID_TRIGGERS[s]]);
         TEST_ASSERT_EQUAL_UINT32(1, taken());
         TEST_ASSERT_EQUAL_UINT16(uint16_t(DriverEventType::SOLENOID_HIT), uint16_t(out[0].type));
         TEST_ASSERT_EQUAL_UINT8(s, out[0].source);
@@ -478,7 +477,7 @@ static void testSensePull() {
     coils.arm(true);
     uint32_t t = GPT2_CNT + LONG_US;
     for (uint8_t s = 0; s < SENSES; ++s) {
-        const uint8_t pin = SENSE_PINS[s];
+        const uint8_t pin = pins::SOLENOID_SENSES[s];
         runUntil(t);
         clearWrites();
         TEST_ASSERT_TRUE(coils.pullSense(s, InputPull::UP));
@@ -486,7 +485,7 @@ static void testSensePull() {
         TEST_ASSERT_TRUE((fakePins[pin].pad & IOMUXC_PAD_HYS) != 0);
         fakePins[pin].isr();
         TEST_ASSERT_TRUE(coils.ballOn(s));
-        TEST_ASSERT_EQUAL_UINT32(1, fakeOutputs[TRIGGER_PINS[s]]);
+        TEST_ASSERT_EQUAL_UINT32(1, fakeOutputs[pins::SOLENOID_TRIGGERS[s]]);
         TEST_ASSERT_EQUAL_UINT32(1, taken());
         TEST_ASSERT_EQUAL_UINT16(uint16_t(DriverEventType::SOLENOID_HIT), uint16_t(out[0].type));
         TEST_ASSERT_EQUAL_UINT8(s, out[0].source);
@@ -679,13 +678,13 @@ static void testSecondDriver() {
     EventQueue otherQueue;
     DriverTick otherTick;
     SolenoidDriver second(otherQueue, otherTick);
-    fakePins[SENSE_PINS[0]].level = HIGH;
+    fakePins[pins::SOLENOID_SENSES[0]].level = HIGH;
     clearWrites();
     TEST_ASSERT_FALSE(second.begin());
     TEST_ASSERT_EQUAL_UINT32(0, uint32_t(fakeWriteCount));
     TEST_ASSERT_FALSE(second.begin());
     checkRefuses(second);
-    fakePins[SENSE_PINS[0]].level = LOW;
+    fakePins[pins::SOLENOID_SENSES[0]].level = LOW;
     // The first driver keeps the pins.
     pullAt(GPT2_CNT + LONG_US, 3);
 }

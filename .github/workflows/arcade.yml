@@ -12,6 +12,7 @@ on:
       - "assets/**"
       - "README.md"
       - "docs/features.md"
+      - "docs/pin-assignment.md"
       - ".github/workflows/arcade.yml"
   pull_request:
     paths:
@@ -22,6 +23,7 @@ on:
       - "assets/**"
       - "README.md"
       - "docs/features.md"
+      - "docs/pin-assignment.md"
       - ".github/workflows/arcade.yml"
 
 jobs:

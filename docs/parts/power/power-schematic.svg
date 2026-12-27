@@ -106,8 +106,8 @@
   <circle cx="1004" cy="330" r="6" fill="#c0392b"/>
   <circle cx="1004" cy="430" r="6" fill="#1a1a1a"/>
   <text x="1004" y="360" text-anchor="middle" font-size="13.5" font-weight="700" fill="#333333">J-LIGHT1</text>
-  <text x="1004" y="380" text-anchor="middle" font-size="11.5" fill="#666">ambient</text>
-  <text x="1004" y="396" text-anchor="middle" font-size="11.5" fill="#666">board</text>
+  <text x="1004" y="380" text-anchor="middle" font-size="11.5" fill="#666">lighting</text>
+  <text x="1004" y="396" text-anchor="middle" font-size="11.5" fill="#666">board 1</text>
   <line x1="1004" y1="436" x2="1004" y2="500" stroke="#1a1a1a" stroke-width="2.5" data-net="GND" data-ends="J-LIGHT1.2"/>
   <line x1="1004" y1="500" x2="836" y2="500" stroke="#1a1a1a" stroke-width="2.5" data-net="GND"/>
   <circle cx="836" cy="500" r="4" fill="#1a1a1a"/>
@@ -117,8 +117,8 @@
   <circle cx="1088" cy="330" r="6" fill="#c0392b"/>
   <circle cx="1088" cy="430" r="6" fill="#1a1a1a"/>
   <text x="1088" y="360" text-anchor="middle" font-size="13.5" font-weight="700" fill="#333333">J-LIGHT2</text>
-  <text x="1088" y="380" text-anchor="middle" font-size="11.5" fill="#666">playfield</text>
-  <text x="1088" y="396" text-anchor="middle" font-size="11.5" fill="#666">board</text>
+  <text x="1088" y="380" text-anchor="middle" font-size="11.5" fill="#666">lighting</text>
+  <text x="1088" y="396" text-anchor="middle" font-size="11.5" fill="#666">board 2</text>
   <line x1="1088" y1="436" x2="1088" y2="516" stroke="#1a1a1a" stroke-width="2.5" data-net="GND" data-ends="J-LIGHT2.2"/>
   <line x1="1088" y1="516" x2="836" y2="516" stroke="#1a1a1a" stroke-width="2.5" data-net="GND"/>
   <circle cx="836" cy="516" r="4" fill="#1a1a1a"/>

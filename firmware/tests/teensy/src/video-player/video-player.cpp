@@ -10,7 +10,7 @@
 //   sync           each flash of sync.rgb comes with its click, and the music goes on after it
 //                  (asks at the bench)
 //
-// Wiring: the Adafruit 2090 on its 8-bit bus and the touch controller on Wire2, as
+// Wiring: the Adafruit 2090 on its 8-bit bus and the touch controller on Wire, as
 // pin-assignment.md gives them, and the card. frames sends dark light frames on chain F, which has
 // no LEDs at the bench, so no LED lights. The DFR0954 with the speaker on I²S2 for sync; frames
 // runs without it, since the tap records inside the Teensy. The tests leave their files in

@@ -31,7 +31,7 @@ The servo has no feedback line, so the driver cannot tell when a move has ended.
 
 ## PWMServo
 
-The timer of pin [0](../../pin-assignment.md "Servo signal") is FlexPWM1.1. PWMServo sets it to a frame of 20 ms. Once per frame, the driver tick moves the pulse toward the target by what the speed covers in a frame. At the default, that is one degree per frame. At a slower speed, the pulse moves one degree every few frames. `moveTo()` only sets the target and returns at once.
+The timer of pin [1](../../pin-assignment.md "Servo signal") is FlexPWM1.0. PWMServo sets it to a frame of 20 ms. Once per frame, the driver tick moves the pulse toward the target by what the speed covers in a frame. At the default, that is one degree per frame. At a slower speed, the pulse moves one degree every few frames. `moveTo()` only sets the target and returns at once.
 
 `attach()` takes the SER0049's pulse range, 500 µs for 0° and 2500 µs for 180°.
 

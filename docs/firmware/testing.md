@@ -452,7 +452,7 @@ The program `break-beam` checks the [break beam driver](drivers/break-beam.md).
 
 ### I²C bus
 
-The program `i2c-bus` checks the [I²C bus](io/i2c-bus.md). The rows on `Wire` need the rotary sensor and the port expander connected, and the rows named `wire2-` need the display module's touch controller on `Wire2`.
+The program `i2c-bus` checks the [I²C bus](io/i2c-bus.md). The rows named `touch-` need the display module's touch controller on `Wire`, and the others need the rotary sensor and the port expander on `Wire2`.
 
 | Test | Runs on | Steps | Passes when |
 |---|---|---|---|
@@ -460,11 +460,11 @@ The program `i2c-bus` checks the [I²C bus](io/i2c-bus.md). The rows on `Wire` n
 | `no-answer` | Teensy | Run a transfer to an address no device answers at, then a read of the rotary sensor | The first ends with the missing answer as its error. The second works |
 | `probe` | Teensy | Run a transfer with neither part, once to the rotary sensor's address and once to an address no device answers at | The first ends without an error. The second ends with the missing answer |
 | `held-low` | bench | Hold SDA at GND with a wire for a moment while transfers run, then let go | The transfers end with an error or wait while SDA is held. Transfers work again once SDA is free |
-| `wire2-probe` | Teensy | Run a transfer with neither part on `Wire2`, once to the touch controller's address and once to an address no device answers at | The first ends without an error. The second ends with the missing answer |
-| `wire2-turns` | Teensy | Request a read of the touch controller's five touch bytes every driver tick, and a read of its first register each time the first read ends | Every request is followed by one run and one call of its done function, and no transfer ends with an error |
-| `wire2-repeat` | Teensy | Request a read three times before the bus starts it, then three times more while it runs | The read runs twice |
-| `wire2-wait-timeout` | Teensy | Block the bus's interrupt, read the touch controller's first register with `requestAndWait()`, then let the interrupt in and read it again | The first read returns `TIMED_OUT` once `WAIT_US` has passed, within a millisecond of it. The second read works |
-| `wire2-held-low` | bench | Request a read of the touch controller every driver tick, hold SCL on `Wire2` at GND with a wire for about a second, then let go | The reads end with the line held low as their error. Reads work again once SCL is free |
+| `touch-probe` | Teensy | Run a transfer with neither part on `Wire`, once to the touch controller's address and once to an address no device answers at | The first ends without an error. The second ends with the missing answer |
+| `touch-turns` | Teensy | Request a read of the touch controller's five touch bytes every driver tick, and a read of its first register each time the first read ends | Every request is followed by one run and one call of its done function, and no transfer ends with an error |
+| `touch-repeat` | Teensy | Request a read three times before the bus starts it, then three times more while it runs | The read runs twice |
+| `touch-wait-timeout` | Teensy | Block the bus's interrupt, read the touch controller's first register with `requestAndWait()`, then let the interrupt in and read it again | The first read returns `TIMED_OUT` once `WAIT_US` has passed, within a millisecond of it. The second read works |
+| `touch-held-low` | bench | Request a read of the touch controller every driver tick, hold SCL on `Wire` at GND with a wire for about a second, then let go | The reads end with the line held low as their error. Reads work again once SCL is free |
 
 ### Magnetic rotary sensor
 
@@ -642,7 +642,7 @@ The program `backlight` checks the [backlight driver](drivers/display.md#backlig
 | `levels` | computer | Set full brightness, then none, a quarter, the smallest share above none and the largest below full, then full again | Full brightness drives the pin low and none drives it high, both as a plain output. Every share between them hands the pin to its timer, high for the dark share at the nearest step of the period, and puts `analogWrite()`'s resolution back |
 | `range` | computer | Set a brightness above full | The pin and `brightness()` show what full brightness gives |
 | `screen-level` | computer | Set the screen's level at both ends of its range, in the middle, past both ends and as no number | The lowest level gives the [floor](host-screens.md#decisions) and never turns the backlight off, the highest gives full brightness, the levels between spread evenly, and a level outside the range gives its nearer end |
-| `registers` | Teensy | Begin the driver, set a quarter of full brightness, then full brightness and none | FlexPWM2.1 runs at the PWM frequency and holds channel A high for three quarters of its period, with the pin on the timer. Full brightness and none leave the pin a plain output, low and high |
+| `registers` | Teensy | Begin the driver, set a quarter of full brightness, then full brightness and none | FlexPWM2.3 runs at the PWM frequency and holds channel B high for three quarters of its period, with the pin on the timer. Full brightness and none leave the pin a plain output, low and high |
 | `dim` | bench | Fill the screen white while the pin is left alone, then step the backlight from full brightness down to dark in five steps | The screen dims at each step without flicker and is dark at the end |
 
 ### Touch
@@ -1525,7 +1525,7 @@ The program `event-injector` checks the [event injector](../../firmware/src/host
 | `no-queue` | computer | Begin the injector on an event queue that takes no further queue, then send an event | `begin()` returns false and the event answers that there is no queue |
 | `full` | computer | Send one event more than the injector's queue holds | The last answers that the queue is full, and the queue holds the others |
 | `pull` | computer | Pull two inputs up, down and off, then name an unknown input, an unknown pull and a missing pull, then let the input refuse | Each pull reaches the named input and answers `EVENT OK`. The others and the refused pull answer `EVENT FAIL` |
-| `pulls` | Teensy | On a Teensy with nothing on the drain beam's pin, the first sense line and the coils' trigger pins, send a flipper press, pull the drain beam, the sense line and an IR channel with build values up and down, then each off, then pull an IR channel without an entry | Each line answers `EVENT OK`. The press gives one `FLIPPER_BUTTON`, the beam's pull-up one `BALL_DRAINED`, the sense line's one `SOLENOID_HIT`, and the IR channel one `BALL_DETECTED` and on its pull-down one `BALL_RELEASED`. The other pulls give no event, and the channel without an entry answers `EVENT FAIL` |
+| `pulls` | Teensy | On a Teensy with nothing on the first sense line and the coils' trigger pins, send a flipper press, pull the drain beam, the sense line and an IR channel with build values up and down, then each off, then pull an IR channel without an entry | Each line answers `EVENT OK`. The press gives one `FLIPPER_BUTTON`, the beam's pull-up one `BALL_DRAINED` and its pull-down one `BALL_RELEASED`, the sense line's pull-up one `SOLENOID_HIT`, and the IR channel one `BALL_DETECTED` and on its pull-down one `BALL_RELEASED`. The other pulls give no event, and the channel without an entry answers `EVENT FAIL` |
 
 ### Live lights
 

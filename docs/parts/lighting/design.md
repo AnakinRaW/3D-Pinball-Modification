@@ -90,7 +90,7 @@ Before each frame the lighting driver dims every light until FastLED's sum of th
 
 ![Lighting board: level shifter and chain outputs](lighting-schematic.svg)
 
-The lighting runs on two identical boards. The ambient board drives chains A to C, the perimeters and the lower playfield. The playfield board drives chains D to F, the ceiling and the rest of the playfield.
+The lighting runs on two identical boards. Lighting board 1 drives chains A to C, the perimeters and the lower playfield. Lighting board 2 drives chains D to F, the ceiling and the rest of the playfield.
 
 ### Level shifting
 
@@ -150,7 +150,7 @@ The [lighting driver](../../firmware/drivers/lighting.md) sends the frames to th
 | 6 | 2.2 kΩ resistor | R1 to R3 on each board, from the Teensy pins to the buffer inputs |
 | 6 | 330 Ω resistor | R4 to R6 on each board, in the data lines at the buffer outputs |
 | 2 | 100 nF ceramic capacitor | C1 on each board, at the buffer's supply pin |
-| 2 | Rubycon 16ZLH1000MEFC8X20, 1000 µF, 16 V | C2 on each board, at J-AMBIENT-PWR and J-PLAYFIELD-PWR |
+| 2 | Rubycon 16ZLH1000MEFC8X20, 1000 µF, 16 V | C2 on each board, at J-LIGHT1-PWR and J-LIGHT2-PWR |
 
 ## Sources
 

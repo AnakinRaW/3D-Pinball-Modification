@@ -150,7 +150,7 @@ for _text, _why in [
 # pull-ups sit at or below the Teensy's rail
 _PU = ("design.md, the module's pull-ups R4 and R5, 4.7 kΩ; the module runs from VCC alone, "
        "which comes from the Teensy's 3V3")
-_WIRE = "docs/firmware/io/i2c-bus.md, Wire.begin() sets up the pins and their pull-ups"
+_WIRE = "docs/firmware/io/i2c-bus.md, Wire2.begin() sets up the pins and their pull-ups"
 # schematic.py declares the module and its cable pin by pin, and the AS5600's open-drain SDA
 # and its SCL input enter the wiring from there. A module pin takes one role, so the pull-ups
 # inside the module and inside the Teensy stay declared here, and the wiring merges them into
@@ -159,11 +159,11 @@ MODEL.schematic("schematic.py")
 MODEL.net("SDA, the pull-ups",
           pull("the module's pull-up on SDA", TEENSY_RAIL, src=_PU),
           pull("the Teensy's internal pull-up", TEENSY_RAIL, src=_WIRE),
-          teensy="SDA on Wire")
+          teensy="SDA on Wire2")
 MODEL.net("SCL, the pull-ups",
           pull("the module's pull-up on SCL", TEENSY_RAIL, src=_PU),
           pull("the Teensy's internal pull-up", TEENSY_RAIL, src=_WIRE),
-          teensy="SCL on Wire")
+          teensy="SCL on Wire2")
 
 MODEL.draws("i_dd", pool=TEENSY_RAIL)   # the module, fed from the Teensy's 3V3
 MODEL.draws(pool="driver tick")      # one read requested on every tick

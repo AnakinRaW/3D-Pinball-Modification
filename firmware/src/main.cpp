@@ -127,21 +127,23 @@ static Backlight backlight;
 static Display display;
 static Lighting lighting;
 static Lamps lamps(lighting);
-static Touch touch(io::wire2Bus, events, driverTick);
+static Touch touch(io::wireBus, events, driverTick);
 static Screen screen(display);
-static MagneticRotaryDriver rotary(io::wireBus, events, driverTick);
+static MagneticRotaryDriver rotary(io::wire2Bus, events, driverTick);
 static RotatingSeaLion seaLion;
 static Bumpers bumpers(lamps);
 static VideoPlayer videoPlayer(screen, files, sounds);
-static io::PortExpander expander(io::wireBus, driverTick);
+static io::PortExpander expander(io::wire2Bus, driverTick);
 static ToggleSwitch toggleSwitch(expander, events, driverTick);
 static FlipperButtons flipperButtons(expander, events, driverTick);
 static ServoDriver servo;
 static io::UsbCommandPort usbPort;
 static io::CommandInput commands(usbPort);
 static UsbCardLink cardLink;
+// TODO(IR board): delete with IrReader::TEENSY_ADC.
 // A build with IR_SMALL_BENCH reads up to two sensors with the Teensy's ADC, on a bench without
-// the IR board.
+// the IR board. The ADC takes two pins of the display's bus, so such a build runs without the
+// display.
 #if defined(IR_SMALL_BENCH)
 static IrPhases irPhases(IrReader::TEENSY_ADC);
 #else
@@ -495,9 +497,10 @@ static void runMainTask(void*) {
         logWarning("main", "the replay watch takes no command from the computer");
     }
 #if defined(DEBUG)
-    // A computer fakes the sensors of a Teensy without the machine around it. The break beam and
-    // the sense lines take a pull on their pin, which their interrupt sees. An IR channel reads
-    // its ball value for a pull up and its clear value for a pull down, which its thresholds take.
+    // A computer fakes the sensors of a Teensy without the machine around it. The sense
+    // lines take a pull on their pin, which their interrupt sees. The break beam and an IR channel
+    // read their ball value for a pull up and their clear value for a pull down, which their
+    // thresholds take.
     static const EventInjector::Input fakedInputs[] = {
         {"beam", [](InputPull pull) { return breakBeam.pull(pull); }},
         {"sense0", [](InputPull pull) { return solenoids.pullSense(0, pull); }},

@@ -1,4 +1,5 @@
 #include "display.h"
+#include "core/pins.h"
 #include "core/clock.h"
 #include "logging/debug-log.h"
 #include "logging/debug-trace.h"
@@ -9,13 +10,6 @@
 #include <utility>
 
 namespace {
-
-constexpr uint8_t DATA_PINS[] = {22, 23, 20, 21, 38, 39, 26, 27};   // pin-assignment.md: D0 to D7
-constexpr uint8_t WR_PIN = 17;             // pin-assignment.md: WR to the display
-constexpr uint8_t CS_PIN = 28;             // pin-assignment.md: CS to the display controller
-constexpr uint8_t DC_PIN = 29;             // pin-assignment.md: D/C to the display
-constexpr uint8_t FIRST_DATA_SIGNAL = 8;   // pin-assignment.md: D0 is FlexIO3's signal 8
-constexpr uint8_t WR_SIGNAL = 6;           // pin-assignment.md: WR is FlexIO3's signal 6
 
 /// RM IOMUXC, SW_MUX_CTL_PAD_GPIO_AD_B1: ALT9 is FlexIO3
 constexpr uint32_t MUX_FLEXIO3 = 9;
@@ -181,18 +175,18 @@ bool clockAt120() {
 
 /// Hands the bus pins to FlexIO3 with CS high, so the panel ignores what the pins do meanwhile.
 void setUpPins() {
-    pinMode(CS_PIN, OUTPUT);
-    pinMode(DC_PIN, OUTPUT);
-    digitalWriteFast(CS_PIN, HIGH);
-    digitalWriteFast(DC_PIN, HIGH);
-    *portControlRegister(CS_PIN) = PAD_WEAK;
-    *portControlRegister(DC_PIN) = PAD_WEAK;
-    for (const uint8_t pin : DATA_PINS) {
+    pinMode(pins::DISPLAY_CS, OUTPUT);
+    pinMode(pins::DISPLAY_DC, OUTPUT);
+    digitalWriteFast(pins::DISPLAY_CS, HIGH);
+    digitalWriteFast(pins::DISPLAY_DC, HIGH);
+    *portControlRegister(pins::DISPLAY_CS) = PAD_WEAK;
+    *portControlRegister(pins::DISPLAY_DC) = PAD_WEAK;
+    for (const uint8_t pin : pins::DISPLAY_DATA) {
         *portControlRegister(pin) = PAD_WEAK;
         *portConfigRegister(pin) = MUX_FLEXIO3;
     }
-    *portControlRegister(WR_PIN) = PAD_WEAK;
-    *portConfigRegister(WR_PIN) = MUX_FLEXIO3;
+    *portControlRegister(pins::DISPLAY_WR) = PAD_WEAK;
+    *portConfigRegister(pins::DISPLAY_WR) = MUX_FLEXIO3;
 }
 
 void settle() {
@@ -225,10 +219,10 @@ void configure(bool burst) {
         // RM FlexIO, SHIFTCFG: INSRC takes each shifter's input from the next one, and PWIDTH
         // shifts eight bits at a time onto D0 to D7.
         f.SHIFTCFG[i] = FLEXIO_SHIFTCFG_INSRC | FLEXIO_SHIFTCFG_PWIDTH(DATA_LINES - 1);
-        f.SHIFTCTL[i] =
-            FLEXIO_SHIFTCTL_TIMSEL(SHIFT_TIMER) | FLEXIO_SHIFTCTL_SMOD(TRANSMIT) |
-            (i == 0 ? FLEXIO_SHIFTCTL_PINCFG(PIN_OUT) | FLEXIO_SHIFTCTL_PINSEL(FIRST_DATA_SIGNAL)
-                    : 0);
+        f.SHIFTCTL[i] = FLEXIO_SHIFTCTL_TIMSEL(SHIFT_TIMER) | FLEXIO_SHIFTCTL_SMOD(TRANSMIT) |
+                        (i == 0 ? FLEXIO_SHIFTCTL_PINCFG(PIN_OUT) |
+                                      FLEXIO_SHIFTCTL_PINSEL(pins::DISPLAY_DATA_FLEXIO)
+                                : 0);
     }
     const uint32_t trigger = burst ? LAST_SHIFTER : 0;
     f.TIMCMP[SHIFT_TIMER] = burst ? BURST_COMPARE : SINGLE_COMPARE;
@@ -243,7 +237,7 @@ void configure(bool burst) {
     f.TIMCFG[WR_TIMER] = WR_TIMER_CFG;
     f.TIMCTL[WR_TIMER] = FLEXIO_TIMCTL_TRGSEL(SHIFT_TIMER << 2 | TIMER_TRIGGER) |
                          FLEXIO_TIMCTL_TRGSRC | FLEXIO_TIMCTL_PINCFG(PIN_OUT) |
-                         FLEXIO_TIMCTL_PINSEL(WR_SIGNAL) | FLEXIO_TIMCTL_PINPOL |
+                         FLEXIO_TIMCTL_PINSEL(pins::DISPLAY_WR_FLEXIO) | FLEXIO_TIMCTL_PINPOL |
                          FLEXIO_TIMCTL_TIMOD(PWM_MODE);
     f.CTRL = FLEXIO_CTRL_FLEXEN;
 }
@@ -278,10 +272,10 @@ void writeByte(uint8_t byte) {
 }
 
 void command(uint8_t cmd, const uint8_t* params = nullptr, uint8_t count = 0) {
-    digitalWriteFast(DC_PIN, LOW);
+    digitalWriteFast(pins::DISPLAY_DC, LOW);
     settle();
     writeByte(cmd);
-    digitalWriteFast(DC_PIN, HIGH);
+    digitalWriteFast(pins::DISPLAY_DC, HIGH);
     settle();
     for (uint8_t i = 0; i < count; ++i) {
         writeByte(params[i]);
@@ -289,13 +283,13 @@ void command(uint8_t cmd, const uint8_t* params = nullptr, uint8_t count = 0) {
 }
 
 void select() {
-    digitalWriteFast(CS_PIN, LOW);
+    digitalWriteFast(pins::DISPLAY_CS, LOW);
     settle();
 }
 
 void deselect() {
     settle();
-    digitalWriteFast(CS_PIN, HIGH);
+    digitalWriteFast(pins::DISPLAY_CS, HIGH);
 }
 
 /// Sets FlexIO3 up for single writes and selects the panel for a command.
@@ -309,7 +303,7 @@ void commandMode() {
 void burstMode() {
     deselect();
     configure(true);
-    digitalWriteFast(DC_PIN, HIGH);
+    digitalWriteFast(pins::DISPLAY_DC, HIGH);
     select();
 }
 

@@ -56,9 +56,9 @@ for x, ref, sub in ((4, "J-SERVO", "the servo board"), (8, "J-MAIN", "the mother
 # rail's end and its ground over row K and column 22 from the ground rail's end; J-LIGHT2 with its
 # ground over column 22 and row O, and its 5 V up from the 5 V rail in an insulated wire
 L.part("J-LIGHT1", "terminal_5mm", ["I24", "K24"], entry=(1, 0), title="J-LIGHT1",
-       sub="the ambient board")
+       sub="lighting board 1")
 L.part("J-LIGHT2", "terminal_5mm", ["M24", "O24"], entry=(1, 0), title="J-LIGHT2",
-       sub="the playfield board")
+       sub="lighting board 2")
 L.bare("K22", "O22")
 L.bare("K22", "K24")
 L.bare("O22", "O24")
