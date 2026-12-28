@@ -416,44 +416,67 @@
 <circle cx="1241.3" cy="491.8" r="4.5" fill="#ffffff"/>
 <circle cx="1274.3" cy="491.8" r="11.7" fill="#e9dcb4" stroke="#b8963a" stroke-width="1.2"/>
 <circle cx="1274.3" cy="491.8" r="4.5" fill="#ffffff"/>
-<line x1="415.8" y1="326.7" x2="1175.2" y2="326.7" stroke="#f1c40f" stroke-opacity="0.35" stroke-width="7.8" stroke-linecap="round"/>
-<line x1="911.1" y1="425.8" x2="1208.2" y2="425.8" stroke="#3cbf4e" stroke-opacity="0.35" stroke-width="7.8" stroke-linecap="round"/>
-<line x1="1208.2" y1="326.7" x2="1208.2" y2="425.8" stroke="#3cbf4e" stroke-opacity="0.35" stroke-width="7.8" stroke-linecap="round"/>
-<line x1="415.8" y1="458.8" x2="1241.3" y2="458.8" stroke="#ffffff" stroke-opacity="0.35" stroke-width="7.8" stroke-linecap="round"/>
-<line x1="1241.3" y1="326.7" x2="1241.3" y2="458.8" stroke="#ffffff" stroke-opacity="0.35" stroke-width="7.8" stroke-linecap="round"/>
-<line x1="415.8" y1="425.8" x2="415.8" y2="458.8" stroke="#ffffff" stroke-opacity="0.35" stroke-width="7.8" stroke-linecap="round"/>
+<line x1="1142.2" y1="326.7" x2="1175.2" y2="326.7" stroke="#f1c40f" stroke-opacity="0.35" stroke-width="7.8" stroke-linecap="round"/>
+<line x1="1208.2" y1="326.7" x2="1208.2" y2="359.7" stroke="#3cbf4e" stroke-opacity="0.35" stroke-width="7.8" stroke-linecap="round"/>
+<line x1="1241.3" y1="326.7" x2="1241.3" y2="359.7" stroke="#ffffff" stroke-opacity="0.35" stroke-width="7.8" stroke-linecap="round"/>
 <g opacity="0.22">
-<rect data-svgcheck="a part on the other side, faint under the copper" x="385.2" y="364.5" width="61.1" height="23.4" rx="1.5" fill="#e8f2f8" stroke="#4d4d4d" stroke-width="1" transform="rotate(90.0 415.8 376.2)"/>
-<ellipse data-svgcheck="a part on the other side, faint under the copper" cx="415.8" cy="364.5" rx="9.8" ry="4.5" fill="#9ad0ef" stroke="#4d4d4d" stroke-width="1" transform="rotate(90.0 415.8 376.2)"/>
+<rect data-svgcheck="a part on the other side, faint under the copper" x="416.3" y="459.1" width="65.0" height="34.4" rx="1.5" fill="#1a1a1a" stroke="#4d4d4d" stroke-width="1" transform="rotate(90.0 448.8 475.3)"/>
+<ellipse data-svgcheck="a part on the other side, faint under the copper" cx="448.8" cy="459.1" rx="9.8" ry="4.5" fill="#9ad0ef" stroke="#4d4d4d" stroke-width="1" transform="rotate(90.0 448.8 475.3)"/>
 </g>
-<rect x="404.1" y="345.7" width="23.4" height="61.1" rx="3" fill="#8a6d0b" fill-opacity="0.10" stroke="#8a6d0b" stroke-opacity="0.55" stroke-width="1.2" stroke-dasharray="4 3" data-svgcheck="the outline of a part on the other side, under the copper"/>
+<rect x="431.6" y="442.8" width="34.4" height="65.0" rx="3" fill="#8a6d0b" fill-opacity="0.10" stroke="#8a6d0b" stroke-opacity="0.55" stroke-width="1.2" stroke-dasharray="4 3" data-svgcheck="the outline of a part on the other side, under the copper"/>
 <g opacity="0.22">
-<rect data-svgcheck="a part on the other side, faint under the copper" x="878.6" y="360.0" width="65.0" height="34.4" rx="1.5" fill="#1a1a1a" stroke="#4d4d4d" stroke-width="1" transform="rotate(-90.0 911.1 376.2)"/>
-<ellipse data-svgcheck="a part on the other side, faint under the copper" cx="911.1" cy="360.0" rx="9.8" ry="4.5" fill="#9ad0ef" stroke="#4d4d4d" stroke-width="1" transform="rotate(-90.0 911.1 376.2)"/>
+<rect data-svgcheck="a part on the other side, faint under the copper" x="946.5" y="463.6" width="61.1" height="23.4" rx="1.5" fill="#e8f2f8" stroke="#4d4d4d" stroke-width="1" transform="rotate(90.0 977.1 475.3)"/>
+<ellipse data-svgcheck="a part on the other side, faint under the copper" cx="977.1" cy="487.0" rx="9.8" ry="4.5" fill="#9ad0ef" stroke="#4d4d4d" stroke-width="1" transform="rotate(90.0 977.1 475.3)"/>
 </g>
-<rect x="893.8" y="343.7" width="34.5" height="65.0" rx="3" fill="#8a6d0b" fill-opacity="0.10" stroke="#8a6d0b" stroke-opacity="0.55" stroke-width="1.2" stroke-dasharray="4 3" data-svgcheck="the outline of a part on the other side, under the copper"/>
-<rect x="391.4" y="334.1" width="48.6" height="18.2" rx="9.1" fill="#d5d9de" stroke="#9aa0a8" stroke-width="1" transform="rotate(-90.0 415.8 343.2)"/>
-<rect x="391.4" y="400.2" width="48.6" height="18.2" rx="9.1" fill="#d5d9de" stroke="#9aa0a8" stroke-width="1" transform="rotate(90.0 415.8 409.3)"/>
-<rect x="886.7" y="334.1" width="48.6" height="18.2" rx="9.1" fill="#d5d9de" stroke="#9aa0a8" stroke-width="1" transform="rotate(-90.0 911.1 343.2)"/>
-<rect x="886.7" y="400.2" width="48.6" height="18.2" rx="9.1" fill="#d5d9de" stroke="#9aa0a8" stroke-width="1" transform="rotate(90.0 911.1 409.3)"/>
+<rect x="965.4" y="444.8" width="23.4" height="61.1" rx="3" fill="#8a6d0b" fill-opacity="0.10" stroke="#8a6d0b" stroke-opacity="0.55" stroke-width="1.2" stroke-dasharray="4 3" data-svgcheck="the outline of a part on the other side, under the copper"/>
+<line x1="911.1" y1="458.8" x2="977.1" y2="458.8" stroke="#f1c40f" stroke-opacity="0.45" stroke-width="19.5" stroke-linecap="round"/>
+<line x1="911.1" y1="458.8" x2="977.1" y2="458.8" stroke="#8a8f96" stroke-width="9.8" stroke-linecap="round"/>
+<line x1="911.1" y1="458.8" x2="977.1" y2="458.8" stroke="#c9ccd1" stroke-width="5.9" stroke-linecap="round"/>
+<line x1="911.1" y1="458.8" x2="911.1" y2="491.8" stroke="#f1c40f" stroke-opacity="0.45" stroke-width="19.5" stroke-linecap="round"/>
+<line x1="911.1" y1="458.8" x2="911.1" y2="491.8" stroke="#8a8f96" stroke-width="9.8" stroke-linecap="round"/>
+<line x1="911.1" y1="458.8" x2="911.1" y2="491.8" stroke="#c9ccd1" stroke-width="5.9" stroke-linecap="round"/>
+<line x1="415.8" y1="491.8" x2="911.1" y2="491.8" stroke="#f1c40f" stroke-opacity="0.45" stroke-width="19.5" stroke-linecap="round"/>
+<line x1="415.8" y1="491.8" x2="911.1" y2="491.8" stroke="#8a8f96" stroke-width="9.8" stroke-linecap="round"/>
+<line x1="415.8" y1="491.8" x2="911.1" y2="491.8" stroke="#c9ccd1" stroke-width="5.9" stroke-linecap="round"/>
+<line x1="415.8" y1="326.7" x2="415.8" y2="491.8" stroke="#f1c40f" stroke-opacity="0.45" stroke-width="19.5" stroke-linecap="round"/>
+<line x1="415.8" y1="326.7" x2="415.8" y2="491.8" stroke="#8a8f96" stroke-width="9.8" stroke-linecap="round"/>
+<line x1="415.8" y1="326.7" x2="415.8" y2="491.8" stroke="#c9ccd1" stroke-width="5.9" stroke-linecap="round"/>
+<line x1="415.8" y1="326.7" x2="1142.2" y2="326.7" stroke="#f1c40f" stroke-opacity="0.45" stroke-width="19.5" stroke-linecap="round"/>
+<line x1="415.8" y1="326.7" x2="1142.2" y2="326.7" stroke="#8a8f96" stroke-width="9.8" stroke-linecap="round"/>
+<line x1="415.8" y1="326.7" x2="1142.2" y2="326.7" stroke="#c9ccd1" stroke-width="5.9" stroke-linecap="round"/>
+<line x1="448.8" y1="392.8" x2="448.8" y2="458.8" stroke="#3cbf4e" stroke-opacity="0.45" stroke-width="19.5" stroke-linecap="round"/>
+<line x1="448.8" y1="392.8" x2="448.8" y2="458.8" stroke="#8a8f96" stroke-width="9.8" stroke-linecap="round"/>
+<line x1="448.8" y1="392.8" x2="448.8" y2="458.8" stroke="#c9ccd1" stroke-width="5.9" stroke-linecap="round"/>
+<line x1="448.8" y1="392.8" x2="1208.2" y2="392.8" stroke="#3cbf4e" stroke-opacity="0.45" stroke-width="19.5" stroke-linecap="round"/>
+<line x1="448.8" y1="392.8" x2="1208.2" y2="392.8" stroke="#8a8f96" stroke-width="9.8" stroke-linecap="round"/>
+<line x1="448.8" y1="392.8" x2="1208.2" y2="392.8" stroke="#c9ccd1" stroke-width="5.9" stroke-linecap="round"/>
+<line x1="1208.2" y1="359.7" x2="1208.2" y2="392.8" stroke="#3cbf4e" stroke-opacity="0.45" stroke-width="19.5" stroke-linecap="round"/>
+<line x1="1208.2" y1="359.7" x2="1208.2" y2="392.8" stroke="#8a8f96" stroke-width="9.8" stroke-linecap="round"/>
+<line x1="1208.2" y1="359.7" x2="1208.2" y2="392.8" stroke="#c9ccd1" stroke-width="5.9" stroke-linecap="round"/>
+<line x1="977.1" y1="491.8" x2="1241.3" y2="491.8" stroke="#ffffff" stroke-opacity="0.45" stroke-width="19.5" stroke-linecap="round"/>
+<line x1="977.1" y1="491.8" x2="1241.3" y2="491.8" stroke="#8a8f96" stroke-width="9.8" stroke-linecap="round"/>
+<line x1="977.1" y1="491.8" x2="1241.3" y2="491.8" stroke="#c9ccd1" stroke-width="5.9" stroke-linecap="round"/>
+<line x1="1241.3" y1="359.7" x2="1241.3" y2="491.8" stroke="#ffffff" stroke-opacity="0.45" stroke-width="19.5" stroke-linecap="round"/>
+<line x1="1241.3" y1="359.7" x2="1241.3" y2="491.8" stroke="#8a8f96" stroke-width="9.8" stroke-linecap="round"/>
+<line x1="1241.3" y1="359.7" x2="1241.3" y2="491.8" stroke="#c9ccd1" stroke-width="5.9" stroke-linecap="round"/>
 <line x1="1175.2" y1="326.7" x2="1175.2" y2="230.6" stroke="#d9b54a" stroke-width="8.3"/>
 <line x1="1208.2" y1="326.7" x2="1208.2" y2="230.6" stroke="#d9b54a" stroke-width="8.3"/>
 <line x1="1241.3" y1="326.7" x2="1241.3" y2="230.6" stroke="#d9b54a" stroke-width="8.3"/>
 <rect x="1158.7" y="309.2" width="99.1" height="35.1" rx="2" fill="#1a1a1a" stroke="#4d4d4d" stroke-width="1"/>
-<circle cx="415.8" cy="359.7" r="10.4" fill="#d5d9de" stroke="#f1c40f" stroke-width="2.2"/>
-<circle cx="415.8" cy="392.8" r="10.4" fill="#d5d9de" stroke="#808080" stroke-width="2.2"/>
-<circle cx="911.1" cy="392.8" r="10.4" fill="#d5d9de" stroke="#3cbf4e" stroke-width="2.2"/>
-<circle cx="911.1" cy="359.7" r="10.4" fill="#d5d9de" stroke="#f1c40f" stroke-width="2.2"/>
+<circle cx="448.8" cy="458.8" r="10.4" fill="#d5d9de" stroke="#3cbf4e" stroke-width="2.2"/>
+<circle cx="448.8" cy="491.8" r="10.4" fill="#d5d9de" stroke="#f1c40f" stroke-width="2.2"/>
+<circle cx="977.1" cy="458.8" r="10.4" fill="#d5d9de" stroke="#f1c40f" stroke-width="2.2"/>
+<circle cx="977.1" cy="491.8" r="10.4" fill="#d5d9de" stroke="#808080" stroke-width="2.2"/>
 <rect x="1163.5" y="320.8" width="23.4" height="11.8" rx="2" fill="#ffffff"/>
 <text x="1175.2" y="330.1" text-anchor="middle" font-size="9.5" font-weight="700" fill="#8a6d0b" stroke="#ffffff" stroke-width="3.4" paint-order="stroke">3V3</text>
 <rect x="1196.0" y="322.1" width="24.4" height="9.3" rx="2" fill="#ffffff"/>
 <text x="1208.2" y="329.4" text-anchor="middle" font-size="7.5" font-weight="700" fill="#1f7a33" stroke="#ffffff" stroke-width="3.4" paint-order="stroke">CH10</text>
 <rect x="1229.1" y="323.0" width="24.4" height="7.4" rx="2" fill="#ffffff"/>
 <text x="1241.3" y="328.9" text-anchor="middle" font-size="6" font-weight="700" fill="#4d4d4d" stroke="#ffffff" stroke-width="3.4" paint-order="stroke">LED10</text>
-<text x="432.3" y="363.1" text-anchor="middle" font-size="9.5" font-weight="700" fill="#1a1a1a" stroke="#ffffff" stroke-width="2.6" paint-order="stroke">A</text>
-<text x="432.3" y="396.1" text-anchor="middle" font-size="9.5" font-weight="700" fill="#1a1a1a" stroke="#ffffff" stroke-width="2.6" paint-order="stroke">K</text>
-<text x="894.5" y="396.1" text-anchor="middle" font-size="9.5" font-weight="700" fill="#1a1a1a" stroke="#ffffff" stroke-width="2.6" paint-order="stroke">E</text>
-<text x="894.5" y="363.1" text-anchor="middle" font-size="9.5" font-weight="700" fill="#1a1a1a" stroke="#ffffff" stroke-width="2.6" paint-order="stroke">C</text>
+<text x="465.3" y="462.1" text-anchor="middle" font-size="9.5" font-weight="700" fill="#1a1a1a" stroke="#ffffff" stroke-width="2.6" paint-order="stroke">E</text>
+<text x="448.8" y="511.7" text-anchor="middle" font-size="9.5" font-weight="700" fill="#1a1a1a" stroke="#ffffff" stroke-width="2.6" paint-order="stroke">C</text>
+<text x="993.6" y="462.1" text-anchor="middle" font-size="9.5" font-weight="700" fill="#1a1a1a" stroke="#ffffff" stroke-width="2.6" paint-order="stroke">A</text>
+<text x="960.6" y="495.1" text-anchor="middle" font-size="9.5" font-weight="700" fill="#1a1a1a" stroke="#ffffff" stroke-width="2.6" paint-order="stroke">K</text>
 <text x="1175.2" y="212.6" text-anchor="start" font-size="11" font-weight="700" fill="#8a6d0b" transform="rotate(-90.0 1175.2 208.6)">1  3V3</text>
 <text x="1208.2" y="212.6" text-anchor="start" font-size="11" font-weight="700" fill="#1f7a33" transform="rotate(-90.0 1208.2 208.6)">2  CH10</text>
 <text x="1241.3" y="212.6" text-anchor="start" font-size="11" font-weight="700" fill="#4d4d4d" transform="rotate(-90.0 1241.3 208.6)">3  LED10</text>
@@ -880,40 +903,27 @@
 <rect data-svgcheck="a part on the other side, faint under the copper" x="1158.7" y="1052.5" width="99.1" height="35.1" rx="2" fill="#1a1a1a" stroke="#4d4d4d" stroke-width="1"/>
 </g>
 <rect x="1158.7" y="1052.5" width="99.1" height="35.1" rx="3" fill="#8a6d0b" fill-opacity="0.10" stroke="#8a6d0b" stroke-opacity="0.55" stroke-width="1.2" stroke-dasharray="4 3" data-svgcheck="the outline of a part on the other side, under the copper"/>
-<line x1="415.8" y1="1070.1" x2="1175.2" y2="1070.1" stroke="#f1c40f" stroke-opacity="0.45" stroke-width="19.5" stroke-linecap="round"/>
-<line x1="415.8" y1="1070.1" x2="1175.2" y2="1070.1" stroke="#8a8f96" stroke-width="9.8" stroke-linecap="round"/>
-<line x1="415.8" y1="1070.1" x2="1175.2" y2="1070.1" stroke="#c9ccd1" stroke-width="5.9" stroke-linecap="round"/>
-<line x1="911.1" y1="971.0" x2="1208.2" y2="971.0" stroke="#3cbf4e" stroke-opacity="0.45" stroke-width="19.5" stroke-linecap="round"/>
-<line x1="911.1" y1="971.0" x2="1208.2" y2="971.0" stroke="#8a8f96" stroke-width="9.8" stroke-linecap="round"/>
-<line x1="911.1" y1="971.0" x2="1208.2" y2="971.0" stroke="#c9ccd1" stroke-width="5.9" stroke-linecap="round"/>
-<line x1="1208.2" y1="1070.1" x2="1208.2" y2="971.0" stroke="#3cbf4e" stroke-opacity="0.45" stroke-width="19.5" stroke-linecap="round"/>
-<line x1="1208.2" y1="1070.1" x2="1208.2" y2="971.0" stroke="#8a8f96" stroke-width="9.8" stroke-linecap="round"/>
-<line x1="1208.2" y1="1070.1" x2="1208.2" y2="971.0" stroke="#c9ccd1" stroke-width="5.9" stroke-linecap="round"/>
-<line x1="415.8" y1="938.0" x2="1241.3" y2="938.0" stroke="#ffffff" stroke-opacity="0.45" stroke-width="19.5" stroke-linecap="round"/>
-<line x1="415.8" y1="938.0" x2="1241.3" y2="938.0" stroke="#8a8f96" stroke-width="9.8" stroke-linecap="round"/>
-<line x1="415.8" y1="938.0" x2="1241.3" y2="938.0" stroke="#c9ccd1" stroke-width="5.9" stroke-linecap="round"/>
-<line x1="1241.3" y1="1070.1" x2="1241.3" y2="938.0" stroke="#ffffff" stroke-opacity="0.45" stroke-width="19.5" stroke-linecap="round"/>
-<line x1="1241.3" y1="1070.1" x2="1241.3" y2="938.0" stroke="#8a8f96" stroke-width="9.8" stroke-linecap="round"/>
-<line x1="1241.3" y1="1070.1" x2="1241.3" y2="938.0" stroke="#c9ccd1" stroke-width="5.9" stroke-linecap="round"/>
-<rect x="391.4" y="945.4" width="48.6" height="18.2" rx="9.1" fill="#d5d9de" stroke="#9aa0a8" stroke-width="1" transform="rotate(-90.0 415.8 954.5)"/>
-<rect x="385.2" y="1008.8" width="61.1" height="23.4" rx="1.5" fill="#e8f2f8" stroke="#4d4d4d" stroke-width="1" transform="rotate(-90.0 415.8 1020.5)"/>
-<ellipse cx="415.8" cy="1032.2" rx="9.8" ry="4.5" fill="#9ad0ef" stroke="#4d4d4d" stroke-width="1" transform="rotate(-90.0 415.8 1020.5)"/>
-<rect x="878.6" y="1002.3" width="65.0" height="34.4" rx="1.5" fill="#1a1a1a" stroke="#4d4d4d" stroke-width="1" transform="rotate(90.0 911.1 1020.5)"/>
-<ellipse cx="911.1" cy="1036.8" rx="9.8" ry="4.5" fill="#9ad0ef" stroke="#4d4d4d" stroke-width="1" transform="rotate(90.0 911.1 1020.5)"/>
+<rect x="1134.4" y="1061.0" width="48.6" height="18.2" rx="9.1" fill="#d5d9de" stroke="#9aa0a8" stroke-width="1" transform="rotate(0.0 1158.7 1070.1)"/>
+<rect x="1183.9" y="1044.4" width="48.6" height="18.2" rx="9.1" fill="#d5d9de" stroke="#9aa0a8" stroke-width="1" transform="rotate(-90.0 1208.2 1053.5)"/>
+<rect x="1216.9" y="1044.4" width="48.6" height="18.2" rx="9.1" fill="#d5d9de" stroke="#9aa0a8" stroke-width="1" transform="rotate(-90.0 1241.3 1053.5)"/>
+<rect x="416.3" y="903.3" width="65.0" height="34.4" rx="1.5" fill="#1a1a1a" stroke="#4d4d4d" stroke-width="1" transform="rotate(-90.0 448.8 921.5)"/>
+<ellipse cx="448.8" cy="937.7" rx="9.8" ry="4.5" fill="#9ad0ef" stroke="#4d4d4d" stroke-width="1" transform="rotate(-90.0 448.8 921.5)"/>
+<rect x="946.5" y="909.8" width="61.1" height="23.4" rx="1.5" fill="#e8f2f8" stroke="#4d4d4d" stroke-width="1" transform="rotate(-90.0 977.1 921.5)"/>
+<ellipse cx="977.1" cy="909.8" rx="9.8" ry="4.5" fill="#9ad0ef" stroke="#4d4d4d" stroke-width="1" transform="rotate(-90.0 977.1 921.5)"/>
 <circle cx="1175.2" cy="1070.1" r="10.4" fill="#d5d9de" stroke="#f1c40f" stroke-width="2.2"/>
 <circle cx="1208.2" cy="1070.1" r="10.4" fill="#d5d9de" stroke="#3cbf4e" stroke-width="2.2"/>
 <circle cx="1241.3" cy="1070.1" r="10.4" fill="#d5d9de" stroke="#808080" stroke-width="2.2"/>
 <text x="1175.2" y="1073.5" text-anchor="middle" font-size="9.5" font-weight="700" fill="#8a6d0b" stroke="#ffffff" stroke-width="3.4" paint-order="stroke" data-svgcheck="a pin's signal in its joint, wider than the tin that leaves it">3V3</text>
 <text x="1208.2" y="1072.8" text-anchor="middle" font-size="7.5" font-weight="700" fill="#1f7a33" stroke="#ffffff" stroke-width="3.4" paint-order="stroke" data-svgcheck="a pin's signal in its joint, wider than the tin that leaves it">CH10</text>
 <text x="1241.3" y="1072.2" text-anchor="middle" font-size="6" font-weight="700" fill="#4d4d4d" stroke="#ffffff" stroke-width="3.4" paint-order="stroke" data-svgcheck="a pin's signal in its joint, wider than the tin that leaves it">LED10</text>
-<rect x="406.2" y="1012.6" width="19.0" height="15.9" rx="3" fill="#ffffff" fill-opacity="0.92" stroke="#6b6b6b" stroke-width="0.8"/>
-<text x="415.8" y="1023.9" text-anchor="middle" font-size="9.5" font-weight="700" fill="#1a1a1a">D3</text>
-<rect x="901.5" y="1012.6" width="19.0" height="15.9" rx="3" fill="#ffffff" fill-opacity="0.92" stroke="#6b6b6b" stroke-width="0.8"/>
-<text x="911.1" y="1023.9" text-anchor="middle" font-size="9.5" font-weight="700" fill="#1a1a1a">Q1</text>
-<text x="432.3" y="1040.4" text-anchor="middle" font-size="9.5" font-weight="700" fill="#1a1a1a" stroke="#ffffff" stroke-width="2.6" paint-order="stroke">A</text>
-<text x="432.3" y="1007.3" text-anchor="middle" font-size="9.5" font-weight="700" fill="#1a1a1a" stroke="#ffffff" stroke-width="2.6" paint-order="stroke">K</text>
-<text x="894.5" y="1007.3" text-anchor="middle" font-size="9.5" font-weight="700" fill="#1a1a1a" stroke="#ffffff" stroke-width="2.6" paint-order="stroke">E</text>
-<text x="894.5" y="1040.4" text-anchor="middle" font-size="9.5" font-weight="700" fill="#1a1a1a" stroke="#ffffff" stroke-width="2.6" paint-order="stroke">C</text>
+<rect x="439.3" y="913.5" width="19.0" height="15.9" rx="3" fill="#ffffff" fill-opacity="0.92" stroke="#6b6b6b" stroke-width="0.8"/>
+<text x="448.8" y="924.9" text-anchor="middle" font-size="9.5" font-weight="700" fill="#1a1a1a">Q1</text>
+<rect x="967.6" y="913.5" width="19.0" height="15.9" rx="3" fill="#ffffff" fill-opacity="0.92" stroke="#6b6b6b" stroke-width="0.8"/>
+<text x="977.1" y="924.9" text-anchor="middle" font-size="9.5" font-weight="700" fill="#1a1a1a">D3</text>
+<text x="465.3" y="941.3" text-anchor="middle" font-size="9.5" font-weight="700" fill="#1a1a1a" stroke="#ffffff" stroke-width="2.6" paint-order="stroke">E</text>
+<text x="465.3" y="908.3" text-anchor="middle" font-size="9.5" font-weight="700" fill="#1a1a1a" stroke="#ffffff" stroke-width="2.6" paint-order="stroke">C</text>
+<text x="993.6" y="941.3" text-anchor="middle" font-size="9.5" font-weight="700" fill="#1a1a1a" stroke="#ffffff" stroke-width="2.6" paint-order="stroke">A</text>
+<text x="993.6" y="908.3" text-anchor="middle" font-size="9.5" font-weight="700" fill="#1a1a1a" stroke="#ffffff" stroke-width="2.6" paint-order="stroke">K</text>
 <text x="1175.2" y="1194.1" text-anchor="end" font-size="11" font-weight="700" fill="#8a6d0b" transform="rotate(-90.0 1175.2 1190.1)">1  3V3</text>
 <text x="1208.2" y="1194.1" text-anchor="end" font-size="11" font-weight="700" fill="#1f7a33" transform="rotate(-90.0 1208.2 1190.1)">2  CH10</text>
 <text x="1241.3" y="1194.1" text-anchor="end" font-size="11" font-weight="700" fill="#4d4d4d" transform="rotate(-90.0 1241.3 1190.1)">3  LED10</text>

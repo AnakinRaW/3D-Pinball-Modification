@@ -226,8 +226,10 @@ PARTS.update({
         kind="side_led", body_l=(5.72, 5.97), body_w=(4.45, 4.70), body_t=(1.55, 1.80),
         lens_d=1.5, lens_from_top=1.22, pitch=2.54, lead_w=(0.5, 0.75), color="#e8f2f8",
         pins=("A", "K"),
-        pin_note="the cathode is the shorter lead; the lens looks across the line through the two "
-                 "leads, sideways off the board",
+        left="K",
+        pin_note="facing the lens with the leads down, the cathode is left and the anode right; the "
+                 "cathode is the shorter lead; the lens looks across the line through the two leads, "
+                 "sideways off the board",
         source="AM4457F3C-Kingbright.pdf (DSAQ0403 V.3A), page 1 Package dimensions, general "
                "tolerance 0.25; water clear"),
     "tekt5400s": dict(
@@ -235,7 +237,7 @@ PARTS.update({
         roles_source="TEKT5400S-Vishay.pdf, page 1: a phototransistor's collector only sinks current, an open drain",
         kind="side_led", body_l=(4.9, 5.0), body_w=(4.9, 5.0), body_t=(2.5, 2.65),
         lens_d=1.5, lens_from_top=1.8, lead_offset_to_lens=1.4, pitch=2.54, lead_w=(0.45, 0.55),
-        color="#1a1a1a", pins=("E", "C"),
+        color="#1a1a1a", pins=("E", "C"), left="E",
         pin_note="facing the lens with the leads down, E is left and C right; no polarity mark",
         source="TEKT5400S-Vishay.pdf (doc 81569 rev 1.6), page 4 Package dimensions 6.544-5347.01-4;"
                " body color from the page 1 photo"),

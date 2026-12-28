@@ -47,6 +47,7 @@ The checker reports each as an error.
 | S13 | A screw terminal sits in the outermost holes, its pin row parallel to the edge, the wire openings facing off the board |
 | H20 | Every XH header has pin 1 on the same side of its latch: seen from above with the latch at the bottom, pin 1 is on the left. One cable then fits every header of a kind the same way round. An XH header that carries GND carries it on pin 1. A screw terminal seen from above with its wire openings at the bottom has pin 1 on the right, so a supply's GND is on the left at every connector. Every housing numbers its pins in order along its row, the pieces of a header one by one. A connector of a board built before this order held names why in `reversed`, and the check lists it as a note |
 | H21 | No connector sits under a daughter board, since its plug goes in from above |
+| H22 | A side-looking sensor's lens faces the way its leads allow. The inventory's `left` names the lead on the left, seen facing the lens with the leads down |
 
 ## House style
 
@@ -62,7 +63,7 @@ The checker reports each as a note where the layout leaves it.
 | S6 | Repeated channels are built alike, shifted or mirrored |
 | S7 | The signal runs from the input side to the load side |
 | S8 | Insulated wire is first choice where it is clearer, in the net's color of `docs/connectors.md`; bare wire for straight runs on the bottom; tin for one step. An insulated wire bends where its way turns and runs to its end, rather than handing over to bare copper on the way. It starts on the side it leaves toward, never running back over the lead it serves. Wires that run the same way lie in parallel rows and do not cross |
-| S9 | All copper runs on the bottom, insulated wires included, so the board never switches sides; the top carries only a link where the bottom has no room |
+| S9 | All copper runs on the bottom, insulated wires included, so the board never switches sides; the top carries only a link where the bottom has no room. A board whose sensors are soldered from below has its copper on the top, straight on the sensors' joints. Only a header there takes a step of tin on the bottom, from each pin to the hole its wire comes through |
 | S10 | GND and the supply run as rails along an edge, on free edge pads where there are some |
 | S11 | Coil and motor current runs on short paths apart from the signals |
 | S12 | A connector sits at the edge where it can; a straight Dupont header may sit inside when the edge costs a much harder layout. Every cable leaves away from the board. The outputs of one connector stay together at one end |
