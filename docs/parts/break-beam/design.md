@@ -12,7 +12,7 @@ A carrier board above the drain holds the emitter D3 and the receiver Q1. It is 
 
 The receiver sits between the IR board's rail and the channel node, which R26 with 4.7 kΩ pulls to ground. A clear beam lifts the node. A ball in the beam lets it fall to ground. The reading therefore runs opposite to the reflective channels, where a ball raises it.
 
-The weakest receiver lifts the clear beam's reading by 46 steps at least. The IR channels accept a ball signal down to 11 steps. With the beam dark, the receiver's leakage leaves 0.15 steps at most.
+The weakest receiver lifts the clear beam's reading by 47 steps at least. The IR channels accept a ball signal down to 11 steps. With the beam dark, the receiver's leakage leaves 0.15 steps at most.
 
 ### Supply
 
@@ -47,11 +47,11 @@ The carrier board lies across the stock machine's niches on either side of the d
 
 ```
 EMITTER   the IR board's rail with the bus on,
-          at least                                 3.157 V
+          at least                                 3.158 V
           the emitter's forward voltage at 20 mA,
           at most                                  1.6 V
           the drop across the LED switch at the
-          full bus                                 25 mV
+          full bus                                 22 mV
           across R10, at least                   = 1.53 V
           R10                                      220 Ω
           its tolerance                            5 %
@@ -93,9 +93,9 @@ LIT       the emitter's intensity at 20 mA, at
 READING   R26, the channel's pull-down             4.7 kΩ
           R26 at its least                       = 4.465 kΩ
           what the light current lifts the node
-          by, at least                           = 0.154 V
+          by, at least                           = 0.155 V
           one converter step, at most              3.304 mV
-          the clear beam's reading, at least     = 46 steps
+          the clear beam's reading, at least     = 47 steps
           the receiver's dark current, at most     100 nA
           R26 at its most                        = 4.935 kΩ
           what it drops across R26, at most      = 0.5 mV
@@ -121,4 +121,4 @@ BALL      the steel ball                           9 mm
 
 - [`datasheets/AM4457F3C-Kingbright.pdf`](../../datasheets/AM4457F3C-Kingbright.pdf), DSAQ0403 Rev. V.3A: the forward voltage and the radiant intensity at 20 mA, the intensity's rise with the current, the ratings and the derating curve
 - [`datasheets/TEKT5400S-Vishay.pdf`](../../datasheets/TEKT5400S-Vishay.pdf), 81569 Rev. 1.6: the light current and its curves, the dark current, the spectral sensitivity and the daylight filter
-- [`parts/ir-reflective/design.md`](../ir-reflective/design.md): the IR board's rail, R10, R26, the converter's step, the phase, the LED switch's drop, the resistor kit's rating, the ball, the fastest ball and the ambient the build assumes
+- [the IR design](../ir-reflective/design.md) and its [`figures.py`](../../../model/parts/ir-reflective/figures.py): the IR board's rail, R10, R26, the converter's step, the phase, the LED switch's drop, the resistor kit's rating, the ball, the fastest ball and the ambient the build assumes

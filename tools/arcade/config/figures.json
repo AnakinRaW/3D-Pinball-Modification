@@ -36,7 +36,7 @@
     "file": "model/parts/lighting/figures.py"
   },
   "i_budget_6a": {
-    "value": 2900.0,
+    "value": 2930.0,
     "unit": "mA",
     "model": "lighting",
     "file": "model/parts/lighting/figures.py"
@@ -78,7 +78,7 @@
     "file": "model/parts/power/figures.py"
   },
   "i_ir_in": {
-    "value": 244.152852,
+    "value": 217.626339,
     "unit": "mA",
     "model": "power",
     "file": "model/parts/power/figures.py"
@@ -90,7 +90,7 @@
     "file": "model/parts/power/figures.py"
   },
   "i_permanent": {
-    "value": 928.307652,
+    "value": 901.781139,
     "unit": "mA",
     "model": "power",
     "file": "model/parts/power/figures.py"
@@ -144,19 +144,19 @@
     "file": "model/parts/solenoid/figures.py"
   },
   "i_most_3a": {
-    "value": 5094.759265,
+    "value": 5068.232752,
     "unit": "mA",
     "model": "power",
     "file": "model/parts/power/figures.py"
   },
   "i_most_6a": {
-    "value": 5994.759265,
+    "value": 5998.232752,
     "unit": "mA",
     "model": "power",
     "file": "model/parts/power/figures.py"
   },
   "i_over_3a": {
-    "value": 2094.759265,
+    "value": 2068.232752,
     "unit": "mA",
     "model": "power",
     "file": "model/parts/power/figures.py"

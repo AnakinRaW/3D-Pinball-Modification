@@ -38,7 +38,7 @@ constexpr ambient::LedDraw LED = {28, 31, 31};
 constexpr uint32_t DARK_MW = 3;
 constexpr uint32_t VOLTS = 5;
 constexpr uint32_t CAP_3A_MA = 2000;
-constexpr uint32_t CAP_6A_MA = 2900;
+constexpr uint32_t CAP_6A_MA = 2930;
 constexpr uint8_t WHITE_LIMIT_3A = 255;
 constexpr uint8_t WHITE_LIMIT_6A = 128;
 struct Supply {

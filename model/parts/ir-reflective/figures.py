@@ -5,7 +5,8 @@ MODEL = Model.at(__file__, "ir-reflective",
                  drawings=["ir-board-schematic.svg", "isolator-board-schematic.svg", "pulsed-schematic.svg",
                            "continuous-schematic.svg", "ir-board.svg",
                            "ir-board-upright-spaced.svg", "isolator-board.svg",
-                           "qre-pair-board.svg"],
+                           "inlane-right.svg", "inlane-left.svg",
+                           "upper-sensors.svg"],
                  documents=["../../firmware/drivers/ir-sensing.md"])
 fig, ds, gr, msr, asm, dec = MODEL.declarers()
 MODEL.ignores("bench-measurement.de.md", "the bench record the measured inputs cite, which the "
@@ -13,8 +14,7 @@ MODEL.ignores("bench-measurement.de.md", "the bench record the measured inputs c
 
 
 def _to_printed(q, unit, decimals):
-    """A quantity as the appendix prints it, so a chain of stated figures adds
-    up the way the document does."""
+    """A quantity at the given number of decimals, as the voltages it is taken from are read."""
     return Q.of(round(q.to(unit), decimals), unit)
 
 
@@ -27,22 +27,16 @@ IRL = "IRL540N-Infineon.pdf"
 REG = "ISL85415-Renesas.pdf"
 POLOLU = "D24V5Fx-Pololu-schematic.pdf"
 
-# the appendix sections, as the parser reads their bold leads
-BASE = "Base quantities"
-IFIXED = "I_fixed, the board's draw beside the emitters and the channel nodes"
-DISS = "Dissipation, one line per part"
-R220 = "220 Ω, LED series resistor"
-DROOP = "Phase-start droop"
-CONST = "Nothing scales the dark reading"
-CONV = "The converter, what the part has to do"
-ACQ = "Acquisition, and why no capacitor sits at a converter input"
-READ = "The read block and the phase"
-GATE = "2.2 kΩ, gate resistor"
-PD = "4.7 kΩ, signal pull-down"
-PCT96 = "The first read carries 96 % of the swing"
-PIN1 = "Why Pin 1 needs no external resistor"
-KNOB = "Bounds on the adjustment knobs"
-SWEEP = "The pull-down's upper bound"
+# the sections that state figures
+KNOB_CHANNEL = "1. For the channel itself"
+KNOB_BOARD = "2. For the whole board"
+DRIVER = "Driver"
+MULTIPLEX = "Multiplexing"
+SUPPLY = "Supply and input filter"
+RAILS = "Separating power rails"
+LED_BUS = "One LED driver for the whole bus"
+PWR = "To the power distribution"
+PARTS = "Part list"
 PI = Q(3.141592653589793)
 
 # -- decisions: the values this design picked ---------------------------------
@@ -60,7 +54,8 @@ dec("e_cal", 5, "%", src="the factor error the averaging may leave, well under t
 
 # the clear-track difference a channel needs, in multiples of the noise of one reading, so that
 # the factor averaged over n_cal readings keeps its error within e_cal
-fig("clear_over_noise_min", "×", "1 / (e_cal * sqrt(n_cal))", "up", moves="-e_cal -n_cal")
+fig("clear_over_noise_min", "×", "1 / (e_cal * sqrt(n_cal))", "up", moves="-e_cal -n_cal",
+    stated=False)
 dec("budget_grain", 10, "µs", src="the step the firmware rounds the read block up to, so a phase "
     "holds whole tens")
 dec("n_contacts", 2, "", src="the module's VOUT and GND pins, each in one contact of its socket "
@@ -77,16 +72,16 @@ dec("r_led_sharp", 100, "Ω", src="the three stock channels, set from the measur
     "resistor kit")
 dec("n_opb", 1, "", src="the scoop's sensor, an OPB608A: its package fits the scoop, "
     "where the ball lies close to the sensor")
-dec("n_exit", 1, "", src="the drain component's exit sensor, a QRE1113 under the track past the "
-    "seesaw")
-dec("r_led_exit", 68, "Ω", src="the exit channel, set on the built drain, where the track's hole "
-    "covers half the sensor's view: 30 at rest and 90 with a ball at 68 Ω, 20 and 50 at 100 Ω. The "
-    "68 Ω of the resistor kit")
-dec("n_pairs", 2, "", src="the inlanes' QRE pair boards, two QRE1113 on each: one for the left inlanes "
-    "and one for the right")
-dec("r_led_pair", 100, "Ω", src="one resistor for the two emitters of a pair board, whose cathodes "
-    "share one wire: about half the 220 Ω of a single one, so each emitter keeps about its "
+dec("n_inlane_boards", 2, "", src="the inlane boards, two QRE1113 on each: one for the left "
+    "inlanes and one for the right")
+dec("r_led_inlane", 100, "Ω", src="one resistor for the two emitters of an inlane board, whose "
+    "cathodes share one wire: about half the 220 Ω of a single one, so each emitter keeps about its "
     "current. The 100 Ω of the resistor kit")
+dec("n_upper", 4, "", src="the QRE1113 of the U lane and the three top lanes, which share the "
+    "upper sensors board")
+dec("r_led_upper", 68, "Ω", src="one resistor for the four emitters of the upper sensors board, "
+    "whose cathodes share one wire: the smallest of the resistor kit that keeps one emitter inside its "
+    "rating should it carry the whole current")
 dec("r_led_opb", 100, "Ω", src="the scoop's channel, set from the bench comparison: the OPB608A "
     "gave no ball signal at 220 Ω and 44 steps at 100 Ω. The 100 Ω of the resistor kit")
 dec("r_pd", 4.7, "kΩ", src="E12 value inside the knob bounds derived below: the 4.7 kΩ of the "
@@ -105,8 +100,7 @@ ds("kit_tol", 5, "%", src="the justPi resistor kit JUS-19729 every resistor come
 MODEL.uses("v_3v3_max", of="teensy-4.1")
 dec("i_dout_contention_max", 2, "mA", src="the current two converter outputs may drive into each "
     "other until firmware raises a chip select: DS21295D rates none, and 2 mA keeps it at the "
-    "order of the 1 mA its V_OL is specified at, as the isolator's outputs are held to their 2 mA",
-    group="R37 and R38, 1.2 kΩ at each converter's DOUT pin", stated="loose")
+    "order of the 1 mA its V_OL is specified at, as the isolator's outputs are held to their 2 mA")
 dec("ripple_steps_max", 1, "step", src="the reference ripple a full-scale reading may carry, one "
     "converter step: a ball moves a reading by about 50 steps, so a step of ripple stays far "
     "under any threshold")
@@ -115,7 +109,7 @@ dec("r_pd_floor", 1, "kΩ", src="the pull-down's lower end in the knob table, wh
 dec("c_ref", 22, "µF", src="C6, printed value")
 dec("c_entry", 22, "µF", src="C5, printed value")
 dec("c_decoupling", 100, "nF", src="C1 to C4, one at each supply pin: the 0.1 µF SLLSER1H asks for "
-    "at VCC1 and VCC2; at the converters DS21295D 6.4 asks for 1 µF at the pin, which C6 at their "
+    "at VCC1 and VCC2; at the converters DS21295D 6.4 asks for 1 µF at the pin, which C6 beside their "
     "VDD pins supplies")
 dec("t_phase", 600, "µs", src="the phase, sitting on the dwell bound derived below")
 dec("t_phase_fallback", 1.5, "ms", src="the phase the driver falls back to after two failed "
@@ -124,7 +118,7 @@ MODEL.uses("f_bus", of="teensy-4.1")
 dec("qt_prescale", 4, "×", src="QuadTimer3's prescaler, the smallest power of two whose span holds "
     "the fallback phase")
 MODEL.uses("qt_range", of="teensy-4.1")
-with MODEL.block("V_OUT", section=BASE):
+with MODEL.block(stated=False):
     dec("v_mod_nom", 3.3, "V", src="the D24V5F3 variant chosen for the 3.3 V rail")
     dec("working_margin", 0.5, "%", src="carried on top of the module maximum as the working bound")
 dec("bits", 10, "", src="the MCP3008's resolution")
@@ -140,19 +134,24 @@ dec("l_bead_alt", 10, "µH", src="the inductor weighed against R39")
 dec("phase_alt", 750, "µs", src="the next phase up, weighed against the dwell")
 
 # -- assumptions: no datasheet gives these ------------------------------------
-asm("t_a", 40, "°C", group="T_A", section=BASE, stated=True, src="an open frame with no heat "
-    "source nearby, on a hot day")
+asm("t_a", 40, "°C", src="an open frame with no heat "
+    "source nearby, on a hot day",
+    group=KNOB_CHANNEL, stated="loose")
 msr("i_photo", 36.6, "µA", src="bench, measurement B at the installed position with 100 Ω in the "
     "emitter line: 171.9 mV across the 4.7 kΩ, from 215 mV with a ball against 46.9 mV on a clear "
-    "track, each minus its dark reading, research/Rokr/2_ir-reflective-sensor-p33.md")
+    "track, each minus its dark reading, research/Rokr/2_ir-reflective-sensor-p33.md",
+    group="Pull-down", section=KNOB_CHANNEL, stated=True)
+# The loop from V_DS to the bus current closes in one step, since V_DS is a small share of U_R.
 asm("rds_irl_est", 0.1, "Ω", src="an estimate above Fig. 1's typical 3.0 V curve, since the "
-    "IRL540N specifies R_DS(on) only from V_GS = 4.0 V")
+    "IRL540N specifies R_DS(on) only from V_GS = 4.0 V",
+    group=LED_BUS, stated="loose")
 asm("contact_r", 20, "mΩ", src="one 2.54 mm pin in its socket contact")
 asm("f_c_pess", 20, "kHz", src="pessimistic reading of the module's crossover, against the 75 kHz "
-    "of the FN8373.2 worked example")
+    "of the FN8373.2 worked example. The D24V5F3 ties COMP to VCC, and FN8373.2 publishes no "
+    "bandwidth for that internal compensation")
 asm("f_c_worst", 10, "kHz", src="the crossover the module's own capacitance is quoted at")
 asm("t_ovh", 2, "µs", src="reserved per conversion for the firmware's overhead")
-msr("t_ovh_measured", 0.95, "µs", group="budget", section=READ, stated=True,
+msr("t_ovh_measured", 0.95, "µs",
     src="bench, the test image's ir-sensing.overhead for 10 s while a video ran to the display "
     "driver and the lights sent dark frames on chain A at about 90 per second: the longest of "
     "16 667 read blocks of sixteen conversions took 299 653 ns, 18.73 µs per conversion against "
@@ -195,18 +194,18 @@ msr("r_col", 1.585, "kΩ", src="the collector load on the stock P33 sensor board
     "meter, research/Rokr/2_ir-reflective-sensor-p33.md")
 msr("dark_reading", 3.8, "mV", src="bench, measurement B at the installed position with the "
     "emitter dark and the track clear, research/Rokr/2_ir-reflective-sensor-p33.md")
-_TAU_MEASURED = "τ is measured, and Figure 6 is what it confirms"
 _SWEEP = ("bench, the read instant swept through 1000 µs phases on U1 CH0 at the 4.7 kΩ "
           "pull-down, each sensor in a hole with the ball resting above it as in the "
           "machine, 200 lit and 200 dark readings averaged per instant")
-msr("t_half_slowest", 77, "µs", group="first read", section=READ, stated=True,
+msr("t_half_slowest", 77, "µs",
     src=_SWEEP + ": the OPB608A, the slowest sensor, passed half its step 72 and 77 µs after "
     "the LED switched on in two runs. QRE1113 passed it at 54 and 71 µs and the stock "
-    "GP2S700HCP board at 28 µs. The time holds the edge of Q1's gate")
-msr("tau_bench_max", 62, "µs", group=_TAU_MEASURED, stated="loose",
+    "GP2S700HCP board at 28 µs. The time holds the edge of Q1's gate",
+    group=DRIVER, stated="loose")
+msr("tau_bench_max", 62, "µs",
     src=_SWEEP + ": the slowest τ any edge took, a QRE1113 switching off. The other edges "
     "took 29 to 47 µs")
-msr("t_dead_opb", 30, "µs", group=_TAU_MEASURED, stated="loose",
+msr("t_dead_opb", 30, "µs",
     src=_SWEEP + ": the OPB608A reads no change for the first 30 µs after its LED switches "
     "on, in both runs")
 msr("tau_sensor", 70, "µs", src="bench, falling edge at the 4.7 kΩ pull-down with a ball on the "
@@ -221,10 +220,13 @@ msr("i_meter", 0.86, "mA", src="the meter's diode-range test current, from the 1
     "across the measured 1.585 kΩ")
 
 # -- datasheet: Pololu D24V5F3 and the ISL85415 on it -------------------------
-ds("mod_tol", 4, "%", group="V_OUT", section=BASE, stated=True, src="Pololu D24V5F3 product page "
-   "2842, output voltage 3.3 V within 4 %")
-ds("i_module", 500, "mA", src="Pololu D24V5F3, maximum output current")
-ds("v_mod_in_min", 3.4, "V", src="Pololu D24V5F3, minimum input voltage")
+ds("mod_tol", 4, "%", src="Pololu D24V5F3 product page "
+   "2842, output voltage 3.3 V within 4 %",
+   group=SUPPLY, stated="loose")
+ds("i_module", 500, "mA", src="Pololu D24V5F3, maximum output current",
+   group=SUPPLY, stated="loose")
+ds("v_mod_in_min", 3.4, "V", src="Pololu D24V5F3, minimum input voltage",
+   group=SUPPLY, stated="loose")
 ds("l_mod", 22, "µH", src="D24V5F3 inductor", sheet=POLOLU)
 ds("f_sw", 500, "kHz", src="FN8373.2, the switching frequency with FS tied to VCC, as the "
    "D24V5F3 schematic ties it", sheet=REG)
@@ -237,7 +239,7 @@ ds("f_c_example", 75, "kHz", src="FN8373.2, the worked example for external comp
    "75 kHz", sheet=REG)
 ds("f_c_ceiling", 100, "kHz", src="FN8373.2 keeps the crossover under 100 kHz", sheet=REG)
 gr("transient_psm", 160, "mV", src="FN8373.2 Figures 47 and 48, a 500 mA step from power-save, "
-   "read off the plot", sheet=REG)
+   "read off the plot. The figures do not state their output capacitance", sheet=REG)
 gr("transient_pwm", 95, "mV", src="FN8373.2 Figures 47 and 48, the same step from PWM, read off "
    "the plot", sheet=REG)
 ds("transient_step", 500, "mA", src="FN8373.2 Figures 47 and 48, the step size", sheet=REG)
@@ -366,22 +368,25 @@ gr("fig6_10k_at", 10, "kΩ", src="GP2S700HCP D3-A02201EN Figure 6, the load axis
 
 # -- datasheet: IRL540N -------------------------------------------------------
 gr("rds_irl_typ", 56, "mΩ", sheet=IRL, src="IRL540N, Fig. 1, typical output characteristics at T_J "
-   "= 25 °C: the 3.0 V curve passes 1.8 A at V_DS = 0.1 V, below the gate Q1 gets", group="V_DS",
-   section=BASE, stated=True)
+   "= 25 °C: the 3.0 V curve passes 1.8 A at V_DS = 0.1 V, below the gate Q1 gets")
 ds("qg_irl", 74, "nC", src="IRL540N, Q_g maximum at V_GS = 5.0 V and I_D = 18 A")
-ds("vgs_th_irl_max", 2.0, "V", src="IRL540N, V_GS(th) maximum")
+ds("vgs_rds_irl", 4.0, "V", src="IRL540N, the lowest V_GS its R_DS(on) is specified at",
+   group=LED_BUS, stated="loose")
+ds("vgs_th_irl_max", 2.0, "V", src="IRL540N, V_GS(th) maximum",
+   group=LED_BUS, stated="loose")
 ds("vgs_th_irl_min", 1.0, "V", src="IRL540N, V_GS(th) minimum")
 ds("vgs_rating_irl", 16, "V", src="IRL540N, the V_GS I_GSS is specified at")
 ds("i_gss", 100, "nA", src="IRL540N, I_GSS maximum at V_GS = ±16 V")
 ds("r_leak_test", 1, "MΩ", src="the resistance the gate-leakage bound is taken at")
 ds("t_j_max", 175, "°C", sheet=IRL, src="IRL540N, Absolute Maximum Ratings, operating junction "
-   "temperature, maximum", group="Q1", section=DISS, stated=True)
+   "temperature, maximum")
 ds("r_th_ja", 62, "°C/W", sheet=IRL, src="IRL540N, Thermal Resistance, junction-to-ambient, "
-   "maximum", group="Q1", section=DISS, stated=True)
+   "maximum")
 ds("p_kit", 0.25, "W", src="the same kit and page: power rating 0.25 W")
 
 # -- datasheet: MCP3008, DS21295D ---------------------------------------------
-ds("f_clk", 1.35, "MHz", src="DS21295D, the clock at VDD = 2.7 V", sheet=ADC)
+ds("f_clk", 1.35, "MHz", src="DS21295D, the clock at VDD = 2.7 V", sheet=ADC,
+   group=MULTIPLEX, stated="loose")
 ds("f_clk_5v", 3.6, "MHz", src="DS21295D, the clock at VDD = 5 V", sheet=ADC)
 ds("clocks_protocol", 17, "clocks", src="DS21295D section 5.0", sheet=ADC)
 ds("clocks_frame", 24, "clocks", src="DS21295D section 6.1, three whole bytes", sheet=ADC)
@@ -406,7 +411,8 @@ ds("adc_abs_margin", 0.6, "V", src="DS21295D, inputs and outputs rated to VDD + 
 
 # -- datasheet: ISO7761F, SLLSER1H --------------------------------------------
 ds("i_iso_s1", 10.3, "mA", src="SLLSER1H, the 3.3 V DC row, side 1, every input at its supply",
-   sheet=ISO)
+   sheet=ISO,
+   group=PWR, stated="loose")
 ds("i_iso_s2", 6.9, "mA", src="SLLSER1H, the same row, side 2", sheet=ISO)
 ds("i_iso_ac_s1_1m", 6.5, "mA", src="SLLSER1H, side 1 at 1 Mbps", sheet=ISO)
 ds("i_iso_ac_s2_1m", 6.3, "mA", src="SLLSER1H, side 2 at 1 Mbps", sheet=ISO)
@@ -415,8 +421,11 @@ ds("i_iso_ac_s2_10m", 8.6, "mA", src="SLLSER1H, side 2 at 10 Mbps", sheet=ISO)
 ds("i_out_iso", 2, "mA", src="SLLSER1H, the I_OH the outputs are specified at", sheet=ISO)
 ds("t_pd_iso", 18.5, "ns", src="SLLSER1H, propagation delay maximum at 3.3 V ± 10 % over the full "
    "temperature range", sheet=ISO)
+ds("vcc_iso_max", 5.5, "V", src="SLLSER1H, recommended operating conditions, VCC1 and VCC2 "
+   "maximum", sheet=ISO)
 ds("skew_iso", 4.4, "ns", src="SLLSER1H, channel-to-channel skew maximum", sheet=ISO)
-ds("r_in_iso", 1.5, "MΩ", src="SLLSER1H Figure 7-3, the internal input pull-down", sheet=ISO)
+ds("r_in_iso", 1.5, "MΩ", src="SLLSER1H Figure 7-3, the internal input pull-down", sheet=ISO,
+   group=RAILS, stated="loose")
 ds("uvlo_lo", 1.7, "V", src="SLLSER1H, the lower undervoltage lockout threshold", sheet=ISO)
 ds("uvlo_hi", 2.25, "V", src="SLLSER1H, the upper threshold", sheet=ISO)
 ds("v_il_factor", 30, "%", src="SLLSER1H, V_IL guaranteed at 0.3 × VCC", sheet=ISO)
@@ -427,7 +436,7 @@ dec("bits_per_clock", 2, "", src="the bits a square clock carries per period, wh
     "SLLSER1H states its data rates for a clock input")
 
 # -- base quantities ----------------------------------------------------------
-with MODEL.block("V_OUT", section=BASE):
+with MODEL.block(stated=False):
     fig("v_mod_min", "V", "v_mod_nom * (1 - mod_tol.raw)")
     fig("v_mod_max", "V", "v_mod_nom * (1 + mod_tol.raw)")
     fig("socket_drop", "mV", "n_contacts.raw * contact_r * i_tot", moves="+contact_r +i_led_worst")
@@ -445,47 +454,50 @@ def _vf75(vf75_10ma, vf75_10ma_at, vf75_50ma, vf75_50ma_at, i):
 
 fig("v_f_75c_at_t_a", "V",
     "_vf75(vf75_10ma, vf75_10ma_at, vf75_50ma, vf75_50ma_at, i_f_max_at_t_a)", stated=False)
-fig("v_ds_irl_typ", "mV", "i_bus * rds_irl_typ", group="V_DS", section=BASE)
-fig("v_ds_irl", "mV", "i_bus * rds_irl_est", group="V_DS", section=BASE)
+fig("v_ds_irl_typ", "mV", "i_bus * rds_irl_typ", stated=False)
+fig("v_ds_irl", "mV", "i_bus * rds_irl_est",
+    group=LED_BUS, stated="loose")
 def _vf_on(r, v_rail, curve):
     """The forward voltage an emitter settles at through r, read on the curve."""
     return interp_log(curve, _i_led_at(r, v_rail, curve))
 
 
-with MODEL.block("U_R", section=BASE):
+with MODEL.block(stated=False):
     # the QRE1113's V_F where the worst case settles, on Figure 8's 75 °C reading
     fig("vf_qre_most", "V", "_vf_on(r_led, v_out_max, [(vfq75_10ma_at, vfq75_10ma), "
         "(vfq75_20ma_at, vfq75_20ma), (vfq75_50ma_at, vfq75_50ma)])",
         moves="+vfq75_10ma +vfq75_20ma", stated=False)
-    # the appendix carries V_DS at the tenth of a millivolt it prints
     # the nominal case settles under 10 mA, the lowest current Figure 8 plots
     fig("u_r_nominal", "V", "v_mod_nom - vfq25_10ma - _to_printed(v_ds_irl_typ, 'mV', 1)",
         moves="+v_mod_nom -vfq25_10ma")
-    fig("u_r_most", "V", "v_out_max - vf_qre_most", moves="+v_out_max -vfq75_10ma")
-    # the appendix carries V_DS at the millivolt it prints
+    fig("u_r_most", "mV", "v_out_max - vf_qre_most", moves="+v_out_max -vfq75_10ma",
+        group="where", section=KNOB_BOARD, stated=True)
     fig("u_r_least", "V", "v_out_min - vf_qre_max - _to_printed(v_ds_irl, 'mV', 0)",
         moves="+v_out_min -vf_qre_max -rds_irl_est")
-    fig("u_r_most_sharp", "V", "v_out_max - vf75_10ma", moves="+v_out_max -vf75_10ma")
-    # the exit channel's QRE1113 behind its smaller resistor, on the same 75 °C reading
-    fig("vf_qre_most_exit", "V", "_vf_on(r_led_exit, v_out_max, [(vfq75_10ma_at, vfq75_10ma), "
-        "(vfq75_20ma_at, vfq75_20ma), (vfq75_50ma_at, vfq75_50ma)])",
-        moves="+vfq75_20ma +vfq75_50ma", stated=False)
-    fig("u_r_most_exit", "V", "v_out_max - vf_qre_most_exit", moves="+v_out_max -vfq75_20ma",
-        stated=False)
-    # two emitters share a pair's resistor, so each sees twice its value
-    fig("vf_qre_most_pair", "V", "_vf_on(2 * r_led_pair, v_out_max, [(vfq75_10ma_at, vfq75_10ma), "
-        "(vfq75_20ma_at, vfq75_20ma), (vfq75_50ma_at, vfq75_50ma)])",
+    fig("u_r_most_sharp", "mV", "v_out_max - vf75_10ma", moves="+v_out_max -vf75_10ma",
+        group="where", section=KNOB_BOARD, stated=True)
+    # two emitters share an inlane board's resistor, so each sees twice its value
+    fig("vf_qre_most_inlane", "V", "_vf_on(2 * r_led_inlane, v_out_max, "
+        "[(vfq75_10ma_at, vfq75_10ma), (vfq75_20ma_at, vfq75_20ma), (vfq75_50ma_at, vfq75_50ma)])",
         moves="+vfq75_10ma +vfq75_20ma", stated=False)
-    fig("u_r_most_pair", "V", "v_out_max - vf_qre_most_pair", moves="+v_out_max -vfq75_10ma",
+    fig("u_r_most_inlane", "V", "v_out_max - vf_qre_most_inlane", moves="+v_out_max -vfq75_10ma",
+        stated=False)
+    # and four on the upper sensors board, so each sees four times its value
+    # each settles under 10 mA, the lowest current Figure 8 plots, on the line through 10 and 20 mA
+    fig("vf_qre_most_upper", "V", "_vf_on(n_upper.raw * r_led_upper, v_out_max, "
+        "[(vfq75_10ma_at, vfq75_10ma), (vfq75_20ma_at, vfq75_20ma), (vfq75_50ma_at, vfq75_50ma)])",
+        moves="+vfq75_10ma -vfq75_20ma", stated=False)
+    fig("u_r_most_upper", "V", "v_out_max - vf_qre_most_upper", moves="+v_out_max -vfq75_10ma",
         stated=False)
     # The OPB608A's V_F curves are typical. The lowest unit is taken to fall with
     # temperature as the typical one does at 20 mA between its 20 °C and 80 °C curves.
     fig("vf_opb_hot", "V", "vf_opb_min - (vfo20_20ma - vfo80_20ma)",
         moves="+vf_opb_min -vfo20_20ma +vfo80_20ma", stated=False)
-    fig("u_r_most_opb", "V", "v_out_max - vf_opb_hot", moves="+v_out_max -vf_opb_min")
+    fig("u_r_most_opb", "mV", "v_out_max - vf_opb_hot", moves="+v_out_max -vf_opb_min",
+        group="where", section=KNOB_BOARD, stated=True)
 # V_DS against U_R is what one more pass of the V_DS to I_bus loop would move the current by
-fig("v_ds_of_u_r_least", "%", "v_ds_irl / u_r_least", group=BASE, section=BASE, stated="loose")
-with MODEL.block("I_LED", section=BASE):
+fig("v_ds_of_u_r_least", "%", "v_ds_irl / u_r_least", stated=False)
+with MODEL.block(stated=False):
     fig("i_led_nominal", "mA", "u_r_nominal / r_led", moves="+v_mod_nom -vfq25_10ma -r_led")
     fig("i_led_worst", "mA", "u_r_most / r_led", moves="+v_out_max -vfq75_10ma -r_led")
     fig("i_led_worst_sharp", "mA", "u_r_most_sharp / r_led_sharp",
@@ -493,75 +505,76 @@ with MODEL.block("I_LED", section=BASE):
     fig("i_led_worst_opb", "mA", "u_r_most_opb / r_led_opb",
         moves="+v_out_max -vf_opb_min -r_led_opb")
     fig("i_led_least", "mA", "u_r_least / r_led", moves="+v_out_min -vf_qre_max -r_led")
-    fig("i_led_worst_exit", "mA", "u_r_most_exit / r_led_exit",
-        moves="+v_out_max -vfq75_20ma -r_led_exit")
-    # through a pair's resistor, both emitters together
-    fig("i_led_worst_pair", "mA", "u_r_most_pair / r_led_pair",
-        moves="+v_out_max -vfq75_10ma -r_led_pair")
+    # through an inlane board's resistor, both emitters together
+    fig("i_led_worst_inlane", "mA", "u_r_most_inlane / r_led_inlane",
+        moves="+v_out_max -vfq75_10ma -r_led_inlane")
+    # through the upper sensors board's resistor, its four emitters together
+    fig("i_led_worst_upper", "mA", "u_r_most_upper / r_led_upper",
+        moves="+v_out_max -vfq75_10ma -r_led_upper")
 
     # the break beam's emitter: its sheet gives no least forward voltage, so the most
     # current is taken with none left
     fig("i_led_worst_drain", "mA", "v_out_max / r_led", "up", moves="+v_out_max -r_led")
 
-with MODEL.block(section=BASE):
     # Taken on a new board, where nothing sits between the collector and the rail. The three stock
     # channels draw less through the 1.585 kΩ of each, so counting every channel at this figure is the
     # safe side of the budget.
-    fig("i_c", "mA", "v_out_max / (r_col_new + r_pd)", moves="+v_out_max -r_pd", group="I_C")
-    fig("i_adc_one", "mA", "i_adc_idd + i_adc_vref", group="I_ADC")
-    fig("i_adc_both", "mA", "2 * i_adc_one", group="I_ADC")
+    fig("i_c", "mA", "v_out_max / (r_col_new + r_pd)", moves="+v_out_max -r_pd")
+    fig("i_adc_one", "mA", "i_adc_idd + i_adc_vref")
+    fig("i_adc_both", "mA", "2 * i_adc_one")
     fig("i_bus", "mA",
-        "(n_channels.raw - n_stock.raw - n_opb.raw - n_drain.raw - n_exit.raw "
-        "- 2 * n_pairs.raw) * i_led_worst + n_pairs.raw * i_led_worst_pair "
+        "(n_channels.raw - n_stock.raw - n_opb.raw - n_drain.raw "
+        "- 2 * n_inlane_boards.raw - n_upper.raw) * i_led_worst "
+        "+ n_inlane_boards.raw * i_led_worst_inlane + i_led_worst_upper "
         "+ n_stock.raw * i_led_worst_sharp + n_opb.raw * i_led_worst_opb "
-        "+ n_drain.raw * i_led_worst_drain + n_exit.raw * i_led_worst_exit",
-        moves="+n_channels +v_out_max +n_stock +n_opb +n_drain +n_exit +n_pairs -r_led "
-        "-r_led_sharp -r_led_opb -r_led_exit -r_led_pair",
-        group="I_BUS")
-with MODEL.block("I_TOT", section=BASE):
+        "+ n_drain.raw * i_led_worst_drain",
+        moves="+n_channels +v_out_max +n_stock +n_opb +n_drain +n_inlane_boards -r_led "
+        "-r_led_sharp -r_led_opb -r_led_inlane -r_led_upper")
     fig("i_tot", "mA", "i_bus + n_channels.raw * i_c + i_adc_both + i_iso_s2",
-        moves="+i_led_worst +n_channels +i_adc_idd -r_led -r_led_sharp")
-    # channels 1 to 8: two stock boards, the scoop's, the left inlanes' pair and the rest
+        moves="+i_led_worst +n_channels +i_adc_idd -r_led -r_led_sharp",
+        group=SUPPLY, stated="loose")
+    # channels 1 to 8: the three stock boards, the scoop's, the left inlanes' pair and the rest
     fig("i_tot_eight", "mA",
-        "(n_eight.raw - (n_stock.raw - 1) - n_opb.raw - 2) * i_led_worst + i_led_worst_pair"
-        " + (n_stock.raw - 1) * i_led_worst_sharp + n_opb.raw * i_led_worst_opb"
+        "(n_eight.raw - n_stock.raw - n_opb.raw - 2) * i_led_worst + i_led_worst_inlane"
+        " + n_stock.raw * i_led_worst_sharp + n_opb.raw * i_led_worst_opb"
         " + n_eight.raw * i_c + i_adc_one + i_iso_s2")
     # the bench feeds one converter's channels from the Teensy's 3V3 pin at most
-    fig("i_tot_bench", "mA", "i_tot_eight + i_iso_s1", moves="+i_iso_s1 -r_led")
+    fig("i_tot_bench", "mA", "i_tot_eight + i_iso_s1", moves="+i_iso_s1 -r_led",
+        group=PWR, stated="loose")
 
 fig("i_dark", "mA", "n_channels.raw * i_c + i_adc_both + i_iso_s2", stated=False)
 
 # -- I_fixed ------------------------------------------------------------------
 fig("i_fixed_module", "mA", "i_adc_both + i_iso_s2",
-    group="from the module, side 1 still on the Teensy", section=IFIXED)
+    group="where", section=KNOB_BOARD, stated=True)
 fig("i_fixed_teensy", "mA", "i_adc_both + i_iso_s1 + i_iso_s2",
-    group="from the Teensy's 3V3 pin, both isolator sides out of it", section=IFIXED)
-with MODEL.block(IFIXED, stated="loose"):
+    group="where", section=KNOB_BOARD, stated=True)
+with MODEL.block(stated=False):
     fig("left_teensy", "mA", "i_teensy_3v3 - i_fixed_teensy - n_eight.raw * i_c", "down")
     fig("left_module", "mA", "i_module - i_fixed_module - n_channels.raw * i_c", "down")
 
 # -- dissipation, one line per part -------------------------------------------
-with MODEL.block("Q1", section=DISS):
     fig("p_q1", "mW", "i_bus ** 2 * rds_irl_est", moves="+i_led_worst +rds_irl_est -r_led")
     fig("t_j_q1", "°C", "t_a + p_q1 * r_th_ja", "up",
         moves="+t_a +i_led_worst +rds_irl_est +r_th_ja")
-with MODEL.block("220 Ω", section=DISS):
+with MODEL.block(stated=False):
     fig("p_r_led", "mW", "i_led_worst ** 2 * r_led", moves="+v_out_max -r_led")
     fig("p_r_led_pct", "%", "p_r_led / p_kit")
 
 fig("p_r_led_sharp", "mW", "i_led_worst_sharp ** 2 * r_led_sharp", moves="+v_out_max -r_led_sharp",
-    group="100 Ω", section=DISS)
-fig("p_r_led_sharp_pct", "%", "p_r_led_sharp / p_kit", group="100 Ω", section=DISS)
-fig("p_r_led_exit", "mW", "i_led_worst_exit ** 2 * r_led_exit", moves="+v_out_max -r_led_exit",
     stated=False)
-fig("p_r_led_pair", "mW", "i_led_worst_pair ** 2 * r_led_pair", moves="+v_out_max -r_led_pair",
-    group="100 Ω", section=DISS)
-fig("p_r_led_pair_pct", "%", "p_r_led_pair / p_kit", group="100 Ω", section=DISS)
+fig("p_r_led_sharp_pct", "%", "p_r_led_sharp / p_kit", stated=False)
+fig("p_r_led_inlane", "mW", "i_led_worst_inlane ** 2 * r_led_inlane",
+    moves="+v_out_max -r_led_inlane", stated=False)
+fig("p_r_led_inlane_pct", "%", "p_r_led_inlane / p_kit", stated=False)
+fig("p_r_led_upper", "mW", "i_led_worst_upper ** 2 * r_led_upper",
+    moves="+v_out_max -r_led_upper", stated=False)
+fig("p_r_led_upper_pct", "%", "p_r_led_upper / p_kit", stated=False)
 fig("p_r_led_opb", "mW", "i_led_worst_opb ** 2 * r_led_opb", moves="+v_out_max -r_led_opb",
-    group="100 Ω", section=DISS)
-fig("p_r_led_opb_pct", "%", "p_r_led_opb / p_kit", group="100 Ω", section=DISS)
+    stated=False)
+fig("p_r_led_opb_pct", "%", "p_r_led_opb / p_kit", stated=False)
 
-with MODEL.block("4.7 kΩ", section=DISS):
+with MODEL.block(stated=False):
     # A new board's node reaches the rail, a stock board's only the divider's share of it.
     fig("u_node_max", "V", "v_out_max * r_pd / (r_col_new + r_pd)", moves="+v_out_max")
     fig("p_r_pd", "mW", "u_node_max ** 2 / r_pd")
@@ -577,21 +590,20 @@ fig("r_miso_hi", "kΩ", "r_miso * (1 + kit_tol)", moves="+r_miso +kit_tol", stat
 fig("i_dout_low", "mA", "v_out_max / (r_dout_lo + r_dout_pu_lo)", "up",
     moves="+v_out_max +kit_tol -r_dout -r_dout_pu", stated=False)
 
-with MODEL.block(section=DISS):
+with MODEL.block(stated=False):
     # R36 dissipates most at that current with its low end.
-    fig("p_r36", "mW", "i_dout_low ** 2 * r_dout_pu_lo", group="R36")
-    fig("p_r36_pct", "%", "p_r36 / p_kit", group="R36")
+    fig("p_r36", "mW", "i_dout_low ** 2 * r_dout_pu_lo")
+    fig("p_r36_pct", "%", "p_r36 / p_kit")
     fig("v_gate_max", "V", "v_out_max * r_gate_pd / (r_gate_pd + r_gate)",
-        moves="+v_out_max +r_gate_pd -r_gate", group="R35")
-    fig("p_r35", "µW", "v_gate_max ** 2 / r_gate_pd", group="R35")
-    fig("p_r37", "µW", "i_dout_low ** 2 * r_dout_hi", "up", group="R37, R38")
-    fig("p_r39", "µW", "i_adc_both ** 2 * r_ref", group="R39")
-    fig("i_gate_divider", "µA", "v_mod_nom / r_gate_pd", group="R33")
-    fig("p_r33", "µW", "i_gate_divider ** 2 * r_gate", group="R33")
+        moves="+v_out_max +r_gate_pd -r_gate")
+    fig("p_r35", "µW", "v_gate_max ** 2 / r_gate_pd")
+    fig("p_r37", "µW", "i_dout_low ** 2 * r_dout_hi", "up")
+    fig("p_r39", "µW", "i_adc_both ** 2 * r_ref",
+        group=PARTS, stated="loose")
+    fig("i_gate_divider", "µA", "v_mod_nom / r_gate_pd")
+    fig("p_r33", "µW", "i_gate_divider ** 2 * r_gate")
 
 # -- 220 Ω, the emitter series resistor ---------------------------------------
-with MODEL.block("P", section=R220):
-    fig("p_r_led_rounded", "mW", "p_r_led")
     fig("p_kit_over_p_r_led", "×", "p_kit / p_r_led")
     fig("i_at_e12_below", "mA", "u_r_at_i_f_max / r_led_e12_below")
     fig("p_at_e12_below", "mW", "i_at_e12_below ** 2 * r_led_e12_below")
@@ -620,61 +632,60 @@ def _bisect_r(target_power, v_rail, curve, lo, hi):
     return (lo + hi) / 2
 
 
-with MODEL.block(R220, stated="loose"):
+with MODEL.block(stated=False):
     def _i_f_max_at_t_a(i_f_knee, i_f_end, i_f_knee_at, i_f_end_at, t_a):
         span = (t_a - i_f_knee_at) / (i_f_end_at - i_f_knee_at)
         return i_f_knee - (i_f_knee - i_f_end) * span.raw
-    fig("i_f_max_at_t_a", "mA", _i_f_max_at_t_a, "down", moves="+i_f_knee -t_a")
+    fig("i_f_max_at_t_a", "mA", _i_f_max_at_t_a, "down", moves="+i_f_knee -t_a",
+        group="Emitter, stock board", section=KNOB_CHANNEL, stated=True)
 
     # The QRE1113 and the OPB608A give a power rating derated above 25 °C, so the current
     # their emitters stand at T_A is that power over V_F at its table maximum.
     fig("p_led_qre_at_t_a", "mW", "p_led_qre - derate_qre * (t_a - t_derate_qre)", "down",
         moves="+p_led_qre -derate_qre -t_a")
     fig("i_f_max_qre_at_t_a", "mA", "p_led_qre_at_t_a / vf_qre_max", "down",
-        moves="+p_led_qre -derate_qre -t_a -vf_qre_max")
+        moves="+p_led_qre -derate_qre -t_a -vf_qre_max",
+        group="Emitter, QRE1113", section=KNOB_CHANNEL, stated=True)
     fig("p_led_opb_at_t_a", "mW", "p_led_opb - derate_opb * (t_a - t_derate_qre)", "down",
         moves="+p_led_opb -derate_opb -t_a")
     fig("i_f_max_opb_at_t_a", "mA", "p_led_opb_at_t_a / vf_opb_max", "down",
-        moves="+p_led_opb -derate_opb -t_a -vf_opb_max")
+        moves="+p_led_opb -derate_opb -t_a -vf_opb_max",
+        group="Emitter, OPB608A", section=KNOB_CHANNEL, stated=True)
     fig("i_f_max_over_worst", "×", "i_f_max_qre_at_t_a / i_led_worst")
     fig("i_f_max_over_sharp", "×", "i_f_max_at_t_a / i_led_worst_sharp", moves="-t_a")
     fig("i_f_max_over_opb", "×", "i_f_max_opb_at_t_a / i_led_worst_opb", moves="-t_a")
 
 # -- Q1 and the IRL540N -------------------------------------------------------
-_IRL = "Q1 is an IRL540N"
-with MODEL.block(_IRL, stated="loose"):
     fig("v_gate_min", "V", "v_out_min * r_gate_pd / (r_gate_pd + r_gate)")
     fig("v_ds_at_1ohm", "mV", "i_bus * rds_hypothetical")
     fig("v_ds_at_1ohm_pct", "%", "v_ds_at_1ohm / u_r_most")
     fig("gate_over_th_irl", "V", "v_mod_nom - vgs_th_irl_max")
 
 # -- phase-start droop --------------------------------------------------------
-with MODEL.block(section=DROOP):
-    fig("delta_i", "mA", "i_tot - i_dark", moves="+v_out_max +n_channels -r_led", group="ΔI")
-    fig("c_module_derated", "µF", "2 * c_module_printed * derate.raw", group="C_module")
-    fig("c5_derated", "µF", "c_entry * derate.raw", group="C5")
-    fig("c_total_derated", "µF", "c_module_derated + c5_derated", group="Droop")
+with MODEL.block(stated=False):
+    fig("delta_i", "mA", "i_tot - i_dark", moves="+v_out_max +n_channels -r_led",
+        group=PARTS, stated="loose")
+    fig("c_module_derated", "µF", "2 * c_module_printed * derate.raw")
+    fig("c5_derated", "µF", "c_entry * derate.raw")
+    fig("c_total_derated", "µF", "c_module_derated + c5_derated")
 
 
 def _droop(di, f, c):
     return di / (2 * PI * f * c)
 
 
-with MODEL.block("Droop", section=DROOP):
+with MODEL.block(stated=False):
     fig("droop_75k", "mV", "_droop(delta_i, f_c_example, c_total_derated)")
     fig("droop_20k", "mV", "_droop(delta_i, f_c_pess, c_total_derated)",
         moves="+delta_i -c_entry -f_c_pess")
     fig("droop_module_20k", "mV", "_droop(delta_i, f_c_pess, c_module_derated)")
     fig("droop_module_10k", "mV", "_droop(delta_i, f_c_worst, c_module_derated)")
-with MODEL.block(DROOP, stated="loose"):
     fig("transient_scaled_pwm", "mV", "transient_pwm * (delta_i / transient_step)")
     fig("transient_scaled_psm", "mV", "transient_psm * (delta_i / transient_step)")
-    fig("floor_margin_c5", "mV", "v_out_min - droop_20k - vdd_floor", tol_units=5)
-    fig("floor_margin_module", "mV", "v_out_min - droop_module_10k - vdd_floor", tol_units=5)
+    fig("floor_margin_c5", "mV", "v_out_min - droop_20k - vdd_floor")
+    fig("floor_margin_module", "mV", "v_out_min - droop_module_10k - vdd_floor")
     fig("droop_of_u_r", "%", "droop_20k / u_r_most")
 
-_C5S = "What C5 does"
-with MODEL.block(_C5S, stated="loose"):
     fig("c5_esr_bound", "Ω", "droop_20k / delta_i")
     fig("esr_at_2ohm", "mV", "delta_i * esr_electrolytic")
     fig("psm_band_mv", "mV", "psm_band.raw * v_mod_nom")
@@ -690,100 +701,93 @@ fig("t_burst_module", "µs", "c_module_derated * (psm_band_mv + pulse_overshoot_
 fig("t_burst_fast", "µs", "c_total_derated * psm_burst_ripple / i_dark", stated=False)
 fig("t_burst_slow", "µs", "c_total_derated * psm_burst_ripple / i_fixed_module", stated=False)
 fig("burst_freq_high", "kHz", "1 / t_burst_fast", stated=False)
-fig("burst_freq_low", "kHz", "1 / t_burst_slow", stated=False)
+fig("burst_freq_low", "kHz", "1 / t_burst_slow",
+    group=SUPPLY, stated="loose")
 # R39 and C6 settle the reference to the mean of the branch's load in a few time constants.
 dec("n_tau_settle", 5, "", src="the time constants a first-order filter takes to settle within 1 %")
 fig("tau_ref", "µs", "r_ref * c_ref * derate.raw", stated=False)
 fig("t_ref_settle", "ms", "n_tau_settle.raw * tau_ref", stated=False)
 
-fig("vcc2_excursion", "V", "v_mod_max + vcc2_overshoot",
-    group="Load release overshoots by the same order", stated="loose")
+# The reference overshoots with the rail when the bus lets go, so the readings are unaffected.
+fig("vcc2_excursion", "V", "v_mod_max + vcc2_overshoot", stated=False)
 
 # -- the module's input -------------------------------------------------------
 fig("sag_margin", "V", "v_ir_end - v_mod_in_min", "down", stated=False)
 
 # -- R39 and C6 at the reference ----------------------------------------------
-_FILTER = "What R39 and C6 take off the reference"
-with MODEL.block(_FILTER, stated="loose"):
+with MODEL.block(stated=False):
     fig("z_c6_at_fsw", "Ω", "1 / (2 * PI * f_sw * c_ref * derate.raw)")
     fig("filter_attenuation", "dB", "db(r_ref / z_c6_at_fsw)")
-    fig("filter_corner", "Hz", "1 / (2 * PI * r_ref * c_ref * derate.raw)", moves="-r_ref -c_ref",
-        tol_units=5)
+    fig("filter_corner", "Hz", "1 / (2 * PI * r_ref * c_ref * derate.raw)", moves="-r_ref -c_ref")
     fig("ripple_left", "mV", "psm_burst_ripple * (filter_corner / burst_freq_low)",
         moves="+psm_burst_ripple -r_ref -c_ref -burst_freq_low")
-    fig("r39_offset", "mV", "i_adc_both * r_ref", moves="+r_ref +i_adc_idd")
-with MODEL.block("Supply and reference", section=CONV):
+    fig("r39_offset", "mV", "i_adc_both * r_ref", moves="+r_ref +i_adc_idd",
+        group=SUPPLY, stated="loose")
     fig("v_ref_min", "V", "v_out_min - r39_offset")
     fig("v_ref_max", "V", "v_out_max - r39_offset", moves="+v_out_max -r_ref")
 MODEL.range("v_ref_min", "v_ref_max")
-with MODEL.block(_FILTER, stated="loose"):
+with MODEL.block(stated=False):
     fig("ripple_of_v_ref", "%", "ripple_left / v_ref_max")
     fig("ripple_steps_full", "step", "Q(2 ** bits.raw) * ripple_of_v_ref.raw")
 
-_BEAD = _FILTER  # the bead paragraph carries no bold lead
 
-fig("z_10uh_at_fsw", "Ω", "2 * PI * f_sw * l_bead_alt", group=_BEAD, stated="loose")
-fig("z_10uh_at_burst", "Ω", "2 * PI * burst_freq_low * l_bead_alt", group=_BEAD, stated="loose")
+fig("z_10uh_at_fsw", "Ω", "2 * PI * f_sw * l_bead_alt", stated=False)
+fig("z_10uh_at_burst", "Ω", "2 * PI * burst_freq_low * l_bead_alt", stated=False)
 
 # -- the reference correction -------------------------------------------------
-with MODEL.block(CONST, section=CONST, stated="loose"):
-    fig("dark_steps", "steps", "dark_reading / step_max", moves="+dark_reading -v_ref_max")
+with MODEL.block(stated=False):
+    fig("dark_steps", "steps", "dark_reading / step_max", moves="+dark_reading -v_ref_max",
+        group=DRIVER, stated="loose")
 
     # What the correction can move is (k - 1) times the dark reading. Inverting it
     # gives the k - 1 at which it would move one converter step, which needs no
     # figure for the module's unpublished load regulation.
     fig("correction_worth_at", "%", "Q(1) / dark_steps", moves="+v_ref_max -dark_reading")
 
-fig("one_step_of_rail", "mV", "v_mod_nom / Q(2 ** bits.raw)", group="bound", section=CONST)
+fig("one_step_of_rail", "mV", "v_mod_nom / Q(2 ** bits.raw)", stated=False)
 
-_STEP165 = CONST
 
+# The rail differs between the phases by the same amount every time only while each phase finds the
+# module in one mode. It leaves PWM for power-save where the inductor's current turns discontinuous.
+# The dark phase sits under that current and the lit phase above it.
 fig("dcm_boundary", "mA",
     "(v_in_machine - v_mod_nom) * v_mod_nom / (v_in_machine * l_mod * f_sw) / 2",
-    moves="-l_mod -f_sw", group=_STEP165, stated="loose")
+    moves="-l_mod -f_sw", stated=False)
 
-_FOLLOWS = CONST
 
 fig("signal_follows_rail", "×", "v_mod_nom / u_r_nominal", stated=False)
-fig("reading_over_window", "%", "(signal_follows_rail - Q(1)) * mod_tol.raw", group=_FOLLOWS,
-    stated="loose")
+fig("reading_over_window", "%", "(signal_follows_rail - Q(1)) * mod_tol.raw", stated=False)
 
 # -- acquisition --------------------------------------------------------------
-with MODEL.block("τ_adc", section=ACQ):
+with MODEL.block(stated=False):
     fig("c_node", "pF", "c_pin + c_sample")
     fig("tau_adc", "ns", "r_pd * c_node + r_switch * c_sample", moves="+r_pd +c_sample +r_switch")
-with MODEL.block("window", section=ACQ):
     fig("acq_window", "µs", "acq_clocks.raw / f_clk", moves="+acq_clocks -f_clk")
     fig("window_in_tau", "τ_adc", "acq_window / tau_adc",
         moves="+acq_clocks -f_clk -r_pd -c_sample")
 
-fig("tau_needed", "τ_adc", "ln(Q(2 ** bits.raw))", group="needed", section=ACQ)
-fig("window_over_needed", "×", "window_in_tau / tau_needed", group="needed", section=ACQ)
-with MODEL.block(ACQ, stated="loose"):
+fig("tau_needed", "τ_adc", "ln(Q(2 ** bits.raw))", stated=False)
+fig("window_over_needed", "×", "window_in_tau / tau_needed", stated=False)
+with MODEL.block(stated=False):
     fig("window_at_3x_switch", "τ_adc",
         "acq_window / (r_pd * c_node + switch_r_factor.raw * r_switch * c_sample)")
     fig("previous_channel_left", "steps", "exp(-window_in_tau) * Q(2 ** bits.raw)")
 
 # -- R37, R38, R36, R34, U3 ---------------------------------------------------
-_R37 = "R37 and R38, 1.2 kΩ at each converter's DOUT pin"
-_R36 = "R36, 10 kΩ from ADC-DOUT to the board's rail"
-_R34 = "R34, 2.2 kΩ in the MISO line at U3's output"
-_U3 = "U3 costs up to 10.3 mA on the Teensy's rail and 6.9 mA on the board's"
-with MODEL.block(_R37, stated="loose"):
     fig("dout_contention", "mA", "v_out_max / (2 * r_dout_lo)", "up",
         moves="+v_out_max +kit_tol -r_dout")
     fig("dout_low_level", "V",
         "v_ol_adc + (v_out_max - v_ol_adc) * r_dout_hi / (r_dout_hi + r_dout_pu_lo)", "up",
         moves="+v_out_max +r_dout +v_ol_adc +kit_tol -r_dout_pu")
     fig("guaranteed_low", "V", "v_il_factor.raw * v_out_min", "down")
-with MODEL.block(stated="loose"):
-    fig("dout_sink", "mA", "i_dout_low", "up", moves="+v_out_max +kit_tol -r_dout -r_dout_pu",
-        group=_R36)
+with MODEL.block(stated=False):
 
     # MISO sits on side 1, which runs from the Teensy's own 3.3 V.
     fig("miso_contention", "mA", "v_3v3_max / (r_miso * (1 - kit_tol))", "up",
-        moves="+v_3v3_max +kit_tol -r_miso", group=_R34)
+        moves="+v_3v3_max +kit_tol -r_miso")
 
+    # What U3 draws at the clock's data rate, between the sheet's AC rows. The DC row, every input
+    # at its supply, is the higher one, so the budgets take that.
     def _i_iso_ac_s1(i_iso_ac_s1_1m, i_iso_ac_s1_10m, f_clk, iso_rate_lo, iso_rate_hi,
                      bits_per_clock):
         f = (bits_per_clock.raw * f_clk - iso_rate_lo) / (iso_rate_hi - iso_rate_lo)
@@ -794,8 +798,7 @@ with MODEL.block(stated="loose"):
                      bits_per_clock):
         f = (bits_per_clock.raw * f_clk - iso_rate_lo) / (iso_rate_hi - iso_rate_lo)
         return i_iso_ac_s2_1m + (i_iso_ac_s2_10m - i_iso_ac_s2_1m) * f.raw
-    fig("i_iso_ac_s2", "mA", _i_iso_ac_s2, group=_U3)
-with MODEL.block(_U3):
+    fig("i_iso_ac_s2", "mA", _i_iso_ac_s2)
     fig("c_dout", "pF", "stray_dout + c_iso_lead")
     fig("t_r37_net", "ns", "r_dout_hi * c_dout")
     fig("t_r34_net", "ns", "r_miso_hi * stray_miso")
@@ -804,15 +807,12 @@ with MODEL.block(_U3):
         moves="+t_pd_iso +t_do_adc +r_dout +r_miso")
 
 # -- the read block and the phase ---------------------------------------------
-with MODEL.block(section=READ):
-    fig("t_conversion", "µs", "clocks_frame.raw / f_clk", moves="+clocks_frame -f_clk",
-        group="per conversion")
-    fig("block_16", "µs", "n_channels.raw * t_conversion", group="block")
-    fig("block_8", "µs", "n_eight.raw * t_conversion", group="block")
+    fig("t_conversion", "µs", "clocks_frame.raw / f_clk", moves="+clocks_frame -f_clk")
+    fig("block_16", "µs", "n_channels.raw * t_conversion")
+    fig("block_8", "µs", "n_eight.raw * t_conversion")
     fig("budget_16", "µs",
         "ceil_to(n_channels.raw * (t_conversion + t_ovh), 'µs', budget_grain.to('µs'))",
-        moves="+n_channels +t_ovh +clocks_frame -f_clk", group="budget")
-with MODEL.block("first read", section=READ):
+        moves="+n_channels +t_ovh +clocks_frame -f_clk")
     fig("first_read_16", "µs", "t_phase - budget_16 - t_jitter",
         moves="+t_phase +f_clk -n_channels -t_ovh -t_jitter")
 
@@ -843,7 +843,7 @@ fig("r_pd_min", "kΩ", "r_pd_floor / (1 - kit_tol)", "up", moves="+r_pd_floor +k
 fig("r_pd_max", "kΩ", "knob_pd_acq_wall / (1 + kit_tol)", "down",
     moves="+acq_clocks -f_clk -c_sample -kit_tol", stated=False)
 
-with MODEL.block("gate", section=KNOB):
+with MODEL.block(stated=False):
     # The gate edge the phase tolerates. The LED bus has its current by the end of the edge, and
     # from there a channel needs the sign inversion's τ · ln 2 before it carries more of this
     # phase than of the last, so the edge may last until the first read less that.
@@ -908,19 +908,17 @@ fig("r_ref_max", "Ω", "(v_out_min - droop_20k - vdd_floor) / (i_adc_both * (1 +
     moves="+v_mod_nom -vdd_floor -i_adc_idd -kit_tol", stated=False)
 
 # -- the gate resistor --------------------------------------------------------
-fig("gate_i_peak", "mA", "v_mod_nom / r_gate", moves="+v_mod_nom -r_gate", group="I_peak",
-    section=GATE)
-with MODEL.block("t", section=GATE):
+fig("gate_i_peak", "mA", "v_mod_nom / r_gate", moves="+v_mod_nom -r_gate", stated=False)
+with MODEL.block(stated=False):
     fig("gate_time_irl", "µs", "qg_irl / (gate_i_peak / 2)", moves="+qg_irl +r_gate -v_mod_nom")
     fig("gate_time_of_phase", "%", "gate_time_irl / t_phase")
     fig("gate_peak_at_100r", "mA", "v_mod_nom / r_led_sharp")
     fig("gate_peak_over_iso", "×", "gate_peak_at_100r / i_out_iso")
 
-fig("led_settled_before_read", "µs", "first_read_16 - gate_time_irl", group=GATE, stated="loose")
+fig("led_settled_before_read", "µs", "first_read_16 - gate_time_irl", stated=False)
 
 # -- the signal pull-down -----------------------------------------------------
-with MODEL.block("Headroom", section=PD):
-    fig("headroom", "V", "u_node_max")
+with MODEL.block(stated=False):
 
     # A new board's node reaches the rail, which is above VREF but far inside what the part tolerates:
     # a reading there clips at full scale, and a clipped channel is the flooded one the design rejects
@@ -928,7 +926,6 @@ with MODEL.block("Headroom", section=PD):
     # The node it is compared with rides the same rail, so both take its top.
     fig("v_in_abs_max", "V", "v_out_max + v_in_over_vdd", "down", moves="+v_out_max +v_in_over_vdd",
         tracks="v_out_max")
-with MODEL.block("Resolution", section=PD):
     fig("signal_settled", "V", "i_photo * r_pd", moves="+i_photo +r_pd")
     fig("step_nominal", "mV", "(v_mod_nom - r39_offset) / Q(2 ** bits.raw)", stated=False)
     fig("signal_steps_nominal", "steps", "signal_settled / step_nominal")
@@ -937,24 +934,24 @@ with MODEL.block("Resolution", section=PD):
 def _swing_sensor(first_read_16, tau_sensor, t_phase):
     x = exp(-(t_phase / tau_sensor))
     return Q(1) - 2 * exp(-(first_read_16 / tau_sensor)) / (1 + x)
-fig("swing_sensor", "%", _swing_sensor, moves="+t_phase -tau_sensor -n_channels", group="Settling",
-    section=PD)
+fig("swing_sensor", "%", _swing_sensor, moves="+t_phase -tau_sensor -n_channels", stated=False)
 
-fig("signal_steps_first_read", "steps", "signal_steps_max * swing_sensor.raw", group="Resolution",
-    section=PD)
+fig("signal_steps_first_read", "steps", "signal_steps_max * swing_sensor.raw", stated=False)
 
 # The load costs headroom rather than buying it, so the three stock channels are the worst case
 # for every ambient figure below and the new boards have more room than these say.
 # What the three stock boards do differently, kept so the rebuilt board's reason is checkable.
 fig("stock_node_loss", "%", "Q(1) - r_pd / (r_col + r_pd)", moves="+r_col -r_pd",
     group="The new sensor boards get no collector resistor", stated="loose")
-with MODEL.block("Ambient headroom", section=PD):
+with MODEL.block(stated=False):
     fig("r_node_total", "kΩ", "r_col + r_pd")
     fig("ambient_headroom", "µA", "v_out_min / r_node_total", moves="+v_out_min -r_col -r_pd")
     fig("ambient_headroom_10k", "µA", "v_out_min / (r_col + r_pd_alt_high)")
     fig("headroom_ratio", "×", "ambient_headroom / ambient_headroom_10k")
-with MODEL.block("Settling", section=PD):
     fig("t_rf_scaled", "µs", "t_rf_max_1k * (r_pd / r_load_test).raw")
+    # The maximum at 1 kΩ scales to the fitted pull-down in two ways. A linear scaling is far
+    # slower than the edge measured at the node. The shape of Figure 6 comes close to it, so the
+    # response does not grow linearly with the load.
     fig("tau_from_max", "µs", "t_rf_max_1k * (r_pd / r_load_test).raw / rise_to_tau.raw",
         moves="+t_rf_max_1k +r_pd")
     fig("tau_from_typ", "µs", "t_rf_typ_1k * (r_pd / r_load_test).raw / rise_to_tau.raw")
@@ -962,11 +959,18 @@ with MODEL.block("Settling", section=PD):
 
 
 def _swing(t, tau, T):
+    """The difference between the two phases at the instant t into them, as a share of the step.
+
+    Neither phase of the length T settles fully. With x = e^(-T/tau) the lit phase ends at
+    1 / (1 + x) and the dark one at x / (1 + x), so the difference is 1 - 2 e^(-t/tau) / (1 + x).
+    Before tau ln(2 / (1 + x)) it carries the opposite sign. The emitter is taken to switch at
+    once, which the edge of Q1's gate makes slightly optimistic.
+    """
     x = exp(-(T / tau))
     return Q(1) - 2 * exp(-(t / tau)) / (1 + x)
 
 
-with MODEL.block("Settling", section=PD):
+with MODEL.block(stated=False):
     fig("swing_from_max", "%", "_swing(first_read_16, tau_from_max, t_phase)")
     fig("swing_fig6", "%", "_swing(first_read_16, tau_fig6, t_phase)")
     fig("swing_typ", "%", "_swing(first_read_16, tau_from_typ, t_phase)")
@@ -979,70 +983,55 @@ with MODEL.block("Settling", section=PD):
     fig("first_read_over_inversion", "×", "first_read_16 / sign_inversion")
 
 # -- Figure 6, the swing, and where the ball signal comes from ----------------
-_FIG6 = "Figure 6 of the sensor datasheet does not support that linear scaling"
-_SWING = "The swing is the periodic one, not a single step"
-_50UA = "Where the ball signal comes from"
-_SMALLER = _50UA
 
 fig("fig6_rise_1_to_10k", "×", "fig6_10k / fig6_1k", stated=False)
 fig("fig6_4k7_over_1k", "×", "fig6_4k7 / fig6_1k", stated=False)
 
-with MODEL.block("at T", section=_SWING):
-    # the swing block writes its intermediate steps without units, and a bare
-    # number is addressable even though an expression full of them is not required
-    fig("swing_x", "", "exp(-(t_phase / tau_sensor))")
-    fig("swing_exp_term", "", "exp(-(first_read_16 / tau_sensor))")
-    fig("swing_denominator", "", "1 + swing_x")
-    fig("swing_result", "", "Q(swing_sensor.raw)")
 
-fig("gate_edge_in_tau", "τ", "gate_time_irl / tau_sensor",
-    group="The swing is the periodic one, not a single step", stated="loose")
-with MODEL.block(_50UA, stated="loose"):
+fig("gate_edge_in_tau", "τ", "gate_time_irl / tau_sensor", stated=False)
+with MODEL.block(stated=False):
+    # The ball signal is measured. The sheet characterizes I_C against a mirror and gives no curve
+    # of it against the forward current, so its figures cannot be converted to a ball at this one.
     fig("i_led_nominal_sharp", "mA",
         "(v_mod_nom - vf_nominal_read - _to_printed(v_ds_irl_typ, 'mV', 1)) / r_led_sharp",
         moves="+v_mod_nom -vf_nominal_read -r_led_sharp")
     fig("i_photo_scaled_to_char", "µA", "i_photo * (i_f_char / i_led_nominal_sharp)")
     fig("emitter_over_char", "×", "i_led_nominal_sharp / i_f_char")
 
-fig("signal_at_first_read", "mV", "signal_settled * swing_sensor.raw", group=_SMALLER,
-    stated="loose")
+fig("signal_at_first_read", "mV", "signal_settled * swing_sensor.raw", stated=False)
 
 # -- the swing table ----------------------------------------------------------
 # Each row writes its keys into the formulas, so one loop body serves every row.
 for _n, _count, _label in ((3, "n_stock", "3, the stock sensors"),
                            (8, "n_eight", "8")):
     fig(f"budget_{_n}", "µs",
-        f"ceil_to({_count}.raw * (t_conversion + t_ovh), 'µs', budget_grain.to('µs'))",
-        group=_label, section=PCT96)
+        f"ceil_to({_count}.raw * (t_conversion + t_ovh), 'µs', budget_grain.to('µs'))", stated=False)
 
 for _n, _label in ((3, "3, the stock sensors"), (8, "8"), (16, "16, the design case")):
-    with MODEL.block(_label, section=PCT96):
+    with MODEL.block(stated=False):
         fig(f"row{_n}_first_read", "µs", f"t_phase - budget_{_n} - t_jitter")
         fig(f"row{_n}_swing", "%", f"_swing(row{_n}_first_read, tau_sensor, t_phase)")
         fig(f"row{_n}_signal", "mV", f"signal_settled * row{_n}_swing.raw")
         fig(f"row{_n}_steps", "steps", f"row{_n}_signal / step_max")
 
-fig("budget_16_row", "µs", "budget_16", group="16, the design case", section=PCT96)
-
-# -- why Pin 1 needs no external resistor -------------------------------------
-# Pin 1 of a rebuilt board, where nothing sits between the collector and the rail.
-fig("i_c_max_pin1", "mA", "v_out_max / (r_col_new + r_pd)", moves="+v_out_max -r_pd",
-    group="I_C,max", section=PIN1)
 
 # -- bounds on the adjustment knobs -------------------------------------------
-with MODEL.block("Emitter", section=KNOB):
+with MODEL.block(stated=False):
     fig("v_f_qre_at_i_f_max", "V", "interp_log("
         "[(vfq75_10ma_at, vfq75_10ma), (vfq75_20ma_at, vfq75_20ma), (vfq75_50ma_at, vfq75_50ma)], "
         "i_f_max_qre_at_t_a)", stated=False)
     fig("u_r_at_i_f_max", "V", "v_out_max - v_f_qre_at_i_f_max", moves="+v_out_max -vfq75_50ma")
     fig("r_min_single", "Ω", "u_r_at_i_f_max / i_f_max_qre_at_t_a", "up",
-        moves="+v_out_max +t_a +derate_qre +vf_qre_max -p_led_qre")
+        moves="+v_out_max +t_a +derate_qre +vf_qre_max -p_led_qre",
+        group="Emitter, QRE1113", section=KNOB_CHANNEL, stated=True)
     fig("u_r_at_i_f_max_opb", "V", "v_out_max - vf_opb_hot", moves="+v_out_max -vf_opb_min")
     fig("r_min_single_opb", "Ω", "u_r_at_i_f_max_opb / i_f_max_opb_at_t_a", "up",
-        moves="+v_out_max +t_a +derate_opb +vf_opb_max -p_led_opb")
+        moves="+v_out_max +t_a +derate_opb +vf_opb_max -p_led_opb",
+        group="Emitter, OPB608A", section=KNOB_CHANNEL, stated=True)
     fig("u_r_at_i_f_max_sharp", "V", "v_out_max - v_f_75c_at_t_a", moves="+v_out_max -vf75_50ma")
     fig("r_min_single_sharp", "Ω", "u_r_at_i_f_max_sharp / i_f_max_at_t_a", "up",
-        moves="+v_out_max +t_a -i_f_knee -vf75_50ma")
+        moves="+v_out_max +t_a -i_f_knee -vf75_50ma",
+        group="Emitter, stock board", section=KNOB_CHANNEL, stated=True)
 
 
 def _r_for_supply(i_supply, i_fixed, n, i_c, v_rail, curve):
@@ -1051,7 +1040,7 @@ def _r_for_supply(i_supply, i_fixed, n, i_c, v_rail, curve):
     return (v_rail - interp_log(curve, per)) / per
 
 
-with MODEL.block("Emitter", section=KNOB):
+with MODEL.block(stated=False):
     fig("knob_r_lower_8_teensy", "Ω", "_r_for_supply(i_teensy_3v3, i_fixed_teensy, n_eight.raw, "
         "i_c, v_out_max, [(vfq75_10ma_at, vfq75_10ma), (vfq75_20ma_at, vfq75_20ma), "
         "(vfq75_50ma_at, vfq75_50ma)])", "up")
@@ -1062,13 +1051,14 @@ with MODEL.block("Emitter", section=KNOB):
     fig("u_r_least_sharp", "V", "v_out_min - vf_table_max - _to_printed(v_ds_irl, 'mV', 0)",
         moves="+v_out_min -vf_table_max -rds_irl_est")
     fig("knob_r_upper", "Ω", "u_r_least_sharp / i_f_char", "down",
-        moves="+v_out_min -i_f_char -vf_table_max")
+        moves="+v_out_min -i_f_char -vf_table_max",
+        group="Emitter, stock board", section=KNOB_CHANNEL, stated=True)
 
-_PDKNOB = "4.7 kΩ lower"
-with MODEL.block(_PDKNOB, section=KNOB):
     fig("knob_pd_50mv", "mV", "i_photo * r_pd_floor")
-    fig("step_max", "mV", "v_ref_max / Q(2 ** bits.raw)")
-    fig("knob_pd_steps_1k", "steps", "knob_pd_50mv / step_max")
+    fig("step_max", "mV", "v_ref_max / Q(2 ** bits.raw)",
+        group=MULTIPLEX, stated="loose")
+    fig("knob_pd_steps_1k", "steps", "knob_pd_50mv / step_max",
+        group="Pull-down", section=KNOB_CHANNEL, stated=True)
     fig("t_switch_sample", "ns", "r_switch * c_sample")
     fig("knob_pd_acq_wall", "kΩ", "(acq_window / tau_needed.raw - t_switch_sample) / c_node",
         "down", moves="+acq_clocks -f_clk -c_sample")
@@ -1076,16 +1066,14 @@ with MODEL.block(_PDKNOB, section=KNOB):
     fig("knob_pd_i_c_1k", "mA", "v_out_max / (r_col + r_pd_floor)")
     fig("knob_pd_i_tot_1k", "mA", "i_bus + n_channels.raw * knob_pd_i_c_1k + i_adc_both + i_iso_s2")
 
-fig("knob_gate_lower", "kΩ", "v_out_max / i_out_iso", "up", group="R33", section=KNOB)
-fig("knob_gate_upper_irl", "kΩ", "gate_charge_limit * v_out_min / (2 * qg_irl)", "down",
-    group="gate", section=KNOB)
-with MODEL.block("100 kΩ lower", section=KNOB):
+fig("knob_gate_lower", "kΩ", "v_out_max / i_out_iso", "up", stated=False)
+fig("knob_gate_upper_irl", "kΩ", "gate_charge_limit * v_out_min / (2 * qg_irl)", "down", stated=False)
+with MODEL.block(stated=False):
     fig("knob_gate_at_3k", "V", "v_mod_nom * r_gate_pd_low / (r_gate_pd_low + r_gate)")
     fig("knob_gate_at_10k", "V", "v_mod_nom * r_gate_pd_mid / (r_gate_pd_mid + r_gate)")
     fig("knob_gate_leakage", "mV", "i_gss * r_leak_test")
-with MODEL.block("phase", section=KNOB):
     fig("knob_phase_lower", "µs", "budget_16 + t_half_slowest + t_jitter", "up",
-        moves="+n_channels +t_ovh +t_half_slowest -f_clk", label="t_budget plus")
+        moves="+n_channels +t_ovh +t_half_slowest -f_clk")
     fig("phases_per_two_values", "", "2 * k_confirm.raw + 1", moves="+k_confirm", stated=False)
     fig("v_hit", "m/s", "ball_diameter / (phases_per_two_values * t_phase)",
         moves="+ball_diameter -t_phase -k_confirm", stated=False)
@@ -1103,47 +1091,44 @@ with MODEL.block("phase", section=KNOB):
         "floor_to(t_phase - t_half_slowest - t_jitter, 'µs', budget_grain.to('µs'))",
         "down")
     fig("knob_t_ovh_ceiling", "µs", "knob_firmware_bound / n_channels.raw - t_conversion", "down",
-        moves="+t_phase +f_clk -n_channels -t_half_slowest", label="t_ovh")
+        moves="+t_phase +f_clk -n_channels -t_half_slowest")
     fig("knob_five_at_750", "ms", "phases_per_two_values * phase_alt")
 
-with MODEL.block("100 Ω", section=KNOB):
     # one standard value inside each of those walls
     fig("i_at_100r", "mA",
         "_i_led_at(r_led_sharp, v_out_max, [(vf75_10ma_at, vf75_10ma), (vf75_50ma_at, vf75_50ma)])")
     fig("p_at_100r", "mW", "i_at_100r ** 2 * r_led_sharp")
-with MODEL.block(section=KNOB):
-    fig("i_at_390r", "mA", "u_r_least_sharp / r_led_alt_high", group="390 Ω")
-    fig("signal_at_2k2_std", "mV", "sweep_r_pd_alt_signal", group="2.2 kΩ")
-    fig("steps_at_2k2", "steps", "sweep_r_pd_alt_signal / step_max", group="2.2 kΩ")
-    fig("window_at_4k7", "τ", "Q(window_in_tau.raw)", group="4.7 kΩ")
-    fig("ambient_at_4k7", "µA", "ambient_headroom", group="4.7 kΩ")
+    fig("i_at_390r", "mA", "u_r_least_sharp / r_led_alt_high")
+    fig("steps_at_2k2", "steps", "sweep_r_pd_alt_signal / step_max")
+    fig("ambient_at_4k7", "µA", "ambient_headroom")
 
 # -- the pull-down's upper bound, one row per value ---------------------------
 # A single-pole step crosses the sheet's 10 % and 90 % marks ln(9) time
 # constants apart, which is how a 10-to-90 % rise time becomes a τ.
 fig("rise_to_tau", "", "ln((1 - rise_low.raw) / (1 - rise_high.raw))", stated=False)
 
+# From the fitted value upward the signal gains less than the resistance, while the ambient headroom
+# and the converter's window keep shrinking.
 # Each row names its resistor by the key of the input that declares it, so no
 # resistance is written into a formula.
 for _key, _row in (("r_pd_floor", "1 kΩ"), ("r_pd_alt", "2.2 kΩ"),
                    ("r_pd", "4.7 kΩ"), ("r_pd_alt_high", "10 kΩ")):
-    with MODEL.block(_row, section=SWEEP):
+    with MODEL.block(stated=False):
         fig(f"sweep_{_key}_tau", "µs", f"tau_sensor * ({_key} / r_pd).raw")
         fig(f"sweep_{_key}_swing", "%", f"_swing(first_read_16, sweep_{_key}_tau, t_phase)")
         fig(f"sweep_{_key}_signal", "mV", f"i_photo * {_key} * sweep_{_key}_swing.raw")
         fig(f"sweep_{_key}_ambient", "µA", f"v_out_min / (r_col + {_key})")
         fig(f"sweep_{_key}_window", "τ", f"acq_window / ({_key} * c_node + r_switch * c_sample)")
 
-# -- what the main body states without the appendix ---------------------------
-# These sit outside the appendix: the objections table, the troubleshooting
-# table and the connector tables. They are stated in prose, so each is located
-# by the section that holds it.
+# -- what the tables and the build notes state ---------------------------------
 _PLACE = "Placement distances"
 with MODEL.block(_PLACE, stated="loose"):
     asm("place_decoupling", 10, "mm", src="how close a 100 nF sits to the pin it decouples, a "
         "distance perfboard allows; no datasheet states one")
     asm("place_local", 10, "mm", src="how close a part sits to the node it serves, the module's socket, Q1's "
         "gate and the converters' VDD pins alike; no datasheet states one")
+    asm("place_c6_far", 26, "mm", src="how far C6 may sit from the farther converter's VDD pin: a "
+        "converter draws under 1 mA, and the 100 nF at its pin carries the fast part")
     asm("place_channel", 70, "mm", src="how far a channel's pull-down may sit from its converter "
         "input, so the stub adds little to the source resistance")
 asm("ball_diameter", 9, "mm", src="the steel ball the EG01 kit supplies, taken as 9 mm; no "
@@ -1242,9 +1227,10 @@ _I("under a flickering room light the QRE1113's jump keeps the multiple of the n
 _I("one converter's channels fit the Teensy's 3V3 pin on the bench", "i_tot_bench < i_teensy_3v3")
 _I("every emitter survives the maximum its ambient allows",
    "i_led_worst < i_f_max_qre_at_t_a and i_led_worst_sharp < i_f_max_at_t_a "
-   "and i_led_worst_opb < i_f_max_opb_at_t_a and i_led_worst_exit < i_f_max_qre_at_t_a")
-_I("one emitter of a pair survives the pair's whole current, however the two share it",
-   "i_led_worst_pair < i_f_max_qre_at_t_a")
+   "and i_led_worst_opb < i_f_max_opb_at_t_a")
+_I("one emitter of an inlane board or of the upper sensors board survives the whole current, "
+   "however they share it",
+   "i_led_worst_inlane < i_f_max_qre_at_t_a and i_led_worst_upper < i_f_max_qre_at_t_a")
 _I("the power ratings leave less than the continuous current ratings",
    "i_f_max_qre_at_t_a <= i_f_max_qre and i_f_max_opb_at_t_a <= i_f_max_opb")
 _I("the phototransistor survives its absolute maximum", "i_c < i_c_abs_max")
@@ -1263,15 +1249,22 @@ _I("under load the read block ends ahead of the reserve kept at the phase's end"
    "block_end_latest <= t_phase - t_jitter")
 _I("QuadTimer3's counter spans the longest phase the driver may run",
    "t_phase < t_qt_span and t_phase_fallback < t_qt_span")
+_I("the isolator's board side stays inside its supply range when the bus lets go",
+   "vcc2_excursion < vcc_iso_max")
+_I("the isolator's DC row covers what it draws at the clock's data rate",
+   "i_iso_ac_s1 < i_iso_s1 and i_iso_ac_s2 < i_iso_s2")
+_I("the module stays in power-save in the dark phase and in PWM in the lit one",
+   "i_dark < dcm_boundary < i_tot_eight")
 _I("a DOUT bit is home inside the half period", "dout_round_trip < half_period")
 _I("every emitter resistor is above its sensor's single-channel bound",
    "r_min_single < r_led and r_min_single_sharp < r_led_sharp and r_min_single_opb < r_led_opb "
-   "and r_min_single < r_led_exit and r_min_single < r_led_pair")
+   "and r_min_single < r_led_inlane "
+   "and r_min_single < r_led_upper")
 _I("the stock boards' emitter resistor is below their characterizing point",
    "r_led_sharp < knob_r_upper")
 _I("every emitter resistor stays inside the kit's rating",
-   "p_r_led < p_kit and p_r_led_sharp < p_kit and p_r_led_opb < p_kit and p_r_led_exit < p_kit "
-   "and p_r_led_pair < p_kit")
+   "p_r_led < p_kit and p_r_led_sharp < p_kit and p_r_led_opb < p_kit "
+   "and p_r_led_inlane < p_kit and p_r_led_upper < p_kit")
 _I("Q1 stays inside its dissipation rating", "t_j_q1 < t_j_max")
 _I("the gate draws no more than the isolator output gives", "gate_i_peak <= i_out_iso")
 _I("the gate clears the worse of the two thresholds", "v_gate_min > vgs_th_irl_max")
@@ -1282,8 +1275,8 @@ _I("the module's input stays above its minimum with every load drawing", "v_ir_e
 _I("the pull-down is under the acquisition wall", "r_pd < knob_pd_acq_wall")
 _I("the emitter resistors, R1 to R16, sit inside their window, at each value",
    "r_led_min_stock <= r_led_sharp <= r_led_max and r_led_min <= r_led "
-   "and r_led_min_opb <= r_led_opb and r_led_min <= r_led_exit "
-   "and r_led_min <= r_led_pair")
+   "and r_led_min_opb <= r_led_opb "
+   "and r_led_min <= r_led_inlane and r_led_min <= r_led_upper")
 _I("R17 to R32 sit inside their window", "r_pd_min <= r_pd <= r_pd_max")
 _I("R33 sits inside its window", "r_gate_min <= r_gate <= r_gate_max")
 _I("R34 sits inside its window", "r_miso_min <= r_miso <= r_miso_max")
@@ -1298,38 +1291,7 @@ _I("the QRE1113's hot curve sits under its cold one", "vfq75_10ma < vfq25_10ma a
    "vfq75_20ma < vfq25_20ma and vfq75_50ma < vfq25_50ma")
 
 # -- what the prose says that the model does not compute ----------------------
-# Every other number in the documents has to be a declared quantity. These are
-# named so the rest can be checked, and each one says why it is not a figure.
-# The ones marked "derived in prose" are a debt against rule 15: they belong in
-# the model, where they would be recomputed.
-for _text, _why in [
-    # quoted from a datasheet, at a condition this design does not run
-    ("102.2 kΩ", "R33 and R35 in series, the gate divider's total"),
-    ("18 A", "the IRL540N row at 25 °C"),
-    ("15 A", "the IRL540N row at 100 °C"),
-    ("0.044 Ω", "IRL540N R_DS(on) maximum at V_GS = 10 V"),
-    ("0.053 Ω", "IRL540N R_DS(on) maximum at V_GS = 5.0 V"),
-    ("0.063 Ω", "IRL540N R_DS(on) maximum at V_GS = 4.0 V"),
-    ("600 Ω", "the impedance class of a ferrite bead, as a part is specified"),
-    ("4 mm", "the distance the GP2S700HCP datasheet characterizes I_C at, against a mirror"),
-    ("20 °C", "the OPB608A V_F curve the scoop's hot V_F is measured from"),
-    ("80 °C", "the OPB608A V_F curve the scoop's hot V_F is measured to"),
-
-    # not a measured quantity at all
-    ("5 %", "the share of a phase the startup discards, a plain fraction"),
-
-    # a figure the model holds at another unit or another rounding
-    ("3.158", "V_OUT min, restated without its unit"),
-    ("1.330", "the QRE1113's V_F at its 37.5 mA bound, restated without its unit"),
-    ("3.449", "V_OUT max, restated without its unit"),
-    ("0.022", "the IRL540N estimate's drop in volts, restated without its unit"),
-    ("1.35", "V_F at 40 mA on the 75 °C curve, restated without its unit"),
-    ("53 µs", "the τ reading before it was rounded up to the 70 µs the design runs"),
-
-    # the gate voltage of the curve the typical R_DS(on) is read off
-    ("3.0 V", "the V_GS of the IRL540N's Figure 1 curve the 56 mΩ is read off"),
-]:
-    MODEL.aside(_text, _why)
+MODEL.aside("5 %", "the share of a phase the startup discards, a plain fraction")
 
 # -- wiring: the IR board, pin by pin, and the isolator's board-side nets -----
 # The nets at the Teensy come from the schematic. What it cannot hold stays declared here: the

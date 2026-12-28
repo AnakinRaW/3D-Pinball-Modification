@@ -38,9 +38,9 @@ The build takes these values from the resistor kit:
 | Value | Qty | Where |
 |---|---|---|
 | 47 Ω | 1 | R39 on the IR board |
-| 68 Ω | 1 | R9 on the IR board for the exit's QRE1113 |
-| 100 Ω | 6 | R1, R6 and R11 on the IR board for the three stock sensor boards, R3 for the scoop's OPB608A, R7 and R12 for the two QRE pair boards |
-| 220 Ω | up to 7 | R2, R4, R5, R10 and R14 to R16 on the IR board, for the QRE1113 sensor boards and the break beam's emitter |
+| 68 Ω | 1 | R13 on the IR board for the upper sensors board |
+| 100 Ω | 6 | R1, R5 and R6 on the IR board for the three stock sensor boards, R3 for the scoop's OPB608A, R7 and R11 for the two inlane boards |
+| 220 Ω | up to 4 | R2, R4, R9 and R10 on the IR board, for the QRE1113 sensor boards and the break beam's emitter |
 | 330 Ω | 7 | R4 to R6 on each lighting board, R91 on the solenoid sense board |
 | 1.2 kΩ | 8 | R1 on the Teensy motherboard, R11 to R13 on the solenoid coil board, R14 on the scoop board, R2 on the servo board, R37 and R38 on the IR board |
 | 2.2 kΩ | 9 | R1 to R3 on each lighting board, R3 on the servo board, R33 and R34 on the IR board |

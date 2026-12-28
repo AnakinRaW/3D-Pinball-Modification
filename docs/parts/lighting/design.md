@@ -62,7 +62,7 @@ The perimeter segments lie in the transparent trenches along the side panels, li
 
 The strip's currents are [measured](../../research/Custom/sezo-ws2812b-strip.md). The colors were measured on a piece of two LEDs cut from it, the dark draw on the whole strip. At full brightness one LED draws 5.55 mA for red, 6.15 mA for green and 6.1 mA for blue, 17.8 mA for white. Its controller draws 0.42 mA even while the LED is dark. All LEDs of the layout together draw 0.1 A that way.
 
-This machine is designed for power supplies which deliver 3 to 6 A. The [power design](../power/design.md#adapter) reserves 0.93 A for the permanent consumers, the Teensy with its SD card, the audio, the display, the IR board and the servo at rest. Without the solenoids, that leaves at least 2.07 A for the lighting.
+This machine is designed for power supplies which deliver 3 to 6 A. The [power design](../power/design.md#adapter) reserves 0.91 A for the permanent consumers, the Teensy with its SD card, the audio, the display, the IR board and the servo at rest. Without the solenoids, that leaves at least 2.09 A for the lighting.
 
 The adapter's rating is set in the [machine config](../../firmware/components/config.md). The [lighting driver](../../firmware/drivers/lighting.md) picks the matching profile from that setting at start-up. The 3 A profile is the default and the fallback after any error.
 
@@ -78,7 +78,7 @@ The table gives the limits of the planned layout. Each playfield light shows the
 | Yellow ambient lights, playfield in full white | 255 | 195 |
 | Red, green or blue ambient lights, playfield in full white | 255 | 255 |
 | White ambient lights, playfield dark | 255 | 128 |
-| Cap | 2 A | 2.90 A |
+| Cap | 2 A | 2.93 A |
 
 With the 6 A adapter every visible perimeter LED is lit, and a white one stays at 128 even where the cap leaves more. A perimeter strip then draws about as much as one with the 3 A adapter in full white. How warm a strip gets in its trench beyond that is not measured. A color that draws less than white may go as far beyond 128 as it takes to draw the same.
 

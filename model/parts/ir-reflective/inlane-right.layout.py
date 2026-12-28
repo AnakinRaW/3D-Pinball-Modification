@@ -1,17 +1,15 @@
-"""The QRE pair board, a carrier for the two QRE1113 of one side's inlanes, on the 14 x 5 piece that
+"""The right inlane board, a carrier for the QRE1113 of the two right inlanes, on the 14 x 5 piece that
 the port expander's board leaves of its 14 x 20 perfboard.
 
-    python tools/perfboard/build.py model/parts/ir-reflective/qre-pair-board.layout.py
+    python tools/perfboard/build.py model/parts/ir-reflective/inlane-right.layout.py
 
 Each sensor takes a field of two rows by three columns, and four free rows lie between the two
 fields. Both sensors sit alike, their leads in the corners of the field. One straight wire in the
 middle column carries the 3.3 V, and each anode and each collector joins it with one tin bridge.
-Both cathodes join the wire in column 16, so both emitters share one resistor of the IR board, R7
-or R12.
+Both cathodes join the wire in column 16, so both emitters share R11 of the IR board.
 
-The build takes two of these boards. The left inlanes' plugs into J-IR-INLANE-L
-and the right inlanes' into J-IR-INLANE-R. The second one is sawn 14 holes long from the unused 6 x 28 perfboard. The netlist is the
-pair7 board of schematic.py, and pair12 differs in its names alone.
+The board plugs into J-IR-INLANE-R. The netlist is the inlane-right board of schematic.py. The left
+inlane board, inlane-left.layout.py, is built alike on another piece.
 
 The header is an angled one on the bottom, clear of the side the sensors look at. Its insulator
 covers row N there, so every wire ends in row M and tin on the top joins it to the header's joint.
@@ -21,15 +19,15 @@ from layout import Layout
 # the port expander's board keeps columns 1 to 14, the saw takes column 15
 OFFCUT_OF = "model/parts/port-expander/expander-board.layout.py"
 
-L = Layout("14x20", title="QRE pair board, built twice: INLANE-L, and INLANE-R for channels 12 and 13",
+L = Layout("14x20", title="Inlane right",
            cut=(16, 20),
-           netlist=("model/parts/ir-reflective/figures.py", "pair7"))
+           netlist=("model/parts/ir-reflective/figures.py", "inlane-right"))
 
 # pins 1 to 4: anode, cathode, collector, emitter
 L.part("U4", "qre1113", ["D19", "D17", "E17", "E19"])
 L.part("U5", "qre1113", ["J19", "J17", "K17", "K19"])
-L.part("J-IR-INLANE-L", "header_male_90", ["N17", "N18", "N19", "N20"], out=(0, 1), under=True,
-       title="J-IR-INLANE-L", sub="J-IR-INLANE-R on the second board")
+L.part("J-IR-INLANE-R", "header_male_90", ["N17", "N18", "N19", "N20"], out=(0, 1), under=True,
+       title="J-IR-INLANE-R", sub="the IR board")
 
 # 3.3 V down the middle column
 L.bare("D18", "M18")

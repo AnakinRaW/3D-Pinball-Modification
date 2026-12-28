@@ -6,6 +6,7 @@ import { resolve } from "node:path";
 import { render } from "preact";
 import { act } from "preact/test-utils";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import figures from "../config/figures.json";
 import { CardLink } from "../src/link/card-link";
 import { liveFrame, readLiveLights } from "../src/link/live-lights";
 import type { TeensyPort } from "../src/link/web-serial";
@@ -143,7 +144,7 @@ describe.runIf(built)("the Lights tab on the connected machine", () => {
 
   it("takes the adapter of the machine", async () => {
     await ask();
-    await say(READY.replace("2000", "2920"));
+    await say(READY.replace("2000", String(figures.i_budget_6a.value)));
     expect(studio.adapter.value).toBe(6);
     await say("LIGHTS END a game runs");
     expect(live.value).toBe("off");

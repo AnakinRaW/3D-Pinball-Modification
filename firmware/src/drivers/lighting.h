@@ -41,7 +41,7 @@ public:
     /// LED, so a white one may draw half of what one of the smaller adapter's may, and a strip
     /// carries about the same current with both.
     static constexpr Profile PROFILE_3A = {2, 255, 255, 2000, true};
-    static constexpr Profile PROFILE_6A = {1, 128, 255, 2900, false};
+    static constexpr Profile PROFILE_6A = {1, 128, 255, 2930, false};
 
     /// What one LED of the strip draws at full value, in mW at 5 V and rounded up, from the
     /// currents measured in docs/research/Custom/sezo-ws2812b-strip.md.
