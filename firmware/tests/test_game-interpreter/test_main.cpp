@@ -1836,6 +1836,7 @@ struct StandInDrain : GameDrain {
     uint8_t releases = 0;
 
     uint8_t stored() const override { return held; }
+    bool ballAt(Place place) const override { return held > (place == Place::FRONT ? 0 : 1); }
     bool release() override {
         if (busy || held == 0) {
             return false;

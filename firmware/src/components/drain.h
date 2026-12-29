@@ -52,6 +52,9 @@ public:
     /// Gets how many balls lie on the front and the back foil at this moment.
     uint8_t stored() const override;
 
+    /// Gets whether a ball lies on the foil of a place in the store at this moment.
+    bool ballAt(Place place) const override;
+
     /// Moves the separator to its end position, which lets the front ball into the plunger lane.
     ///
     /// @return  False while a release runs and while the store is empty, which moves nothing.

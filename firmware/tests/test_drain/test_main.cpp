@@ -6,7 +6,7 @@
 //
 //   at-start        the balls in the store at the first update() raise no BALL_STORED
 //   stored          each ball that closes a foil gives BALL_STORED with the balls stored, two
-//                   balls at once give two, and stored() reads the foils
+//                   balls at once give two, and stored() and ballAt() read the foils
 //   release         release() moves the separator out and refuses while it runs or the store is
 //                   empty, and the exit's ball gives BALL_RELEASED and moves it back
 //   release-failed  without the exit's ball the release ends after the travel and the roll with
@@ -174,6 +174,8 @@ static void testStored() {
     TEST_ASSERT_TRUE(made.events[0].type == EventType::BALL_STORED);
     TEST_ASSERT_EQUAL_UINT32(1, made.events[0].payload);
     TEST_ASSERT_EQUAL_UINT32(t, made.events[0].time);
+    TEST_ASSERT_TRUE(drain.ballAt(Drain::Place::FRONT));
+    TEST_ASSERT_FALSE(drain.ballAt(Drain::Place::BACK));
     t += STEP_US;
     set(t, EVERY_PIN & ~(FRONT | BACK));
     made = pass(drain, t + PASS_US);
@@ -181,6 +183,7 @@ static void testStored() {
     TEST_ASSERT_TRUE(made.events[0].type == EventType::BALL_STORED);
     TEST_ASSERT_EQUAL_UINT32(2, made.events[0].payload);
     TEST_ASSERT_EQUAL_UINT8(2, drain.stored());
+    TEST_ASSERT_TRUE(drain.ballAt(Drain::Place::BACK));
     // A ball that rocks off the back foil and back gives no further event.
     t += STEP_US;
     set(t, EVERY_PIN & ~FRONT);

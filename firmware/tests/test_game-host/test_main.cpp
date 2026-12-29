@@ -111,6 +111,7 @@
 #include "core/device-monitor.h"
 #include "drivers/ir-sensing.h"
 #include "drivers/magnetic-rotary.h"
+#include "game/game-drain.h"
 #include "game/card-games.h"
 #include "game/free-play.h"
 #include "game/rules/interpreter/game-interpreter.h"
@@ -2495,6 +2496,33 @@ static void testConfigReport() {
     card.files.erase("/games/x/game.yml");
 }
 
+// A drain whose two places hold the balls the test puts there.
+struct StoreDrain : GameDrain {
+    bool front = false;
+    bool back = false;
+    uint8_t stored() const override { return uint8_t((front ? 1 : 0) + (back ? 1 : 0)); }
+    bool ballAt(Place place) const override { return place == Place::FRONT ? front : back; }
+    bool release() override { return false; }
+    bool releasing() const override { return false; }
+};
+
+// Gets whether the bulb that stands before a label glows.
+static bool bulbGlows(lv_obj_t* obj, const char* text) {
+    lv_obj_t* before = nullptr;
+    for (uint32_t i = 0; i < lv_obj_get_child_count(obj); ++i) {
+        lv_obj_t* child = lv_obj_get_child(obj, int32_t(i));
+        if (before != nullptr && lv_obj_check_type(child, &lv_label_class) &&
+            strcmp(lv_label_get_text(child), text) == 0) {
+            return lv_obj_get_style_shadow_width(before, LV_PART_MAIN) > 0;
+        }
+        if (bulbGlows(child, text)) {
+            return true;
+        }
+        before = child;
+    }
+    return false;
+}
+
 static void testStatus() {
     Game* const games[] = {&gameA};
     CardFault inserted;
@@ -2518,6 +2546,23 @@ static void testStatus() {
     logWarning("host", "a warning of the status test");
     screens.openStatus();
     TEST_ASSERT_TRUE(screens.stage() == HostScreens::Stage::STATUS);
+    // The store's bulbs follow the balls while the page shows.
+    StoreDrain store;
+    machine.drain = &store;
+    lv_obj_t* layer = ScreenAccess::hostLayer(screen);
+    screens.update();
+    TEST_ASSERT_TRUE(showsText(layer, "Front ball"));
+    TEST_ASSERT_FALSE(bulbGlows(layer, "Front ball"));
+    store.front = true;
+    screens.update();
+    TEST_ASSERT_TRUE(bulbGlows(layer, "Front ball"));
+    TEST_ASSERT_FALSE(bulbGlows(layer, "Back ball"));
+    store.front = false;
+    store.back = true;
+    screens.update();
+    TEST_ASSERT_FALSE(bulbGlows(layer, "Front ball"));
+    TEST_ASSERT_TRUE(bulbGlows(layer, "Back ball"));
+    machine.drain = nullptr;
     // A device that works opens nothing, a failed one its dialog over the warning lights.
     screens.openTile(SEPARATOR);
     TEST_ASSERT_TRUE(screens.stage() == HostScreens::Stage::STATUS);

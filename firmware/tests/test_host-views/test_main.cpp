@@ -1942,6 +1942,18 @@ void testWarningLights() {
     // The tiles come from warning-lights-view.yml, and its tile gives the objects of the last.
     TEST_ASSERT_EQUAL_PTR(failed, v.built().object("tile"));
     TEST_ASSERT_NOT_NULL(v.built().object("warnings"));
+    // The store's bulbs light for the balls that lie in it.
+    const auto glow = [&](const char* name) {
+        return lv_obj_get_style_shadow_width(v.built().object(name), LV_PART_MAIN);
+    };
+    TEST_ASSERT_EQUAL_INT32(0, glow("front_ball"));
+    TEST_ASSERT_EQUAL_INT32(0, glow("back_ball"));
+    v.showStore(true, false);
+    TEST_ASSERT_TRUE(glow("front_ball") > 0);
+    TEST_ASSERT_EQUAL_INT32(0, glow("back_ball"));
+    v.showStore(false, true);
+    TEST_ASSERT_EQUAL_INT32(0, glow("front_ball"));
+    TEST_ASSERT_TRUE(glow("back_ball") > 0);
     // Without warnings the header holds no button for them.
     v.build(rig.parent, tiles, 4, 0, pressed, nullptr);
     run();

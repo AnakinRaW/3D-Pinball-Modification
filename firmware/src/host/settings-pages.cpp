@@ -2,6 +2,7 @@
 #include "host/game-pages.h"
 #include "components/config-keys.h"
 #include "core/version.h"
+#include "game/game-drain.h"
 #include "game/rules/interpreter/game-definition.h"
 #include "game/rules/interpreter/rule-figures.h"
 #include "host/device-tiles.h"
@@ -39,8 +40,8 @@ static_assert(GameSettingsView::PLACES == HighScoreList::PLACES, "STATS shows th
 static_assert(GameSettingsView::RECORDS == HighScoreList::CATEGORIES, "STATS shows every record");
 static_assert(RuleCardView::LINES == GameDefinition::CARD_LINES, "the card shows every line");
 constexpr char DOT[] = " \u00B7 ";   // the middle dot between the parts of the card's heading
-static_assert(deviceTiles::COUNT + 1 <= WarningLightsView::TILES_MAX,
-              "the warning lights hold every device's tile and the warnings");
+static_assert(deviceTiles::COUNT <= WarningLightsView::TILES_MAX,
+              "the warning lights hold every device's tile");
 
 /// Copies @p from into @p to in capitals, cut to fit.
 static void capitals(const char* from, char* to, size_t room) {
@@ -912,6 +913,15 @@ void SettingsPages::StatusPage::open(lv_obj_t* layerIn) {
         tiles[t].light = deviceTiles::light(owner.host.failedDevices(), t);
     }
     view.build(layer, tiles, deviceTiles::COUNT, warningList.count(), pressed, this);
+    update();
+}
+
+void SettingsPages::StatusPage::update() {
+    const GameDrain* drain = owner.host.drain();
+    if (drain != nullptr) {
+        view.showStore(drain->ballAt(GameDrain::Place::FRONT),
+                       drain->ballAt(GameDrain::Place::BACK));
+    }
 }
 
 void SettingsPages::StatusPage::close() {

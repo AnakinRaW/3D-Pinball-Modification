@@ -1085,6 +1085,7 @@ void tilePressed(uint8_t action, int32_t value, void* context) {
 void warningLightsPage(lv_obj_t* parent) {
     warningLights.build(parent, TILES, sizeof(TILES) / sizeof(TILES[0]), WARNINGS_COUNT,
                         tilePressed, const_cast<Step*>(TILES_STEPS));
+    warningLights.showStore(true, false);
     noteBuilt("warning-lights-view", warningLights.built());
 }
 
