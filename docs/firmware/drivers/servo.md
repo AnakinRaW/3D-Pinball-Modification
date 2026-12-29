@@ -10,7 +10,7 @@ A timer repeats the servo pulse in every frame of 20 ms. A new pulse width writt
 
 The servo sits in the ball drain as part of the ball separator, where it moves a small seesaw. It has two positions. The start position and the end position put the seesaw at its two extremes.
 
-`moveTo()` takes the servo to one of the two positions at the speed the [config](#config) sets. The config holds their angles as well.
+`moveTo()` takes the servo to one of the two positions at the speed the [config](#config) sets. The config holds their angles as well. A speed handed to `moveTo()` holds for that move, so the [drain](../components/drain.md#release) can turn the separator faster to set a resting ball rolling.
 
 ## Config
 

@@ -586,6 +586,7 @@ The program `servo` checks the [servo driver](drivers/servo.md) at the bench.
 | Test | Runs on | Steps | Passes when |
 |---|---|---|---|
 | `ends` | bench | Move between the two end positions several times | The seesaw reaches each extreme, and the servo does not strain or hum against it |
+| `quick` | bench | Move between the two end positions three times at the fastest speed, each move lasting its travel, then out and back at the config's speed | The seesaw turns quickly between both extremes, then slowly |
 
 ### Audio
 

@@ -38,20 +38,27 @@ public:
         return true;
     }
 
-    /// Notes the target and counts the move.
-    void moveTo(Position target) {
+    /// Notes the target and the config's speed, and counts the move.
+    void moveTo(Position target) { moveTo(target, settings.speedDegS); }
+
+    /// Notes the target and the speed, held inside its range, and counts the move.
+    void moveTo(Position target, uint32_t speedDegS) {
         lastTarget = target;
+        lastSpeedDegS = held(speedDegS);
         moves = moves + 1;
     }
 
     Position position() const { return lastTarget; }
 
+    /// The real driver's travel time at the config's speed.
+    uint32_t travelMs() const { return travelMs(settings.speedDegS); }
+
     /// The real driver's travel time: the span at the speed, in whole frames of 20 ms.
-    uint32_t travelMs() const {
+    uint32_t travelMs(uint32_t speedDegS) const {
         const uint32_t spanDeg = settings.startDeg > settings.endDeg
                                      ? settings.startDeg - settings.endDeg
                                      : settings.endDeg - settings.startDeg;
-        const uint32_t stepMdeg = settings.speedDegS * FRAME_MS;
+        const uint32_t stepMdeg = held(speedDegS) * FRAME_MS;
         return (spanDeg * MDEG_PER_DEG + stepMdeg - 1) / stepMdeg * FRAME_MS;
     }
 
@@ -59,8 +66,9 @@ public:
 
     // ---- For the tests
 
-    uint32_t moves = 0;        // the calls of moveTo()
-    uint32_t configures = 0;   // the calls of configure()
+    uint32_t moves = 0;           // the calls of moveTo()
+    uint32_t lastSpeedDegS = 0;   // the speed of the last moveTo()
+    uint32_t configures = 0;      // the calls of configure()
     bool begun = false;
     bool stuck = false;   // the fault failed() reports
 
@@ -68,6 +76,13 @@ private:
     static constexpr uint8_t END_DEG = 40;
     static constexpr uint32_t FRAME_MS = 20;
     static constexpr uint32_t MDEG_PER_DEG = 1000;
+
+    /// Holds a speed inside its range, as the real driver does.
+    static uint32_t held(uint32_t speedDegS) {
+        return speedDegS < SPEED_MIN_DEG_S   ? SPEED_MIN_DEG_S
+               : speedDegS > SPEED_MAX_DEG_S ? SPEED_MAX_DEG_S
+                                             : speedDegS;
+    }
 
     Settings settings;
     Position lastTarget = Position::START;

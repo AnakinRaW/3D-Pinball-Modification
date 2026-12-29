@@ -55,12 +55,29 @@ public:
     /// @param target  The end position to move to.
     void moveTo(Position target);
 
+    /// Moves the servo at a given speed to one of its two end positions.
+    ///
+    /// The speed holds for this move. The next moveTo() without a speed takes the config's speed
+    /// again. Does nothing once begin() has failed.
+    ///
+    /// @param target     The end position to move to.
+    /// @param speedDegS  The speed. A speed outside SPEED_MIN_DEG_S to SPEED_MAX_DEG_S counts as
+    ///                   the nearer end.
+    void moveTo(Position target, uint32_t speedDegS);
+
     /// Gets the end position last moved to.
     Position position() const { return lastTarget; }
 
     /// Gets how long a move from one end position to the other takes at the config's speed, in
     /// whole frames, rounded up.
     uint32_t travelMs() const;
+
+    /// Gets how long a move from one end position to the other takes at a given speed, in whole
+    /// frames, rounded up.
+    ///
+    /// @param speedDegS  The speed. A speed outside SPEED_MIN_DEG_S to SPEED_MAX_DEG_S counts as
+    ///                   the nearer end, as for moveTo().
+    uint32_t travelMs(uint32_t speedDegS) const;
 
     /// Gets the servo as failed once its timer has not taken the no-pulse setting in attach().
     Fault failed() const override { return {stuck, 0}; }
