@@ -47,8 +47,9 @@ private:
     DrainBeamTestView shownView;
 };
 
-/// The coils: a pull of the chosen coil on FIRE, each coil in turn on CYCLE, the bumpers' contacts
-/// armed for OperatorTest::ARM_MS on ARM, and the pull times, which SAVE writes into the config.
+/// The coils: a pull of the chosen coils together on FIRE, of the three bumpers on BUMPERS and of
+/// each coil in turn on CYCLE, the bumpers' contacts armed for OperatorTest::ARM_MS on ARM, and the
+/// pull times, which SAVE writes into the config.
 class SolenoidsStation final : public Station {
 public:
     static constexpr uint32_t CYCLE_PAUSE_MS = 1000;   // a decision: one pull a second
@@ -63,8 +64,11 @@ private:
     void refresh(uint32_t nowMs) override;
     void press(uint8_t action, int32_t value) override;
 
-    /// Fires a coil, or notes why the test refused.
-    bool fire(uint8_t coil);
+    /// Fires the coils of @p coils together, bit 0 for coil 0, or notes why the test refused.
+    void fire(uint8_t coils);
+
+    /// Lengthens the pull time of each coil of @p coils by PULL_STEP_MS, or shortens it.
+    void step(uint8_t coils, bool longer);
 
     /// Hands the driver the pull times the page shows.
     void apply();
@@ -72,7 +76,7 @@ private:
     SolenoidsTestView shownView;
     uint32_t pullMs[SolenoidsTestView::COILS] = {};
     uint32_t hits[SolenoidsTestView::COILS] = {};
-    uint8_t chosen = 0;      // the coil MINUS, PLUS and FIRE act on
+    uint8_t chosen = 1;      // the coils MINUS, PLUS and FIRE act on, bit 0 for coil 0
     uint8_t cycleNext = 0;   // the coil CYCLE pulls next, COILS while CYCLE rests
     uint32_t cycleMs = 0;    // millis() at CYCLE's last pull
 };

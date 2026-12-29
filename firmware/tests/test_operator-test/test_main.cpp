@@ -5,8 +5,11 @@
 //   start          the test does not start while a game runs, starts on its menu otherwise, and
 //                  holds the host until its last page goes
 //   stations       a tile with a station opens it, and a tile without one opens nothing
-//   exclusion      one coil at a time: a pull waits for the last pull and its cool-down, the servo
+//   exclusion      one pull at a time: a pull waits for the last pull and its cool-down, the servo
 //                  waits for the coils, a coil for the servo, and neither moves while armed
+//   together       FIRE pulls every chosen coil at the same time and BUMPERS the three bumpers, the
+//                  next pull waits for the longest of them, and no coil, a fourth coil and armed
+//                  contacts are refused
 //   lights         the host's show plays through the test and stops while the lights' station shows
 //   arm-timeout    the bumpers' contacts disarm by themselves ARM_MS after ARM
 //   coils-page     the coils' page steps the chosen coil's pull time, saves the pull times, and
@@ -38,6 +41,7 @@
 #include "components/sounds.h"
 #include "components/video-player.h"
 #include "core/clock.h"
+#include "core/pins.h"
 #include "drivers/contacts.h"
 #include "drivers/ir-sensing.h"
 #include "game/free-play.h"
@@ -61,6 +65,7 @@ constexpr uint32_t PASS_US = 5000;          // a pass of the main loop in the te
 constexpr uint32_t PERIOD_US = DriverTick::PERIOD_US;
 constexpr uint32_t MOST_PASSES = 400;   // far more than a launch needs
 constexpr uint8_t SOLENOIDS_TILE = 2;   // the coils' tile of the warning lights
+constexpr uint8_t SCOOP_COIL = 3;       // the solenoid driver's last coil
 constexpr uint8_t BALL_SENSORS_TILE = 3;
 constexpr uint8_t SPEAKER_TILE = 7;
 constexpr uint8_t CARD_TILE = 8;
@@ -334,6 +339,12 @@ struct Rig {
         lv_obj_send_event(o, LV_EVENT_CLICKED, nullptr);
         pass();
     }
+
+    // Presses the tile of a coil on the coils' page.
+    void choose(int32_t coil) {
+        static_cast<Station*>(stack.top())->take(SolenoidsTestView::CHOOSE, coil);
+        pass();
+    }
 };
 
 void setUp() {
@@ -424,7 +435,7 @@ static void testStations() {
     TEST_ASSERT_TRUE(rig.stack.top()->stage() == HostStage::TEST_MENU);
 }
 
-// exclusion: one coil at a time, the servo and the coils never together, and neither while armed.
+// exclusion: one pull at a time, the servo and the coils never together, and neither while armed.
 static void testExclusion() {
     Rig rig;
     TEST_ASSERT_TRUE(rig.test.openMenu(rig.stack));
@@ -459,6 +470,77 @@ static void testExclusion() {
     TEST_ASSERT_FALSE(rig.test.fire(3, refused));
     advance(coils.pullMs(2) * US_PER_MS + SolenoidDriver::COOL_US);
     TEST_ASSERT_TRUE(rig.test.fire(3, refused));
+}
+
+/// Gets the coils that are on, bit 0 for coil 0, from their trigger pins.
+static uint8_t coilsOn() {
+    uint8_t on = 0;
+    for (uint8_t c = 0; c < SolenoidDriver::COILS; ++c) {
+        on = uint8_t(on | (fakeOutputs[pins::SOLENOID_TRIGGERS[c]] << c));
+    }
+    return on;
+}
+
+// together: BUMPERS and FIRE pull several coils at once and hold the next pull back for the longest
+// of them, and no coil, a fourth coil and armed contacts are refused.
+static void testTogether() {
+    Rig rig;
+    SolenoidDriver::Settings uneven;
+    uneven.pullMs[0] = 20;
+    uneven.pullMs[1] = 80;
+    uneven.pullMs[2] = 40;
+    coils.configure(uneven);
+    TEST_ASSERT_TRUE(rig.test.openMenu(rig.stack));
+    TEST_ASSERT_TRUE(rig.test.openStation(rig.stack, SOLENOIDS_TILE));
+    rig.pass();
+    const TestView& view = static_cast<const Station*>(rig.stack.top())->shown();
+    TEST_ASSERT_EQUAL_HEX8(0, coilsOn());
+    rig.press("bumpers");
+    TEST_ASSERT_EQUAL_HEX8(0b0111, coilsOn());
+    // The shortest pull ends, and the longest still holds the next one back.
+    advance((uneven.pullMs[0] + 1) * US_PER_MS + SolenoidDriver::COOL_US);
+    TEST_ASSERT_EQUAL_HEX8(0b0110, coilsOn());
+    const char* refused = "";
+    TEST_ASSERT_FALSE(rig.test.fireTogether(0b0011, refused));
+    TEST_ASSERT_EQUAL_STRING("A coil still pulls or cools", refused);
+    TEST_ASSERT_FALSE(rig.test.fire(SCOOP_COIL, refused));
+    advance(uneven.pullMs[1] * US_PER_MS + SolenoidDriver::COOL_US);
+    TEST_ASSERT_EQUAL_HEX8(0, coilsOn());
+    // Coil 0 is chosen at first. With coil 2 beside it, FIRE pulls the two and PLUS steps both.
+    rig.choose(2);
+    rig.press("plus");
+    TEST_ASSERT_EQUAL_UINT32(uneven.pullMs[0] + 1, coils.pullMs(0));
+    TEST_ASSERT_EQUAL_UINT32(uneven.pullMs[1], coils.pullMs(1));
+    TEST_ASSERT_EQUAL_UINT32(uneven.pullMs[2] + 1, coils.pullMs(2));
+    rig.press("fire");
+    TEST_ASSERT_EQUAL_HEX8(0b0101, coilsOn());
+    advance(coils.pullMs(2) * US_PER_MS + SolenoidDriver::COOL_US);
+    rig.passFor(Station::REFRESH_MS * 2);
+    TEST_ASSERT_EQUAL_INT32(2, view.number("hits.0"));
+    TEST_ASSERT_EQUAL_INT32(1, view.number("hits.1"));
+    TEST_ASSERT_EQUAL_INT32(2, view.number("hits.2"));
+    TEST_ASSERT_EQUAL_INT32(0, view.number("hits.3"));
+    // A fourth coil is more than the supply carries.
+    rig.choose(1);
+    rig.choose(SCOOP_COIL);
+    rig.press("fire");
+    TEST_ASSERT_EQUAL_HEX8(0, coilsOn());
+    TEST_ASSERT_EQUAL_STRING("At most three coils at once", view.text("note"));
+    // A second press drops a coil, and with none left FIRE pulls nothing.
+    for (int32_t c = 0; c < int32_t(SolenoidDriver::COILS); ++c) {
+        rig.choose(c);
+    }
+    rig.press("fire");
+    TEST_ASSERT_EQUAL_HEX8(0, coilsOn());
+    TEST_ASSERT_EQUAL_STRING("Choose a coil first", view.text("note"));
+    // Armed, no bumper pulls, and the page counts none.
+    rig.test.arm(true);
+    rig.press("bumpers");
+    TEST_ASSERT_EQUAL_HEX8(0, coilsOn());
+    rig.passFor(Station::REFRESH_MS * 2);
+    TEST_ASSERT_EQUAL_INT32(2, view.number("hits.0"));
+    TEST_ASSERT_TRUE(rig.test.leaveTop());
+    coils.configure(solenoidSettings(config));
 }
 
 // lights: the host's show plays on every page of the test but the lights' station.
@@ -631,7 +713,8 @@ static void testCommands() {
     TEST_ASSERT_TRUE(rig.test.running());
     TEST_ASSERT_EQUAL_STRING("solenoids-test-view", topLayout(rig.stack).c_str());
     const auto& view = static_cast<const Station*>(rig.stack.top())->shown();
-    // A press with its item chooses coil 2, and FIRE pulls it.
+    // A press with its item drops coil 0 from the choice and takes coil 2 in, and FIRE pulls it.
+    rig.test.command("TEST PRESS choose 0");
     rig.test.command("TEST PRESS choose 2");
     rig.passFor(Station::REFRESH_MS * 2);
     TEST_ASSERT_EQUAL_INT32(1, view.number("chosen.2"));
@@ -639,6 +722,21 @@ static void testCommands() {
     rig.test.command("TEST PRESS fire");
     rig.passFor(Station::REFRESH_MS * 2);
     TEST_ASSERT_EQUAL_INT32(1, view.number("hits.2"));
+    TEST_ASSERT_EQUAL_INT32(0, view.number("hits.0"));
+    // The computer's presses for one coil leave the choice as it is, and pass over a coil past the
+    // last.
+    const int32_t pull = view.number("pull.1");
+    rig.test.command("TEST PRESS longer 1");
+    rig.test.command("TEST PRESS longer 1");
+    rig.test.command("TEST PRESS shorter 1");
+    rig.test.command("TEST PRESS longer 9");
+    rig.test.command("TEST PRESS fire_coil 1");
+    rig.passFor(Station::REFRESH_MS * 2);
+    TEST_ASSERT_EQUAL_INT32(pull + 1, view.number("pull.1"));
+    TEST_ASSERT_EQUAL_INT32(1, view.number("hits.1"));
+    TEST_ASSERT_EQUAL_INT32(1, view.number("hits.2"));
+    TEST_ASSERT_EQUAL_INT32(1, view.number("chosen.2"));
+    TEST_ASSERT_EQUAL_INT32(0, view.number("chosen.1"));
     rig.test.command("TEST PRESS boom");
     TEST_ASSERT_EQUAL_STRING("TEST FAIL no such action on this station\n",
                              port.answers.back().c_str());
@@ -825,6 +923,7 @@ int main() {
     RUN_TEST(testStart);
     RUN_TEST(testStations);
     RUN_TEST(testExclusion);
+    RUN_TEST(testTogether);
     RUN_TEST(testLights);
     RUN_TEST(testArmTimeout);
     RUN_TEST(testCoilsPage);

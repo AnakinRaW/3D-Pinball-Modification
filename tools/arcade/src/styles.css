@@ -3677,7 +3677,7 @@ button.link-pill:hover:not(:disabled) {
   color: var(--faint);
 }
 
-/* the coils: a card each, the chosen one outlined */
+/* the coils: a card each, the ticked ones outlined */
 .station-coils {
   flex-basis: 100% !important;
   display: grid;
@@ -3704,6 +3704,42 @@ button.link-pill:hover:not(:disabled) {
   font-size: 16px;
   font-weight: 650;
 }
+.station-coil label {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  cursor: pointer;
+}
+.station-coil input {
+  appearance: none;
+  display: grid;
+  place-content: center;
+  width: 22px;
+  height: 22px;
+  margin: 0;
+  border: 2px solid var(--line);
+  border-radius: 6px;
+  background: var(--bg);
+  cursor: pointer;
+}
+.station-coil input:hover,
+.station-coil input:focus-visible {
+  outline: none;
+  border-color: var(--accent);
+}
+.station-coil input:checked {
+  border-color: var(--accent);
+  background: var(--accent);
+}
+.station-coil input:checked::before {
+  content: "";
+  width: 6px;
+  height: 11px;
+  margin-top: -3px;
+  border: solid var(--on-accent);
+  border-width: 0 2.5px 2.5px 0;
+  transform: rotate(45deg);
+}
 .station-fire {
   margin-top: 6px;
   padding: 10px !important;
@@ -3712,6 +3748,9 @@ button.link-pill:hover:not(:disabled) {
   color: var(--on-accent);
   background: var(--editor-error);
   border: none;
+}
+.station-actions .station-fire {
+  margin-top: 0;
 }
 .station-fire:disabled {
   background: var(--line);

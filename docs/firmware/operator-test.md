@@ -23,7 +23,7 @@ A device has a station once its driver runs in the firmware. A station's header 
 | Sea lion | Where the rod points as a compass, its angle, its turns and what the sensor makes of the magnet | ZERO | Nothing |
 | Drain beam | The beam between emitter and receiver, whole while it is clear and ending at a ball while something breaks it | None | Nothing |
 | Ball sensors | Each sensor's bulb, value and name, and the chosen sensor's levels | On the display, a tap that chooses a sensor. The Arcade measures the clear track and a ball, saves a sensor's values and sets the read order | The sensors' values and the read order |
-| Solenoids | Each coil's pull time and hits | FIRE, CYCLE, ARM, a step of the chosen coil's pull time | The pull times |
+| Solenoids | Each coil's pull time and hits | FIRE, BUMPERS, CYCLE, ARM, a step of the chosen coils' pull times | The pull times |
 | Separator | The servo's end angles and speed | A move to either end, a step of each setting | The angles and the speed |
 | Lights | The pattern that runs, and the lamp or the strip the Arcade lights alone | Every lamp white, the colors in turn, a run along the strips, all lamps off | Nothing |
 | Memory card | The result of the last test and the log's lost lines | A test file written, read back and compared | Nothing |
@@ -31,7 +31,7 @@ A device has a station once its driver runs in the firmware. A station's header 
 
 The speaker has no station. Its levels stay on the Sound page, where the player sets them as well. The screen's tile opens the touch calibration of the Service page.
 
-A station refreshes its values every 50 ms, which is fast enough for a turning rod. CYCLE pulls one coil after the other with 1 s between two pulls, so each pull is heard apart from the next.
+A station refreshes its values every 50 ms, which is fast enough for a turning rod. CYCLE pulls one coil after the other with 1 s between two pulls, so each pull is heard apart from the next. FIRE pulls every chosen coil at the same time and BUMPERS the three bumpers, which shows whether the supply carries them together.
 
 ## Settings
 
@@ -41,7 +41,7 @@ A changed value acts on the driver at once, so a pull time is tried with the nex
 
 The test reaches a device only through its driver's calls, so the driver's limits hold as in a game.
 
-- A coil pulls only through `SolenoidDriver::fire()`, so the [solenoid driver](drivers/solenoid.md)'s pull-time limit and cool-down hold. A pull waits until the last pull and its cool-down have ended, so one coil pulls at a time.
+- A coil pulls only through `SolenoidDriver::fire()`, so the [solenoid driver](drivers/solenoid.md)'s pull-time limit and cool-down hold. A pull waits until the last pull and its cool-down have ended. At most three coils pull together, the most the [power board](../parts/power/design.md) is designed for.
 - The servo and the coils never work at the same time. A coil waits until the servo has ended its travel. The servo waits until the last pull and its cool-down have ended.
 - ARM arms the bumpers' contacts only from the Solenoids station. While they are armed, neither a coil nor the servo moves by hand. They disarm by themselves 60 s after ARM, so a forgotten screen does not leave the coils live.
 - Leaving the test disarms the contacts, stops the sensor's magnet reading and moves the servo back to its start once no coil pulls.
@@ -53,7 +53,7 @@ The Arcade runs each station from a page for its device, with what the small dis
 | Command | What the firmware does |
 |---|---|
 | `TEST OPEN <device>` | Opens the device's station in place of a station on top. The device is the station's layout without `-test-view`, as `solenoids` |
-| `TEST PRESS <action> [item]` | Presses a button of the station on top, by the name its layout's `on_press` gives it, as `fire`. A button of a list, such as a coil's tile, takes its item. A station also takes actions that only the Arcade presses: `single <place>` lights the lamp at that place among the playfield's lamps, counted from 1. `strip <number>` lights one strip: 1 the left perimeter, 2 the right perimeter, 3 the ceiling. On the ball sensors' station, `clear` measures every sensor over a clear track, `ball <place>` measures the sensor at that place of the read order with a ball on it, counted from 0, `save <place>` saves that sensor's values, and `order` sets the read order from every sensor's values |
+| `TEST PRESS <action> [item]` | Presses a button of the station on top, by the name its layout's `on_press` gives it, as `fire`. A button of a list, such as a coil's tile, takes its item. A station also takes actions that only the Arcade presses: `fire_coil <coil>`, `shorter <coil>` and `longer <coil>` fire one coil and step its pull time, whichever coils are chosen. `single <place>` lights the lamp at that place among the playfield's lamps, counted from 1. `strip <number>` lights one strip: 1 the left perimeter, 2 the right perimeter, 3 the ceiling. On the ball sensors' station, `clear` measures every sensor over a clear track, `ball <place>` measures the sensor at that place of the read order with a ball on it, counted from 0, `save <place>` saves that sensor's values, and `order` sets the read order from every sensor's values |
 | `TEST CLOSE` | Leaves every page of the test, which ends it |
 | `TEST WATCH` | Sends the values of the page that shows as one line each time a value changes. The line names the page's layout and each value with its name, as [`test-view.h`](../../firmware/src/host/views/test/test-view.h) gives. `TEST END` follows when no page of the test shows |
 | `TEST STOP` | Ends the lines |

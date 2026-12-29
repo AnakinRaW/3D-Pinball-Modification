@@ -1245,9 +1245,9 @@ const Step TEST_MENU_STEPS[] = {{"BACK", BACK}, {"STATION", nullptr}};
 const Step SEA_LION_STEPS[] = {{"BACK", BACK}, {"ZERO", nullptr}};
 const Step DRAIN_BEAM_STEPS[] = {{"BACK", BACK}};
 const Step BALL_SENSORS_STEPS[] = {{"BACK", BACK}, {"CHOOSE", nullptr}};
-const Step SOLENOIDS_STEPS[] = {{"BACK", BACK},     {"CHOOSE", nullptr}, {"MINUS", nullptr},
-                                {"PLUS", nullptr},  {"FIRE", nullptr},   {"ARM", nullptr},
-                                {"CYCLE", nullptr}, {"SAVE", nullptr}};
+const Step SOLENOIDS_STEPS[] = {{"BACK", BACK},    {"CHOOSE", nullptr}, {"MINUS", nullptr},
+                                {"PLUS", nullptr}, {"FIRE", nullptr},   {"BUMPERS", nullptr},
+                                {"ARM", nullptr},  {"CYCLE", nullptr},  {"SAVE", nullptr}};
 const Step SEPARATOR_STEPS[] = {{"BACK", BACK},     {"GO START", nullptr}, {"GO END", nullptr},
                                 {"MINUS", nullptr}, {"PLUS", nullptr},     {"SAVE", nullptr}};
 const Step LIGHTS_TEST_STEPS[] = {
@@ -1343,7 +1343,8 @@ void ballSensorsTestPage(lv_obj_t* parent) {
     noteBuilt(ballSensorsTest.layout(), ballSensorsTest.built());
 }
 
-int32_t chosenCoil = 1;   // the coil the made-up coils' page acts on
+// the coils the made-up coils' page acts on, bit 0 for coil 0
+uint8_t chosenCoils = 0b0101;
 int32_t coilPulls[SolenoidsTestView::COILS] = {18, 20, 20, 24};
 constexpr int32_t SAVED_PULL_MS = 20;   // what the made-up config holds for every coil
 
@@ -1352,7 +1353,7 @@ void showCoils() {
     bool unsaved = false;
     for (uint8_t c = 0; c < SolenoidsTestView::COILS; ++c) {
         snprintf(name, sizeof name, "chosen.%u", unsigned(c));
-        solenoidsTest.set(name, c == chosenCoil ? 1 : 0);
+        solenoidsTest.set(name, (chosenCoils >> c) & 1);
         snprintf(name, sizeof name, "pull.%u", unsigned(c));
         solenoidsTest.set(name, coilPulls[c]);
         unsaved = unsaved || coilPulls[c] != SAVED_PULL_MS;
@@ -1363,11 +1364,13 @@ void showCoils() {
 void solenoidsPressed(uint8_t action, int32_t value, void* context) {
     pressed(action, value, context);
     if (action == SolenoidsTestView::CHOOSE) {
-        chosenCoil = value;
-    } else if (action == SolenoidsTestView::MINUS) {
-        coilPulls[chosenCoil] = coilPulls[chosenCoil] - 1;
-    } else if (action == SolenoidsTestView::PLUS) {
-        coilPulls[chosenCoil] = coilPulls[chosenCoil] + 1;
+        chosenCoils = uint8_t(chosenCoils ^ (1U << value));
+    } else if (action == SolenoidsTestView::MINUS || action == SolenoidsTestView::PLUS) {
+        for (uint8_t c = 0; c < SolenoidsTestView::COILS; ++c) {
+            if ((chosenCoils & (1U << c)) != 0) {
+                coilPulls[c] = coilPulls[c] + (action == SolenoidsTestView::PLUS ? 1 : -1);
+            }
+        }
     } else if (action == SolenoidsTestView::SAVE) {
         for (int32_t& pull : coilPulls) {
             pull = SAVED_PULL_MS;
