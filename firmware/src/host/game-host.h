@@ -143,9 +143,9 @@ public:
     /// Stops the running game as stop() does and hands every later driver event to @p watcher
     /// first, until leaveTest().
     ///
-    /// While the test runs, no game starts, launch() does nothing and the host's lights stay dark,
-    /// so the test alone drives the machine. The components still get their events, so the screen
-    /// takes the touch. Faults still go into failedDevices().
+    /// While the test runs, no game starts and launch() does nothing. The host's show plays on,
+    /// until holdLights() stops it. The components still get their events, so the screen takes the
+    /// touch. Faults still go into failedDevices().
     ///
     /// @return  False before the boot film has ended, and the host stays as it was.
     /// @note    The main loop calls it.
@@ -156,6 +156,12 @@ public:
     ///
     /// @note  The main loop calls it. Outside a test it does nothing.
     void leaveTest();
+
+    /// Stops the host's show while the test drives the lights, or lets it play again with false.
+    ///
+    /// @note  The main loop calls it. leaveTest() lets the show play again as well, and outside a
+    ///        test the call does nothing.
+    void holdLights(bool hold);
 
     /// Gets whether the operator test runs.
     bool testing() const { return watcher != nullptr; }
@@ -270,6 +276,7 @@ private:
     float ambientShare = 1;     // the brightness of the ambient lights, from the host's menu
     FailedDevices failed;
     DriverWatcher* watcher = nullptr;   // the operator test, which runs while it is set
+    bool lightsHeld = false;            // the operator test drives the lights
     uint32_t gameSeed = 0;              // the seed the links drew at the running game's start
     int64_t recordedScores[Game::MAX_PLAYERS] = {};   // the scores the recorder took last
 };

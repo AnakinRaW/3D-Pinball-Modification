@@ -464,6 +464,8 @@ void SeparatorStation::leave() {
 LightsStation::LightsStation(OperatorTest& test) : Station(test, shownView, deviceTiles::LIGHTS) {}
 
 void LightsStation::start() {
+    // The station's patterns need the strips to themselves, so OFF leaves the machine dark.
+    test.host().holdLights(true);
     Lamps& lamps = test.devices().lamps;
     if (single >= lamps.groups(LAYER).playfield.size()) {
         single = 0;
@@ -581,6 +583,7 @@ void LightsStation::press(uint8_t action, int32_t value) {
 void LightsStation::leave() {
     mode = Mode::OFF;
     test.devices().lamps.remove(LAYER);
+    test.host().holdLights(false);
 }
 
 // ---- The memory card

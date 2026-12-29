@@ -6,7 +6,7 @@ The code stands in [`operator-test.h`](../../firmware/src/host/operator-test.h),
 
 ## The host's test state
 
-The test takes the machine from the [game host](game-abstraction.md#host) for as long as one of its pages shows. Entering the test clears the lamps, the screen's slides and the sounds as `GameHost::stop()` does. While the test runs, no game starts and the host's lights stay dark, so the test alone drives the devices. Every driver event goes to the test first and then on to the components, so the screen still takes the touch. Device faults still go into the host's list, so the Status page and the test's tiles stay correct.
+The test takes the machine from the [game host](game-abstraction.md#host) for as long as one of its pages shows. Entering the test clears the lamps, the screen's slides and the sounds as `GameHost::stop()` does. While the test runs, no game starts. The host's show plays on and stops only while the Lights station shows, which drives the lamps. Every driver event goes to the test first and then on to the components, so the screen still takes the touch. Device faults still go into the host's list, so the Status page and the test's tiles stay correct.
 
 The test starts only between games, from the Service page, from a tile of the Status page or from the Arcade. During a game, the menu at the right edge leads to the Status page alone. A tile there opens the dialog of a failed device. A game's components see only what a game needs, while a test needs the raw values: the sea lion's angle, a coil armed by hand, the drain beam's state. The test therefore reads the drivers directly and runs no game.
 

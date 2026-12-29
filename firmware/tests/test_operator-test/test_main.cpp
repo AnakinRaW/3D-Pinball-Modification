@@ -7,6 +7,7 @@
 //   stations       a tile with a station opens it, and a tile without one opens nothing
 //   exclusion      one coil at a time: a pull waits for the last pull and its cool-down, the servo
 //                  waits for the coils, a coil for the servo, and neither moves while armed
+//   lights         the host's show plays through the test and stops while the lights' station shows
 //   arm-timeout    the bumpers' contacts disarm by themselves ARM_MS after ARM
 //   coils-page     the coils' page steps the chosen coil's pull time, saves the pull times, and
 //                  takes an unsaved pull time back when it is left
@@ -42,6 +43,7 @@
 #include "game/free-play.h"
 #include "game/rules/interpreter/game-interpreter.h"
 #include "host/game-host.h"
+#include "host/host-lights.h"
 #include "host/ir-recorder.h"
 #include "host/operator-test.h"
 #include "host/page-stack.h"
@@ -277,14 +279,15 @@ static void wait(uint32_t us) {
 
 // The machine a test runs on: the host, the stack of the host's pages and the operator test.
 struct Rig {
-    GameHost host{machine, {}};
+    GameHost host;
     PageStack stack;
     OperatorTest test{host,
                       {coils, servo, rotary, beam, toggle, irRecorder, lamps, sounds, files, config,
                        port, &logger}};
     lv_obj_t* layer = nullptr;
 
-    Rig() {
+    /// @param lights  The host's lights, none where the test looks at no show.
+    explicit Rig(HostLights* lights = nullptr) : host(machine, {nullptr, nullptr, lights}) {
         layer = lv_obj_create(lv_screen_active());
         stack.begin(layer, nullptr);
         host.begin(TEST_GAMES, 1, false, false);
@@ -456,6 +459,34 @@ static void testExclusion() {
     TEST_ASSERT_FALSE(rig.test.fire(3, refused));
     advance(coils.pullMs(2) * US_PER_MS + SolenoidDriver::COOL_US);
     TEST_ASSERT_TRUE(rig.test.fire(3, refused));
+}
+
+// lights: the host's show plays on every page of the test but the lights' station.
+static void testLights() {
+    HostLights lights(lamps);
+    Rig rig(&lights);
+    rig.test.usePages(rig.stack);
+    rig.pass();
+    TEST_ASSERT_EQUAL_STRING(HostLights::HOST_SHOW, lights.playing());
+    rig.test.command("TEST OPEN solenoids");
+    rig.pass();
+    TEST_ASSERT_TRUE(rig.test.running());
+    TEST_ASSERT_EQUAL_STRING(HostLights::HOST_SHOW, lights.playing());
+    rig.test.command("TEST OPEN lights");
+    rig.pass();
+    TEST_ASSERT_EQUAL_STRING("", lights.playing());
+    rig.test.command("TEST OPEN separator");
+    rig.pass();
+    TEST_ASSERT_EQUAL_STRING(HostLights::HOST_SHOW, lights.playing());
+    // Closing the test from the lights' station brings the show back as well.
+    rig.test.command("TEST OPEN lights");
+    rig.pass();
+    TEST_ASSERT_EQUAL_STRING("", lights.playing());
+    rig.test.command("TEST CLOSE");
+    rig.pass();
+    TEST_ASSERT_FALSE(rig.test.running());
+    TEST_ASSERT_EQUAL_STRING(HostLights::HOST_SHOW, lights.playing());
+    lights.stop();
 }
 
 // arm-timeout: the contacts disarm by themselves ARM_MS after ARM.
@@ -794,6 +825,7 @@ int main() {
     RUN_TEST(testStart);
     RUN_TEST(testStations);
     RUN_TEST(testExclusion);
+    RUN_TEST(testLights);
     RUN_TEST(testArmTimeout);
     RUN_TEST(testCoilsPage);
     RUN_TEST(testFinish);

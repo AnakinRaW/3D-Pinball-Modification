@@ -1205,7 +1205,7 @@ static void testTestState() {
     TEST_ASSERT_TRUE(host.enterTest(watcher));
     TEST_ASSERT_TRUE(host.testing());
     TEST_ASSERT_NULL(host.game());
-    // a launch does nothing, no game starts and the host's show stays off
+    // a launch does nothing, no game starts and the host's show plays on
     calls.clear();
     host.launch(gameA);
     for (int i = 0; i < 4; ++i) {
@@ -1213,7 +1213,15 @@ static void testTestState() {
     }
     assertCalls({});
     TEST_ASSERT_NULL(host.game());
+    TEST_ASSERT_EQUAL_STRING(HostLights::HOST_SHOW, lights.playing());
+    // the show stops while the test holds the lights
+    host.holdLights(true);
+    pass(host);
     TEST_ASSERT_EQUAL_STRING("", lights.playing());
+    host.holdLights(false);
+    pass(host);
+    TEST_ASSERT_EQUAL_STRING(HostLights::HOST_SHOW, lights.playing());
+    host.holdLights(true);
     // every driver event reaches the watcher, and a fault still marks the list
     host.dispatch(driverEvent(DriverEventType::TOGGLE_SWITCHED, 0, 1));
     host.dispatch(
@@ -1221,13 +1229,17 @@ static void testTestState() {
     TEST_ASSERT_EQUAL_UINT32(2, watcher.count);
     TEST_ASSERT_TRUE(watcher.lastType == DriverEventType::DEVICE_FAILED);
     TEST_ASSERT_TRUE(host.failedDevices().isFailed(Device::SERVO, 0));
-    // the end lets the host's show play and the watcher takes no more events
+    // the end lets the held show play and the watcher takes no more events
     host.leaveTest();
     TEST_ASSERT_FALSE(host.testing());
     pass(host);
     TEST_ASSERT_EQUAL_STRING(HostLights::HOST_SHOW, lights.playing());
     host.dispatch(driverEvent(DriverEventType::TOGGLE_SWITCHED, 0, 0));
     TEST_ASSERT_EQUAL_UINT32(2, watcher.count);
+    // outside a test the show takes no hold
+    host.holdLights(true);
+    pass(host);
+    TEST_ASSERT_EQUAL_STRING(HostLights::HOST_SHOW, lights.playing());
     lights.stop();
 }
 
