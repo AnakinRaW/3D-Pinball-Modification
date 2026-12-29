@@ -76,6 +76,7 @@
 //   test view        a test page shows its values in labels, bulbs and widgets, an item's label its
 //                    item's value, reports its presses with the item, writes its values as a line
 //                    that another build takes back, and gives up its values to the next page
+//   test items       a label of a test page's list shows several of its item's values in one text
 //   test menu        the test's menu names a tile for each device, lights its bulbs, and only a
 //                    tile with a station reports
 //   flipper games    the flipper buttons turn the game choice's ring while the focus stays on
@@ -2349,6 +2350,38 @@ void testTestView() {
     TEST_ASSERT_NOT_NULL(find(card.root(), "passed in 14 ms"));
 }
 
+// test items: a label of a list shows several of its item's values in one text, beside a value of
+// the page and a name without one.
+void testTestItems() {
+    size_t place = 0;
+    while (strcmp(viewFiles().name(place), "solenoids-test-view") != 0) {
+        ++place;
+    }
+    size_t bytes = 0;
+    const char* text = viewFiles().text(place, bytes);
+    const std::string original(text, bytes);
+    std::string edited = original;
+    const std::string before = "\"{pull} ms\"";
+    edited.replace(edited.find(before), before.size(), "\"{hits}/{pull} {arm_left} {no}\"");
+    LayoutProblems problems;
+    TEST_ASSERT_TRUE_MESSAGE(
+        viewFiles().replace("solenoids-test-view", edited.data(), edited.size(), problems),
+        problems.text);
+    {
+        Rig rig;
+        SolenoidsTestView v;
+        v.build(rig.parent, pressed, nullptr);
+        v.set("pull.2", 21);
+        v.set("hits.2", 4);
+        v.set("arm_left", 9);
+        run();
+        TEST_ASSERT_NOT_NULL(find(v.root(), "4/21 9 {no}"));
+        TEST_ASSERT_NOT_NULL(find(v.root(), "0/0 9 {no}"));
+    }
+    TEST_ASSERT_TRUE(
+        viewFiles().replace("solenoids-test-view", original.data(), original.size(), problems));
+}
+
 // test menu: a tile for each device with its name and its bulb, and only a tile with a station
 // reports.
 void testTestMenu() {
@@ -2761,6 +2794,7 @@ int main() {
     RUN_TEST(testFlipperLevels);
     RUN_TEST(testHighScores);
     RUN_TEST(testTestView);
+    RUN_TEST(testTestItems);
     RUN_TEST(testTestMenu);
     return UNITY_END();
 }

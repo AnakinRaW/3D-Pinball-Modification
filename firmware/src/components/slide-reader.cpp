@@ -330,7 +330,7 @@ constexpr Key ANIMATION[] = {
 };
 
 constexpr Key TEXT = textKey("text", put<&SlideWidget::text>,
-                             "The text. A name in braces, such as {score}, shows that value.");
+                             "The text. Each name in braces, such as {score}, shows that value.");
 constexpr Key FONT = readerKey(
     "font", Value::FONT,
     "The font: display, mono, text or text_bold. A symbol alone takes LVGL's font of the symbols.");

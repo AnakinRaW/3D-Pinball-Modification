@@ -116,7 +116,7 @@ protected:
     /// Makes the widgets of an item that are named after a value follow it.
     void itemBuilt(const char* list, uint16_t item) override;
 
-    /// Makes a label of a list's item show the item's value: "{pull} ms" in item 2 shows the
+    /// Makes a label of a list's item show the item's values: "{pull} ms" in item 2 shows the
     /// value "pull.2", where the view holds that value and none called "pull".
     ///
     /// @note  A view that changes widgets as well calls it first.

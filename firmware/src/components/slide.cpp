@@ -8,6 +8,7 @@
 
 namespace {
 constexpr size_t BOUND_NAME_BYTES = 96;   // a decision: the name of a bound label's value
+constexpr size_t NUMBER_BYTES = 12;       // an int32_t in decimal with its sign and its end
 // A layout holds no deeper widgets than the reader follows.
 constexpr uint8_t DEPTH_MAX = SlideBuild::DEPTH;
 static_assert(SlideBuild::DEPTH == SlideReader::DEPTH,
@@ -87,29 +88,80 @@ lv_obj_t* inert(lv_obj_t* parent) {
     return o;
 }
 
-/// Gives a bound label's format back to LVGL's heap once the label is deleted.
-void freeFormat(lv_event_t* e) {
+/// The text of a label with names in braces, and the value each name shows. It lies in LVGL's heap
+/// in one piece with the text behind the values, and goes with the label.
+struct BoundText {
+    const char* text;
+    size_t count;              // the pairs of braces in the text
+    lv_subject_t* values[1];   // one for each pair, nullptr where no value has the name
+};
+
+/// Gives a bound label's text back to LVGL's heap once the label is deleted.
+void freeBoundText(lv_event_t* e) {
     lv_free(lv_event_get_user_data(e));
 }
 
-/// Writes @p n characters of @p text into @p to with each % doubled, and gets the place after them.
-char* escaped(char* to, const char* text, size_t n) {
-    for (size_t i = 0; i < n; ++i) {
-        if (text[i] == '%') {
-            *to++ = '%';
-        }
-        *to++ = text[i];
-    }
-    return to;
+/// Finds the next name in braces in @p text.
+///
+/// @param open   Takes the place of the opening brace.
+/// @param close  Takes the place of the closing brace.
+/// @return       False where no further pair of braces stands.
+bool nextName(const char* text, const char*& open, const char*& close) {
+    open = strchr(text, '{');
+    close = open != nullptr ? strchr(open, '}') : nullptr;
+    return close != nullptr;
 }
 
-/// Counts the % among @p n characters of @p text.
-size_t percents(const char* text, size_t n) {
-    size_t count = 0;
-    for (size_t i = 0; i < n; ++i) {
-        count += text[i] == '%' ? 1 : 0;
+/// Adds @p n characters at the place @p at of @p out, as many as its @p room holds, and moves the
+/// place on by all of them.
+void append(char* out, size_t room, size_t& at, const char* text, size_t n) {
+    if (at < room) {
+        memcpy(out + at, text, n < room - at ? n : room - at);
     }
-    return count;
+    at += n;
+}
+
+/// Writes a bound text with its values in place of their names, without an end.
+///
+/// @param out   Takes at most @p room characters. nullptr with a room of 0 only counts them.
+/// @return      The characters of the whole text.
+size_t writeBound(const BoundText& bound, char* out, size_t room) {
+    size_t at = 0;
+    const char* rest = bound.text;
+    const char* open = nullptr;
+    const char* close = nullptr;
+    for (size_t i = 0; i < bound.count && nextName(rest, open, close); ++i) {
+        append(out, room, at, rest, size_t(open - rest));
+        lv_subject_t* value = bound.values[i];
+        if (value == nullptr) {
+            append(out, room, at, open, size_t(close + 1 - open));
+        } else if (value->type == LV_SUBJECT_TYPE_STRING) {
+            const char* text = lv_subject_get_string(value);
+            append(out, room, at, text, strlen(text));
+        } else {
+            char number[NUMBER_BYTES];
+            const int n = snprintf(number, sizeof number, "%" PRId32, lv_subject_get_int(value));
+            append(out, room, at, number, size_t(n));
+        }
+        rest = close + 1;
+    }
+    append(out, room, at, rest, strlen(rest));
+    return at;
+}
+
+/// Writes a bound label's text anew, at the start and after a change of one of its values.
+void showBound(lv_observer_t* observer, lv_subject_t*) {
+    const auto& bound = *static_cast<const BoundText*>(lv_observer_get_user_data(observer));
+    const size_t length = writeBound(bound, nullptr, 0);
+    auto* text = static_cast<char*>(lv_malloc(length + 1));
+    if (text == nullptr) {
+        DEBUG_LOG("Slide: no room for the text %s, the label keeps the one before\n", bound.text);
+        return;
+    }
+    writeBound(bound, text, length);
+    text[length] = '\0';
+    lv_label_set_text(lv_observer_get_target_obj(observer), text);
+    lv_free(text);
 }
 
 /// Shows the frame of an animation that its value names and hides the others.
@@ -537,51 +589,56 @@ void margins(lv_obj_t* o, const Spacing& m) {
     }
 }
 
-/// Shows a label's value from @p context in place of the name in braces in its text, and follows
-/// the value's changes.
+/// Shows the values from @p context in place of the names in braces in a label's text, and follows
+/// their changes. A name without a value stays as it is written.
 void bindText(lv_obj_t* label, const char* text, SlideContext& context) {
-    const char* open = strchr(text, '{');
-    const char* close = open != nullptr ? strchr(open, '}') : nullptr;
-    if (close == nullptr) {
+    size_t count = 0;
+    const char* open = nullptr;
+    const char* close = nullptr;
+    for (const char* rest = text; nextName(rest, open, close); rest = close + 1) {
+        count = count + 1;
+    }
+    if (count == 0) {
         return;
     }
-    char name[BOUND_NAME_BYTES];
-    snprintf(name, sizeof name, "%.*s", static_cast<int>(close - open - 1), open + 1);
-    lv_subject_t* subject = context.value(name);
-    if (subject == nullptr) {
-        DEBUG_LOG("Slide: no value is called %s, the label shows its text\n", name);
+    const size_t head = sizeof(BoundText) + (count - 1) * sizeof(lv_subject_t*);
+    const size_t bytes = strlen(text) + 1;
+    auto* bound = static_cast<BoundText*>(lv_malloc(head + bytes));
+    if (bound == nullptr) {
+        DEBUG_LOG("Slide: no room for the values of %s, the label shows its text\n", text);
         return;
     }
-    const char* conversion = subject->type == LV_SUBJECT_TYPE_INT      ? "%" PRId32
-                             : subject->type == LV_SUBJECT_TYPE_STRING ? "%s"
-                                                                       : nullptr;
-    if (conversion == nullptr) {
-        DEBUG_LOG("Slide: the value %s is neither a number nor a text, the label shows its text\n",
-                  name);
+    char* copy = reinterpret_cast<char*>(bound) + head;
+    memcpy(copy, text, bytes);
+    bound->text = copy;
+    bound->count = count;
+    const char* rest = copy;
+    for (size_t i = 0; i < count && nextName(rest, open, close); ++i) {
+        char name[BOUND_NAME_BYTES];
+        snprintf(name, sizeof name, "%.*s", static_cast<int>(close - open - 1), open + 1);
+        lv_subject_t* value = context.value(name);
+        if (value != nullptr && value->type != LV_SUBJECT_TYPE_INT &&
+            value->type != LV_SUBJECT_TYPE_STRING) {
+            DEBUG_LOG("Slide: the value %s is neither a number nor a text\n", name);
+            value = nullptr;
+        } else if (value == nullptr) {
+            DEBUG_LOG("Slide: no value is called %s, the label shows the name\n", name);
+        }
+        bound->values[i] = value;
+        rest = close + 1;
+    }
+    if (lv_obj_add_event_cb(label, freeBoundText, LV_EVENT_DELETE, bound) == nullptr) {
+        lv_free(bound);
+        DEBUG_LOG("Slide: no room for the values of %s, the label shows its text\n", text);
         return;
     }
-    // The braces turn into the conversion of the value, and every other % stays a character.
-    const auto before = size_t(open - text);
-    const size_t after = strlen(close + 1);
-    const size_t bytes = before + percents(text, before) + strlen(conversion) + after +
-                         percents(close + 1, after) + 1;
-    auto* format = static_cast<char*>(lv_malloc(bytes));
-    if (format == nullptr) {
-        DEBUG_LOG("Slide: no room for the format of %s, the label shows its text\n", name);
-        return;
+    // LVGL calls showBound() at once and again on every change of a value, until the label goes.
+    for (size_t i = 0; i < count; ++i) {
+        if (bound->values[i] != nullptr &&
+            lv_subject_add_observer_obj(bound->values[i], showBound, label, bound) == nullptr) {
+            DEBUG_LOG("Slide: no room to follow a value of %s\n", text);
+        }
     }
-    char* end = escaped(format, text, before);
-    memcpy(end, conversion, strlen(conversion));
-    end += strlen(conversion);
-    end = escaped(end, close + 1, after);
-    *end = '\0';
-    if (lv_obj_add_event_cb(label, freeFormat, LV_EVENT_DELETE, format) == nullptr) {
-        lv_free(format);
-        DEBUG_LOG("Slide: no room for the format of %s, the label shows its text\n", name);
-        return;
-    }
-    // LVGL formats the text at once and again on every change of the value, until the label goes.
-    lv_label_bind_text(label, subject, format);
 }
 
 /// Writes a widget's symbol and its text after it into @p t, with a space between the two.

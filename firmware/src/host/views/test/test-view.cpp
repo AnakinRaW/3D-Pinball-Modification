@@ -112,26 +112,44 @@ void TestView::itemBuilt(const char*, uint16_t item) {
 }
 
 void TestView::adjust(SlideWidget& w, uint16_t item) {
-    const char* open = w.text != nullptr ? strchr(w.text, '{') : nullptr;
-    const char* close = open != nullptr ? strchr(open, '}') : nullptr;
-    if (close == nullptr) {
+    if (w.text == nullptr) {
         return;
     }
-    char name[TEXT_CHARS];
-    const auto n = size_t(close - open - 1);
-    if (n >= sizeof name) {
+    size_t at = 0;
+    bool named = false;
+    const char* rest = w.text;
+    const auto add = [&](const char* text, size_t n) {
+        if (at + n < sizeof itemText) {
+            memcpy(itemText + at, text, n);
+        }
+        at += n;
+    };
+    for (const char* open = strchr(rest, '{'); open != nullptr; open = strchr(rest, '{')) {
+        const char* close = strchr(open, '}');
+        if (close == nullptr) {
+            break;
+        }
+        char name[TEXT_CHARS];
+        char itemName[TEXT_CHARS + ITEM_DIGITS];
+        snprintf(name, sizeof name, "%.*s", static_cast<int>(close - open - 1), open + 1);
+        snprintf(itemName, sizeof itemName, "%s.%u", name, unsigned(item));
+        const bool ofItem = find(name) >= count && find(itemName) < count;
+        add(rest, size_t(open + 1 - rest));
+        add(ofItem ? itemName : open + 1, ofItem ? strlen(itemName) : size_t(close - open - 1));
+        add(close, 1);
+        named = named || ofItem;
+        rest = close + 1;
+    }
+    if (!named) {
         return;
     }
-    memcpy(name, open + 1, n);
-    name[n] = '\0';
-    char itemName[TEXT_CHARS + ITEM_DIGITS];
-    snprintf(itemName, sizeof itemName, "%s.%u", name, unsigned(item));
-    if (find(name) < count || find(itemName) >= count) {
+    add(rest, strlen(rest));
+    if (at >= sizeof itemText) {
+        DEBUG_LOG("TestView: the text %s is too long for its item's values\n", w.text);
         return;
     }
+    itemText[at] = '\0';
     // The slide builds the widget right after this call, so one buffer serves every label.
-    snprintf(itemText, sizeof itemText, "%.*s{%s}%s", static_cast<int>(open - w.text), w.text,
-             itemName, close + 1);
     w.text = itemText;
 }
 
