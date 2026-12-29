@@ -40,6 +40,11 @@ function hitTargets(): { pin: number; title: string }[] {
   return placeHitTargets(config).targets.map((t) => ({ pin: t.pin, title: config.shots.find((s) => s.event === t.event)?.title ?? t.event }));
 }
 const TARGETS = hitTargets();
+// drain.h: the ball store's floor foils, the front one on E-2 and the back one on E-1
+const STORE = [
+  { pin: 2, title: "Front" },
+  { pin: 1, title: "Back" },
+];
 const WORDS: Record<string, string> = { unlit: "Not fitted", works: "Works", warning: "Warning", failed: "Failed", unconfirmed: "Not confirmed" };
 
 // the light word of a tile, as the warning lights show it
@@ -53,28 +58,59 @@ const flag = (name: string): boolean | null => {
   return v === null ? null : v === 1;
 };
 
-// The hit targets, each lit while its contact is closed and flashing at every closure the page sees,
-// since a ball closes a contact for a few milliseconds, far less than the time between two lines.
-function Targets() {
+// The contacts on the expander's pins: whether one is closed, null before a line came, and the count
+// it last flashed at. A contact flashes at every closure the page sees, since a ball closes a target
+// for a few milliseconds, far less than the time between two lines.
+function useContacts() {
   // the status line's contacts hold bit n for E-(n+1), last_closed the pin of the last closure
   const contacts = statusValue("contacts");
   const closures = statusValue("closures");
   const last = statusValue("last_closed");
-  // the closures the page met, and the count each target flashed at
+  // the closures the page met, and the count each contact flashed at
   const met = useRef<number | null>(null);
   const flashes = useRef(new Map<number, number>());
   if (closures !== null) {
     if (met.current !== null && closures !== met.current && last !== null) flashes.current.set(last + 1, closures);
     met.current = closures;
   }
-  const closed = TARGETS.filter((t) => contacts !== null && (contacts >> (t.pin - 1)) & 1);
+  return {
+    closures,
+    closed: (pin: number) => (contacts === null ? null : ((contacts >> (pin - 1)) & 1) === 1),
+    flash: (pin: number) => flashes.current.get(pin),
+  };
+}
+
+// The hit targets, each lit while its contact is closed.
+function Targets() {
+  const contacts = useContacts();
+  const { closures } = contacts;
+  const closed = TARGETS.filter((t) => contacts.closed(t.pin));
   return (
     <div class="gauge-stack">
-      <Sensors sensors={TARGETS.map((t) => ({ channel: t.pin, state: closed.includes(t) ? IR_BALL : 0, flash: flashes.current.get(t.pin) }))} name="targets" />
+      <Sensors sensors={TARGETS.map((t) => ({ channel: t.pin, state: closed.includes(t) ? IR_BALL : 0, flash: contacts.flash(t.pin) }))} name="targets" />
       <p class={`gauge-badge${closed.length ? " on" : ""}`} data-value="closed">
-        {contacts === null ? "–" : closed.length ? closed.map((t) => t.title).join(", ") : "All open"}
+        {statusValue("contacts") === null ? "–" : closed.length ? closed.map((t) => t.title).join(", ") : "All open"}
       </p>
       <small data-value="closures">{closures === null ? "–" : `${closures} hit${closures === 1 ? "" : "s"}`}</small>
+    </div>
+  );
+}
+
+// The ball store's two places, each lit while a ball lies on its foil.
+function Store() {
+  const contacts = useContacts();
+  return (
+    <div class="gauge-store" data-gauge="store">
+      {STORE.map(({ pin, title }) => {
+        const ball = contacts.closed(pin);
+        const flash = contacts.flash(pin);
+        return (
+          <p key={pin} class={`gauge-badge${ball ? " on" : ""}`} data-foil={pin} data-state={ball === null ? "none" : ball ? "ball" : "clear"}>
+            {flash !== undefined && <i key={flash} class="flash" data-hits={flash} />}
+            {title}
+          </p>
+        );
+      })}
     </div>
   );
 }
@@ -133,9 +169,12 @@ function Live({ tile }: { tile: number }) {
       const end = statusValue("servo_end");
       const horn = hornDegrees(atEnd, start, end);
       return (
-        <Arc value={horn} max={start !== null && end !== null ? end - start : 0} name="servo">
-          <Reading value={horn === null ? "–" : String(horn)} unit="°" under={atEnd === null ? "" : atEnd ? "at the end" : "at the start"} />
-        </Arc>
+        <div class="gauge-stack">
+          <Arc value={horn} max={start !== null && end !== null ? end - start : 0} name="servo">
+            <Reading value={horn === null ? "–" : String(horn)} unit="°" under={atEnd === null ? "" : atEnd ? "at the end" : "at the start"} />
+          </Arc>
+          <Store />
+        </div>
       );
     }
     case 6:

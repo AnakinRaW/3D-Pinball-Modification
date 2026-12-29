@@ -158,6 +158,31 @@ describe("the Devices page", () => {
     expect($("[data-value='closures']")!.textContent).toBe("5 hits");
   });
 
+  it("shows the ball store's front and back foil lit under a ball, and a flash at each closure", async () => {
+    await act(() => render(<Devices />, root));
+    const foils = () => all("[data-gauge=store] [data-foil]").map((e) => [e.textContent, e.getAttribute("data-state")]);
+    expect(foils()).toEqual([
+      ["Front", "none"],
+      ["Back", "none"],
+    ]);
+    await line(STATUS);
+    expect(foils()).toEqual([
+      ["Front", "clear"],
+      ["Back", "clear"],
+    ]);
+    await line(STATUS.replace("contacts=1056", "contacts=2"));
+    expect(foils()[0]).toEqual(["Front", "ball"]);
+    await line(STATUS.replace("contacts=1056", "contacts=1"));
+    expect(foils()).toEqual([
+      ["Front", "clear"],
+      ["Back", "ball"],
+    ]);
+    // E-2 closed and opened between two lines: last_closed is its pin 1
+    await line(STATUS.replace("contacts=1056", "contacts=0").replace("closures=4", "closures=5").replace("last_closed=5", "last_closed=1"));
+    expect($("[data-foil='2'] .flash")!.getAttribute("data-hits")).toBe("5");
+    expect($("[data-foil='1'] .flash")).toBeNull();
+  });
+
   it("opens a device's page on a click of its tile, and nothing from a tile without a page", async () => {
     open.value = "devices";
     await act(() => render(<Devices />, root));
