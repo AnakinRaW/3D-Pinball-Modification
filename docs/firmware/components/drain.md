@@ -6,7 +6,7 @@ The drain component gives a game access to the drain and the ball store. It comb
 
 The game wants to ...
 - know when a ball leaves play.
-- know how many balls the store holds.
+- know how many balls the store holds and how many it has released that are still out.
 - release one ball from the store into the plunger lane.
 - know whether a released ball has passed the separator.
 - control the drain lamp.

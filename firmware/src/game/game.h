@@ -73,6 +73,13 @@ public:
     /// @note    The host reads it after every pass of the main loop while the game runs.
     virtual uint8_t players() const = 0;
 
+    /// Gets how many balls the drain's store has to hold before Play begins.
+    ///
+    /// The default is one ball, which a game without a multiball needs.
+    ///
+    /// @note  The host reads it in every pass of the main loop while the game's intro runs.
+    virtual uint8_t ballsNeeded() const { return 1; }
+
     /// Gets the player whose turn it is.
     ///
     /// The default is the first player.

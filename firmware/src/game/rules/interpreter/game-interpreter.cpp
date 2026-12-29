@@ -155,6 +155,9 @@ constexpr CommandName COMMANDS[] = {
 /// The word that opens a line raising an event of the game, with the space after it.
 constexpr char RAISE_LINE[] = "raise ";
 
+/// The line that releases a further ball.
+constexpr char ADD_LINE[] = "ball.add";
+
 /// A start's or a timer command's word that names a group of modes is the place of a member plus
 /// this offset, which lies past every mode's place and every object's.
 constexpr int32_t GROUP_WORD = 0x100;
@@ -487,12 +490,15 @@ void GameInterpreter::play() {
     flush();
     // A player may join from now on.
     followPlayers();
-    // Every ball the store lacks is in play, also one left in the plunger lane. The first ball
-    // comes from the store only where none is.
+    // The game plays with the balls in the store, and the first of them comes at once. A ball that
+    // drained during the intro counts as new once the store holds it.
     if (machine->drain != nullptr) {
-        inPlay = outsideStore(machine->drain->stored());
-        launchDue = inPlay > 0;
-        wanted = inPlay == 0 ? 1 : 0;
+        const uint8_t stored = machine->drain->stored();
+        gameBalls = stored < MACHINE_BALLS ? stored : MACHINE_BALLS;
+        inPlay = 0;
+        draining = 0;
+        launchDue = false;
+        wanted = 1;
         driveBalls();
     }
     buildDueSlides();
@@ -576,6 +582,11 @@ FASTRUN void GameInterpreter::countBalls(const PinballEvent& e) {
         }
         break;
     case EventType::BALL_STORED:
+        // A ball that comes into the store without a drain never was in play, such as one put in
+        // by hand. The game plays with it from now on.
+        if (draining == 0 && gameBalls < MACHINE_BALLS) {
+            ++gameBalls;
+        }
         draining = draining > 0 ? uint8_t(draining - 1) : 0;
         inPlay = outsideStore(e.payload);
         break;
@@ -642,7 +653,7 @@ FASTRUN void GameInterpreter::driveBalls() {
 void GameInterpreter::addBall() {
     // A drained ball on its way to the store counts no more, so a rule replaces it at its drain.
     const uint8_t staying = inPlay > draining ? uint8_t(inPlay - draining) : 0;
-    if (machine->drain == nullptr || staying + wanted + underway >= MACHINE_BALLS) {
+    if (machine->drain == nullptr || staying + wanted + underway >= gameBalls) {
         DEBUG_LOG("GameInterpreter::addBall: every ball is in play or on its way\n");
         return;
     }
@@ -2516,10 +2527,12 @@ void GameInterpreter::compileHandlers(FileReport& report) {
                     definition.modes[d.mode].name, static_cast<unsigned long>(d.afterMs));
         }
         const uint16_t first = lineCount;
+        bool addsBall = false;
         for (uint16_t k = 0; k < d.actions.count; ++k) {
             uint16_t at = 0;
             compile(definition.texts[d.actions.first + k], true, d.mode, d.at, report, at);
             lines[lineCount++] = at;
+            addsBall = addsBall || strcmp(definition.texts[d.actions.first + k], ADD_LINE) == 0;
         }
         // Each event of a handler, which a bar parts from the next, makes a handler of the same
         // lines. Events in parentheses share the condition in braces after them.
@@ -2554,6 +2567,8 @@ void GameInterpreter::compileHandlers(FileReport& report) {
             }
             addHandlerFor(d, from, size_t(to - from), first, report);
             handlers[handlerCount - 1].also = also;
+            needsBoth = needsBoth || (addsBall && handlers[handlerCount - 1].match.id !=
+                                                      EventId(EventType::BALL_DRAINED));
             if (end >= last || *end != '|') {
                 break;
             }

@@ -175,6 +175,7 @@ void HostScreens::update() {
     case Stage::PLAYING: {
         if (host.phase() == GameHost::Phase::POST_GAME) {
             shake.close();
+            missing.close();
             menu.close();
             status.close();
             toast.close();
@@ -188,6 +189,7 @@ void HostScreens::update() {
             menu.close();
         }
         askForShake();
+        askForBalls();
         noteFaults();
         return;
     }
@@ -520,6 +522,7 @@ void HostScreens::behindCurtain() {
     games.close();
     notice.close();
     shake.close();
+    missing.close();
     status.close();
     toast.close();
     menu.close();
@@ -589,6 +592,18 @@ void HostScreens::askForShake() {
     shake.build(ScreenAccess::hostLayer(screen));
     // The menu, the status bulb and the toasts stay in sight and in reach.
     lv_obj_move_background(shake.root());
+}
+
+void HostScreens::askForBalls() {
+    if (!host.waitsForBalls()) {
+        missing.close();
+        return;
+    }
+    if (!missing.isOpen()) {
+        missing.build(ScreenAccess::hostLayer(screen));
+        lv_obj_move_background(missing.root());
+    }
+    missing.show(host.ballsStored(), host.ballsWanted());
 }
 
 void HostScreens::noteFaults() {

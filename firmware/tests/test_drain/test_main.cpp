@@ -15,6 +15,8 @@
 //                   each ball's foil closed, open or flickering in every combination
 //   count-holds     a release that failed without any closed foil keeps its ball counted, and a
 //                   separator moved by something else starts the count anew
+//   known           known() counts the balls in the store, on the playfield and on their way back,
+//                   and never more than the machine holds
 //   release         release() moves the separator out and refuses while it runs or the store is
 //                   empty, and the exit's ball gives BALL_RELEASED and moves it back
 //   release-jiggle  a release whose ball does not reach the exit turns the separator back and forth
@@ -686,6 +688,39 @@ static void testExitFaults() {
     TEST_ASSERT_EQUAL_UINT8(0, drain.stored());
 }
 
+static void testKnown() {
+    uint32_t t = T0_US + 230 * STEP_US;
+    Drain drain = counted(t, EVERY_PIN & ~(FRONT | BACK));
+    TEST_ASSERT_EQUAL_UINT8(2, drain.known());
+    t += 2 * PASS_US;
+    GPT2_CNT = t;
+    TEST_ASSERT_TRUE(drain.release());
+    set(t + PASS_US, EVERY_PIN & ~BACK);
+    pass(drain, t + 2 * PASS_US);
+    // The released ball is known on the playfield, on its way into the store and in it.
+    Made made;
+    t += STEP_US;
+    TEST_ASSERT_TRUE(hand(drain, {t, DriverEventType::BALL_DETECTED, EXIT, 0}, made));
+    TEST_ASSERT_EQUAL_UINT8(1, drain.stored());
+    TEST_ASSERT_EQUAL_UINT8(2, drain.known());
+    t += STEP_US;
+    pass(drain, t);
+    TEST_ASSERT_TRUE(hand(drain, {t, DriverEventType::BALL_DRAINED, 0, 0}, made));
+    TEST_ASSERT_EQUAL_UINT8(1, drain.stored());
+    TEST_ASSERT_EQUAL_UINT8(2, drain.known());
+    t += Drain::STORE_MS * US_PER_MS;
+    pass(drain, t);
+    TEST_ASSERT_EQUAL_UINT8(2, drain.stored());
+    TEST_ASSERT_EQUAL_UINT8(2, drain.known());
+    // A drain with both balls stored adds none.
+    TEST_ASSERT_TRUE(hand(drain, {t + PASS_US, DriverEventType::BALL_DRAINED, 0, 0}, made));
+    TEST_ASSERT_EQUAL_UINT8(2, drain.known());
+    // A ball that was out at the start is unknown.
+    t += STEP_US;
+    const Drain one = counted(t, EVERY_PIN & ~FRONT);
+    TEST_ASSERT_EQUAL_UINT8(1, one.known());
+}
+
 static void testOtherEvents() {
     constexpr uint32_t T_US = T0_US + 120 * STEP_US;
     Drain drain = counted(T_US, EVERY_PIN);
@@ -753,6 +788,7 @@ int main() {
     RUN_TEST(testDrainStored);
     RUN_TEST(testRollIn);
     RUN_TEST(testCountHolds);
+    RUN_TEST(testKnown);
     RUN_TEST(testReleaseFailed);
     RUN_TEST(testReleaseConfig);
     RUN_TEST(testExitFaults);

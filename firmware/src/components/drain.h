@@ -95,6 +95,11 @@ public:
     /// Gets whether a ball lies on the foil of a place in the store at this moment.
     bool ballAt(Place place) const override;
 
+    /// Gets the balls in the store, on the playfield and between the two, at most BALLS.
+    ///
+    /// A ball that has been on the playfield since power-up is unknown until it drains.
+    uint8_t known() const override;
+
     /// Moves the separator at the config's speed to its end position, which lets the front ball
     /// into the plunger lane.
     ///
@@ -162,6 +167,7 @@ private:
     uint8_t round = 0;        // the rounds of turns this release has begun
     uint8_t leg = 0;          // the moves of the round begun so far, two to each turn
     bool released = false;    // the last release has completed
+    uint8_t loose = 0;        // the balls released onto the playfield, less those drained
     uint8_t counted = 0;      // the balls counted into the store, less those released
     bool counting = false;    // an update() has counted the store
     uint8_t owed = 0;         // the drained balls not counted into the store yet

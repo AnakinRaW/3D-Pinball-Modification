@@ -8,6 +8,8 @@
 #include "components/video-player.h"
 #include "core/clock.h"
 #include "drivers/display.h"
+#include "game/game-drain.h"
+#include "game/game-scoop.h"
 #include "host/file-system-access.h"
 #include "host/film-coils.h"
 #include "host/host-lights.h"
@@ -18,6 +20,9 @@
 #include "logging/logger.h"
 #include <Arduino.h>
 #include <stdio.h>
+
+/// A ball rests this long in the scoop before a waiting game's host kicks it out.
+constexpr uint32_t SCOOP_REST_MS = 1000;   // a decision: as GameInterpreter::SCOOP_EJECT_MS
 
 bool GameHost::add(Component& component) {
     if (componentCount == MAX_COMPONENTS) {
@@ -193,7 +198,10 @@ void GameHost::update(uint32_t now) {
     }
     running->update(now);
     recordScores(now);
-    if (!running->done()) {
+    // The balls may come in while the intro runs, and the page asks only once it is over.
+    const uint8_t missing = current == Phase::INTRO ? missingBalls() : 0;
+    ballsDue = missing > 0 && running->done() ? missing : 0;
+    if (missing > 0 || !running->done()) {
         return;
     }
     switch (current) {
@@ -213,6 +221,29 @@ void GameHost::update(uint32_t now) {
     default:
         break;
     }
+}
+
+uint8_t GameHost::ballsStored() const {
+    return machine.drain != nullptr ? machine.drain->stored() : 0;
+}
+
+uint8_t GameHost::missingBalls() {
+    // Without its contacts the store shows no ball at rest, so waiting for one could never end.
+    if (machine.drain == nullptr || failed.anyFailed(Device::CONTACTS)) {
+        return 0;
+    }
+    const uint8_t needed = running->ballsNeeded();
+    const uint8_t known = machine.drain->known();
+    const uint8_t wanted = known > needed ? known : needed;
+    if (machine.drain->stored() >= wanted) {
+        return 0;
+    }
+    // No game fires the scoop yet, and a ball the last game left there has to come back.
+    if (machine.scoop != nullptr && machine.scoop->heldMs() >= SCOOP_REST_MS &&
+        millis() - kickedMs >= SCOOP_REST_MS && machine.scoop->fire()) {
+        kickedMs = millis();
+    }
+    return wanted;
 }
 
 void GameHost::launch(Game& next) {
@@ -301,6 +332,7 @@ void GameHost::clearMachine() {
     machine.seaLion.reset();
     // No game wants the ball that stayed in the store.
     ballStays = false;
+    ballsDue = 0;
     if (machine.bumpers != nullptr) {
         machine.bumpers->reset();
     }

@@ -1,5 +1,6 @@
 #include "view-contracts.h"
 #include "host/views/in-game/edge-menu-view.h"
+#include "host/views/in-game/balls-view.h"
 #include "host/views/in-game/shake-view.h"
 #include "host/views/in-game/status-view.h"
 #include "host/views/in-game/toast-view.h"
@@ -151,6 +152,7 @@ const Row ROWS[] = {
     {"settings-view", needs(SettingsView::WIDGETS, SettingsView::ACTIONS)},
     {"setup-view", needs(SetupView::WIDGETS, SetupView::ACTIONS)},
     {"status-view", needs(StatusView::WIDGETS, StatusView::ACTIONS)},
+    {"balls-view", needs(BallsView::WIDGETS)},
     {"shake-view", needs(ShakeView::WIDGETS)},
     {"toast-view", needs(ToastView::WIDGETS, ToastView::ACTIONS)},
     {"warning-lights-view", needs(WarningLightsView::WIDGETS, WarningLightsView::ACTIONS)},

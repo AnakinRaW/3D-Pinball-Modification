@@ -15,6 +15,7 @@
 #include "game/machine.h"
 #include "game/rules/interpreter/game-interpreter.h"
 #include "host/host-screens.h"
+#include "host/views/in-game/balls-view.h"
 #include "host/views/in-game/shake-view.h"
 #include "host/views/in-game/status-view.h"
 #include "host/views/in-game/toast-view.h"
@@ -153,6 +154,7 @@ CalibrateTouchView calibrate;
 WarningLightsView warningLights;
 WarningsView warnings;
 ShakeView shake;
+BallsView missingBalls;
 StatusView status;
 ToastView toast;
 ChooseNameView chooseName;
@@ -864,6 +866,13 @@ void shakePage(lv_obj_t* parent) {
     gameRuns(parent);
 }
 
+void ballsPage(lv_obj_t* parent) {
+    missingBalls.build(parent);
+    missingBalls.show(1, 2);
+    noteBuilt("balls-view", missingBalls.built());
+    gameRuns(parent);
+}
+
 void deviceFails(lv_obj_t* parent) {
     gameRuns(parent);
     showToast(parent, true, "BALL SENSOR FAILED");
@@ -1485,6 +1494,7 @@ const Entry SCENES[] = {
     {{"rules-in-game", "Rule card in a game", "in-game"},
      [](lv_obj_t* p) { rulesPage(p, true); },
      false},
+    {{"balls", "A ball is missing", "in-game"}, ballsPage, true},
     {{"shake", "Shake the machine", "in-game"}, shakePage, true},
     {{"device-fails", "A device fails", "in-game"}, deviceFails, true},
     {{"device-works", "A device works again", "in-game"}, deviceWorks, true},

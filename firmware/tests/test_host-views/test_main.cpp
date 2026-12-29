@@ -67,6 +67,8 @@
 //                    the edges more lies beyond
 //   status           the status bulb shows for a fault and reports a tap, and the card indicator
 //                    shows while the card is written
+//   balls            the page that asks for balls shows a place for each and a ball in every one
+//                    taken
 //   shake            the page that asks for a shake trembles, rolls its ball and takes the touch
 //   toast            a toast drops in, reports a tap, and shrinks away after its time
 //   choose name      the names report their index, Other name and Skip report
@@ -104,6 +106,7 @@
 #include "components/slide-reader.h"
 #include "components/yaml-tree.h"
 #include "drivers/storage-service.h"
+#include "host/views/in-game/balls-view.h"
 #include "host/views/in-game/shake-view.h"
 #include "host/views/in-game/status-view.h"
 #include "host/views/in-game/toast-view.h"
@@ -2022,6 +2025,41 @@ void testStatus() {
     TEST_ASSERT_EQUAL_UINT32(0, presses);
 }
 
+// balls: a place stands for each ball wanted, and a ball fills each one taken.
+void testBalls() {
+    Rig rig;
+    BallsView v;
+    v.build(rig.parent);
+    v.show(0, 2);
+    run();
+    TEST_ASSERT_TRUE(lv_obj_is_clickable(v.root()));
+    lv_obj_t* placeOne = v.built().object("place_one");
+    lv_obj_t* placeTwo = v.built().object("place_two");
+    lv_obj_t* ballOne = v.built().object("ball_one");
+    lv_obj_t* ballTwo = v.built().object("ball_two");
+    TEST_ASSERT_TRUE(lv_obj_is_visible(placeOne) && lv_obj_is_visible(placeTwo));
+    TEST_ASSERT_FALSE(lv_obj_is_visible(ballOne) || lv_obj_is_visible(ballTwo));
+    TEST_ASSERT_NOT_NULL(find(v.root(), "0 of 2 in the drain"));
+    v.show(1, 2);
+    run();
+    TEST_ASSERT_TRUE(lv_obj_is_visible(ballOne));
+    TEST_ASSERT_FALSE(lv_obj_is_visible(ballTwo));
+    TEST_ASSERT_NOT_NULL(find(v.root(), "1 of 2 in the drain"));
+    v.show(2, 2);
+    run();
+    TEST_ASSERT_TRUE(lv_obj_is_visible(ballTwo));
+    // One place alone stands in the middle.
+    v.show(0, 1);
+    run();
+    TEST_ASSERT_FALSE(lv_obj_is_visible(placeTwo));
+    TEST_ASSERT_NOT_NULL(find(v.root(), "0 of 1 in the drain"));
+    lv_area_t a;
+    lv_obj_get_coords(placeOne, &a);
+    TEST_ASSERT_INT32_WITHIN(1, W / 2, (a.x1 + a.x2 + 1) / 2);
+    v.close();
+    TEST_ASSERT_FALSE(v.isOpen());
+}
+
 // shake: the word trembles, the ball rolls between its posts, and the page takes every touch.
 void testShake() {
     Rig rig;
@@ -2879,6 +2917,7 @@ int main() {
     RUN_TEST(testWarningLights);
     RUN_TEST(testWarnings);
     RUN_TEST(testStatus);
+    RUN_TEST(testBalls);
     RUN_TEST(testShake);
     RUN_TEST(testToast);
     RUN_TEST(testChooseName);

@@ -46,6 +46,9 @@
 //                mistake, and a game of the card plays to Game over
 //   end          the menu's End game asks first, Keep playing goes on, and End game stops the
 //                game behind the curtain and shows the game choice
+//   missing-balls  a game waits between its intro and its Play for the balls it needs and those the
+//                drain knows of, the page counts them once the intro is over, the scoop kicks out
+//                a ball that rests in it, and a machine whose contacts failed waits for none
 //   shake        a release that failed covers the running game with the page that asks for a shake
 //                until the ball is released, the menu opens over it, and the next game starts
 //                without it
@@ -117,6 +120,8 @@
 #include "game/game-drain.h"
 #include "game/card-games.h"
 #include "game/free-play.h"
+#include "game/game-drain.h"
+#include "game/game-scoop.h"
 #include "game/rules/interpreter/game-interpreter.h"
 #include "game/mode-stack.h"
 #include "host/fault-causes.h"
@@ -318,6 +323,7 @@ public:
     const char* id() const override { return name; }
     const char* title() const override { return name; }
     uint8_t players() const override { return playerCount; }
+    uint8_t ballsNeeded() const override { return needed; }
     uint8_t currentPlayer() const override { return turn; }
     bool joinable() const override { return mayJoin; }
     bool addPlayer() override {
@@ -367,6 +373,7 @@ public:
         loadsPicture = false;
         updates = 0;
         playerCount = 1;
+        needed = 1;
         turn = 0;
         mayJoin = false;
         joins = 0;
@@ -385,6 +392,7 @@ public:
     bool finished = false;
     bool notesSettings = false;   // readSettings() notes its call
     uint8_t playerCount = 1;
+    uint8_t needed = 1;     // the balls the store has to hold before Play
     uint8_t turn = 0;       // the player whose turn it is
     bool mayJoin = false;   // what joinable() gives
     uint8_t joins = 0;      // the calls of addPlayer()
@@ -1663,6 +1671,116 @@ static void happen(GameHost& host, HostScreens& screens, DriverEventType type) {
     screens.update();
 }
 
+// A drain that holds and knows the balls the test sets.
+struct StandInDrain : GameDrain {
+    uint8_t held = 0;
+    uint8_t knows = 0;
+
+    uint8_t stored() const override { return held; }
+    uint8_t known() const override { return knows > held ? knows : held; }
+    bool ballAt(Place place) const override { return held > (place == Place::FRONT ? 0 : 1); }
+    bool release() override { return false; }
+    bool releasing() const override { return false; }
+};
+
+// A scoop whose ball has rested for the time the test sets.
+struct StandInScoop : GameScoop {
+    uint32_t restMs = 0;
+    uint8_t fired = 0;
+
+    bool holding() const override { return restMs > 0; }
+    uint32_t heldMs() const override { return restMs; }
+    bool fire() override {
+        fired = uint8_t(fired + 1);
+        return true;
+    }
+};
+
+static void testMissingBalls() {
+    Game* const games[] = {&gameA};
+    CardFault inserted;
+    StandInDrain drain;
+    StandInScoop scoop;
+    machine.drain = &drain;
+    machine.scoop = &scoop;
+    {
+        GameHost host(machine, {});
+        HostScreens screens(host, screen, files, inserted, config, sounds, touch, backlight);
+        host.begin(games, 1, false, false);
+        screens.begin();
+        // The page comes once the intro is done, and counts the balls as they come in.
+        gameA.needed = 2;
+        passUntil(host, screens, HostScreens::Stage::PLAYING);
+        TEST_ASSERT_FALSE(screens.asksForBalls());
+        gameA.finished = true;
+        for (const char* text : {"0 of 2 in the drain", "1 of 2 in the drain"}) {
+            pass(host);
+            screens.update();
+            TEST_ASSERT_TRUE(host.phase() == GameHost::Phase::INTRO);
+            TEST_ASSERT_TRUE(screens.asksForBalls());
+            TEST_ASSERT_NOT_NULL(withText(ScreenAccess::hostLayer(screen), text));
+            drain.held = uint8_t(drain.held + 1);
+        }
+        pass(host);
+        gameA.finished = false;
+        screens.update();
+        TEST_ASSERT_TRUE(host.phase() == GameHost::Phase::PLAY);
+        TEST_ASSERT_FALSE(screens.asksForBalls());
+        host.stop();
+    }
+    lv_obj_clean(ScreenAccess::hostLayer(screen));
+
+    // One ball is enough for the game, but the drain knows of a second one, which rests in the
+    // scoop.
+    GameHost host(machine, {});
+    host.begin(games, 1, false);
+    gameA.needed = 1;
+    drain.held = 1;
+    drain.knows = 2;
+    scoop.restMs = 5000;
+    // The scoop kicks its ball out while the intro still runs.
+    pass(host);
+    pass(host);
+    TEST_ASSERT_EQUAL_UINT8(1, scoop.fired);
+    TEST_ASSERT_FALSE(host.waitsForBalls());
+    gameA.finished = true;
+    pass(host);
+    TEST_ASSERT_TRUE(host.waitsForBalls());
+    TEST_ASSERT_EQUAL_UINT8(2, host.ballsWanted());
+    TEST_ASSERT_EQUAL_UINT8(1, host.ballsStored());
+    pass(host);
+    TEST_ASSERT_EQUAL_UINT8(1, scoop.fired);
+    scoop.restMs = 0;
+    drain.held = 2;
+    pass(host);
+    TEST_ASSERT_TRUE(host.phase() == GameHost::Phase::PLAY);
+    TEST_ASSERT_FALSE(host.waitsForBalls());
+
+    // A stop ends the wait, and with failed contacts the game begins without a ball.
+    drain.held = 0;
+    host.launch(gameA);
+    for (int i = 0; i < 3; ++i) {
+        pass(host);
+    }
+    TEST_ASSERT_TRUE(host.waitsForBalls());
+    host.stop();
+    TEST_ASSERT_FALSE(host.waitsForBalls());
+    host.launch(gameA);
+    for (int i = 0; i < 3; ++i) {
+        pass(host);
+    }
+    TEST_ASSERT_TRUE(host.phase() == GameHost::Phase::INTRO);
+    host.dispatch(
+        driverEvent(DriverEventType::DEVICE_FAILED, faultSource(Device::CONTACTS, 0), FAULT_CODE));
+    pass(host);
+    TEST_ASSERT_TRUE(host.phase() == GameHost::Phase::PLAY);
+    host.stop();
+    machine.drain = nullptr;
+    machine.scoop = nullptr;
+    gameA.reset();
+    calls.clear();
+}
+
 static void testShake() {
     Game* const games[] = {&gameA};
     CardFault inserted;
@@ -2555,6 +2673,7 @@ struct StoreDrain : GameDrain {
     bool front = false;
     bool back = false;
     uint8_t stored() const override { return uint8_t((front ? 1 : 0) + (back ? 1 : 0)); }
+    uint8_t known() const override { return stored(); }
     bool ballAt(Place place) const override { return place == Place::FRONT ? front : back; }
     bool release() override { return false; }
     bool releasing() const override { return false; }
@@ -3198,6 +3317,7 @@ int main() {
     RUN_TEST(testBrokenGame);
     RUN_TEST(testChoiceLights);
     RUN_TEST(testEnd);
+    RUN_TEST(testMissingBalls);
     RUN_TEST(testShake);
     RUN_TEST(testMenuTap);
     RUN_TEST(testLevels);

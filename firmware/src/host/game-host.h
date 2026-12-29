@@ -113,11 +113,12 @@ public:
     /// Runs the components' timed work, then the running game's, and moves the game on.
     ///
     /// A game whose done() turns true goes from Intro to Play, from Play to Post-game, and after
-    /// Post-game it starts anew unless holdPostGame() holds it. A launched game starts once the
-    /// screen has settled. The links' lights play the boot film's show on the time of the film on
-    /// the screen, from its first frame on, and the host's show once it has ended and no game runs
-    /// or starts. The links' coils fire as the film shows their frames, and the cues still to fire
-    /// drop at the film's end.
+    /// Post-game it starts anew unless holdPostGame() holds it. Play begins only once the drain's
+    /// store holds the balls ballsWanted() gives. A machine without a drain and one whose contacts
+    /// have failed begin it at once. A launched game starts once the screen has settled. The links'
+    /// lights play the boot film's show on the time of the film on the screen, from its first frame
+    /// on, and the host's show once it has ended and no game runs or starts. The links' coils fire
+    /// as the film shows their frames, and the cues still to fire drop at the film's end.
     ///
     /// @param now  The time of this pass, as nowUs() gives it.
     /// @note       The main loop calls it once per pass, after dispatch().
@@ -210,6 +211,19 @@ public:
     /// RELEASE_FAILED turns it true. BALL_RELEASED and the game's end turn it false.
     bool shakeDue() const { return ballStays; }
 
+    /// Gets whether the running game's Intro is over and balls are still missing from the drain's
+    /// store, so the player has to put them in.
+    bool waitsForBalls() const { return ballsDue > 0; }
+
+    /// Gets how many balls the store has to hold for the waiting game, 0 while none waits.
+    ///
+    /// The count takes the game's ballsNeeded() and the balls the drain knows of, whichever is
+    /// higher, so a ball the last game left on the playfield comes back first.
+    uint8_t ballsWanted() const { return ballsDue; }
+
+    /// Gets how many balls the drain's store holds, 0 in a machine without a drain.
+    uint8_t ballsStored() const;
+
     /// Runs the host's lights along a turn of the game choice, as HostLights::turn() does.
     ///
     /// @param forward  True for a turn to the next game.
@@ -258,6 +272,10 @@ private:
     /// Hands the recorder each player's score that differs from the one it took last.
     void recordScores(uint32_t now);
 
+    /// Gets how many balls the store has to hold for the running game, 0 once it holds them, and
+    /// kicks out a ball that rests in the scoop while one is missing.
+    uint8_t missingBalls();
+
     Machine& machine;
     Links links;
     Component* components[MAX_COMPONENTS] = {};
@@ -278,6 +296,8 @@ private:
     float ambientShare = 1;     // the brightness of the ambient lights, from the host's menu
     FailedDevices failed;
     bool ballStays = false;   // the last release failed, and the ball still lies in the store
+    uint8_t ballsDue = 0;     // the balls the game waits for before Play, 0 while it does not wait
+    uint32_t kickedMs = 0;    // millis() when the scoop's coil last pulled for a waiting game
     DriverWatcher* watcher = nullptr;   // the operator test, which runs while it is set
     uint32_t gameSeed = 0;              // the seed the links drew at the running game's start
     int64_t recordedScores[Game::MAX_PLAYERS] = {};   // the scores the recorder took last

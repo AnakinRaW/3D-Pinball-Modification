@@ -1,0 +1,38 @@
+# The page of BallsView over a game that waits for its balls. Each ball the drain has to hold has a
+# place, place_one and place_two, and the steel ball in it shows once the drain holds that ball. The
+# second place shows only for a game that needs two. {stored} is the count of the balls in the drain
+# and {wanted} the count the game needs.
+page:
+  - sunburst_background: {dim: false}
+  - lettering: {text: BALL MISSING, font: display, size: 30, outline: 2, h_align: center, margin: [0, 44, 0, 0]}
+  - stack:
+      name: places
+      flow: row
+      gap: 24
+      h_align: center
+      margin: [0, 104, 0, 0]
+      children:
+        - rect:
+            name: place_one
+            width: 48
+            height: 48
+            radius: 24
+            color: coal
+            opacity: 230
+            border_width: 3
+            border_color: gold
+            children:
+              - rect: {name: ball_one, width: 34, height: 34, radius: 17, color: cream, gradient: gray, h_align: center, v_align: center}
+        - rect:
+            name: place_two
+            width: 48
+            height: 48
+            radius: 24
+            color: coal
+            opacity: 230
+            border_width: 3
+            border_color: gold
+            children:
+              - rect: {name: ball_two, width: 34, height: 34, radius: 17, color: cream, gradient: gray, h_align: center, v_align: center}
+  - label: {text: PUT EVERY BALL INTO THE DRAIN, font: display, size: 14, h_align: center, margin: [0, 170, 0, 0]}
+  - label: {text: "{stored} of {wanted} in the drain", font: text, size: 14, color: muted, h_align: center, margin: [0, 198, 0, 0]}

@@ -59,8 +59,11 @@
 //                their room are a mistake
 //   balls        the store releases each ball, the first top lane launches it, a drain ends the
 //                ball unless a rule releases a further one, a second ball starts a multiball,
-//                and the scoop kicks its ball out after a rest unless a choice is open
+//                and the scoop kicks its ball out after a rest unless a choice is open. A game with
+//                one ball in the store plays with it, and a ball put in by hand ends nothing
 //   ball-stuck   after a failed release the store releases no further ball until its ball comes
+//   balls-needed a game whose rules add a ball to one in play needs both balls, and a game with a
+//                ball save alone or without ball.add needs one
 //   goal         each player's clock starts at the launch, runs through a drain or stands from
 //                it with pause: drain, and stands while another player is up. The goal stops it at
 //                the event that made it hold, also an event handed on late, and the player leaves
@@ -1838,6 +1841,7 @@ struct StandInDrain : GameDrain {
 
     uint8_t stored() const override { return held; }
     bool ballAt(Place place) const override { return held > (place == Place::FRONT ? 0 : 1); }
+    uint8_t known() const override { return held; }
     bool release() override {
         if (busy || held == 0) {
             return false;
@@ -1981,14 +1985,38 @@ static void testBalls() {
     stored(game);
     TEST_ASSERT_TRUE(game.done());
     game.stop();
-    // A ball left outside the store at the start is in play, so Play asks the store for none.
+    // With one ball in the store, Play asks for it, and it is the only ball in play. A further
+    // ball is refused.
     standInDrain = StandInDrain{};
     standInDrain.held = 1;
     begin(game);
     game.play();
+    TEST_ASSERT_EQUAL_UINT8(1, standInDrain.releases);
+    released(game);
+    hand(game, EventType::TOGGLE_SWITCHED);
+    TEST_ASSERT_EQUAL_INT64(1, game.value("playing"));
+    TEST_ASSERT_EQUAL_INT64(0, game.value("started"));
+    hand(game, EventType::SCREEN_HELD);
+    TEST_ASSERT_EQUAL_UINT8(1, standInDrain.releases);
+    // A ball put into the store by hand ends nothing, and a further ball now comes.
+    stored(game);
+    TEST_ASSERT_EQUAL_INT64(0, game.value("ends"));
+    hand(game, EventType::TOGGLE_SWITCHED);
+    TEST_ASSERT_EQUAL_INT64(1, game.value("playing"));
+    hand(game, EventType::SCREEN_HELD);
+    TEST_ASSERT_EQUAL_UINT8(2, standInDrain.releases);
+    released(game);
+    TEST_ASSERT_EQUAL_INT64(1, game.value("started"));
+    game.stop();
+    // An empty store gives its first ball once it holds one.
+    standInDrain = StandInDrain{};
+    standInDrain.held = 0;
+    begin(game);
+    game.play();
     TEST_ASSERT_EQUAL_UINT8(0, standInDrain.releases);
-    hand(game, EventType::TOP_LANE_PASSED);
-    TEST_ASSERT_EQUAL_INT64(1, game.value("launched"));
+    stored(game);
+    TEST_ASSERT_EQUAL_UINT8(1, standInDrain.releases);
+    TEST_ASSERT_EQUAL_INT64(0, game.value("ends"));
     game.stop();
     machine.drain = nullptr;
     machine.scoop = nullptr;
@@ -2025,6 +2053,30 @@ static void testBallStuck() {
     TEST_ASSERT_EQUAL_INT64(2, game.value("playing"));
     game.stop();
     machine.drain = nullptr;
+}
+
+static void defineSaveAlone(GameBuilder& g) {
+    g.balls(1);
+    g.mode(ModeName{"base"}).priority(0).on(EventType::BALL_DRAINED, {"ball.add"});
+}
+
+static void defineNoAdd(GameBuilder& g) {
+    g.balls(1);
+    g.variable("hits", 0, Scope::GAME);
+    g.mode(ModeName{"base"}).priority(0).on(EventType::BUMPER_HIT, {"hits += 1"});
+}
+
+static void testBallsNeeded() {
+    static GameInterpreter both("both", "both", defineBalls);
+    static GameInterpreter save("save", "save", defineSaveAlone);
+    static GameInterpreter none("none", "none", defineNoAdd);
+    for (GameInterpreter* game : {&both, &save, &none}) {
+        begin(*game);
+        game->stop();
+    }
+    TEST_ASSERT_EQUAL_UINT8(2, both.ballsNeeded());
+    TEST_ASSERT_EQUAL_UINT8(1, save.ballsNeeded());
+    TEST_ASSERT_EQUAL_UINT8(1, none.ballsNeeded());
 }
 
 static void defineGoal(GameBuilder& g) {
@@ -2721,6 +2773,7 @@ int main() {
     RUN_TEST(testScoreKeys);
     RUN_TEST(testBalls);
     RUN_TEST(testBallStuck);
+    RUN_TEST(testBallsNeeded);
     RUN_TEST(testGoal);
     RUN_TEST(testRulesheet);
     RUN_TEST(testLayers);

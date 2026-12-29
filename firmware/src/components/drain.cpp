@@ -12,6 +12,9 @@ constexpr const char* WHO = "drain";
 bool Drain::translate(const DriverEvent& in, PinballEvents& out) {
     out = {};
     if (in.type == DriverEventType::BALL_DRAINED) {
+        if (loose > 0) {
+            --loose;
+        }
         // The ball has nowhere to go but the store.
         owed = owed < BALLS ? uint8_t(owed + 1) : owed;
         drainedUs = in.time;
@@ -50,6 +53,7 @@ bool Drain::translate(const DriverEvent& in, PinballEvents& out) {
     if (!underWay()) {
         logWarning(WHO, phase == Phase::CLOSING ? "a second ball passed the exit in one release"
                                                 : "a ball passed the exit outside a release");
+        ++loose;
         // A ball the foils still show has not left, whatever the channel reports.
         counted = counted > shown() ? uint8_t(counted - 1) : counted;
         return true;
@@ -146,6 +150,11 @@ bool Drain::ballAt(Place place) const {
     return ((uint32_t(contacts.closed()) >> source) & 1U) != 0;
 }
 
+uint8_t Drain::known() const {
+    const uint8_t balls = uint8_t(stored() + loose + owed);
+    return balls < BALLS ? balls : BALLS;
+}
+
 bool Drain::release() {
     if (releasing() || stored() == 0) {
         DEBUG_LOG("drain release refused: %s",
@@ -188,6 +197,7 @@ void Drain::complete(uint32_t time) {
     if (counted > 0) {
         --counted;
     }
+    ++loose;
     released = true;
     const uint32_t speedDegS = servo.configured().speedDegS;
     servo.moveTo(ServoDriver::Position::START, speedDegS);

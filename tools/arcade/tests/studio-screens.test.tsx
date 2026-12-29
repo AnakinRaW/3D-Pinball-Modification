@@ -529,9 +529,9 @@ describe("the layout editor", () => {
       input.value = "in-game";
       input.dispatchEvent(new Event("input", { bubbles: true }));
     });
-    expect(files()).toEqual(["edge-menu-view", "shake-view", "status-view", "toast-view"]);
-    expect(cursorAt()).toBe("edge-menu-view");
-    for (let i = 0; i < 4; i++) key("[data-action=search-layout]", "ArrowDown");
+    expect(files()).toEqual(["balls-view", "edge-menu-view", "shake-view", "status-view", "toast-view"]);
+    expect(cursorAt()).toBe("balls-view");
+    for (let i = 0; i < 5; i++) key("[data-action=search-layout]", "ArrowDown");
     expect(cursorAt()).toBe("toast-view");
     key("[data-action=search-layout]", "Enter");
     expect($("[data-action=pick-layout]")!.textContent).toContain("in-game/toast-view.yml");

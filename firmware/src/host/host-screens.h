@@ -26,6 +26,7 @@
 #include "host/settings-pages.h"
 #include "host/setup-texts.h"
 #include "host/views/in-game/edge-menu-view.h"
+#include "host/views/in-game/balls-view.h"
 #include "host/views/in-game/shake-view.h"
 #include "host/views/in-game/status-view.h"
 #include "host/views/in-game/toast-view.h"
@@ -138,6 +139,9 @@ public:
 
     /// Gets whether the page that asks for a shake of the machine covers the running game.
     bool asksForShake() const { return shake.isOpen(); }
+
+    /// Gets whether the page that asks for the missing balls covers a game before its Play.
+    bool asksForBalls() const { return missing.isOpen(); }
 
     /// Gets how many cards the game choice holds, the built-in game's first.
     uint8_t gameCount() const { return cardCount; }
@@ -375,6 +379,10 @@ private:
     /// Shows the page that asks for a shake while a ball waits for one, below every other overlay.
     void askForShake();
 
+    /// Shows the page that asks for the missing balls while a game waits for them, below every
+    /// other overlay.
+    void askForBalls();
+
     /// Shows a toast for every device that failed or works again since the last pass.
     void noteFaults();
 
@@ -478,6 +486,7 @@ private:
     CurtainView curtain;
     NoticeView notice;
     ShakeView shake;
+    BallsView missing;
     StatusView status;
     ToastView toast;
 };
