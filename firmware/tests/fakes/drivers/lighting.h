@@ -23,7 +23,7 @@ public:
 
     /// The driver's two profiles.
     static constexpr Profile PROFILE_3A = {2, 255, 255, 2000, true};
-    static constexpr Profile PROFILE_6A = {1, 128, 255, 2930, false};
+    static constexpr Profile PROFILE_6A = {1, 128, 255, 2920, false};
 
     /// The driver's power model of one LED.
     static constexpr uint8_t RED_MW = 28;

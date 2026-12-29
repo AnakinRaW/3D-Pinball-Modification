@@ -12,7 +12,7 @@ A carrier board above the drain holds the emitter D3 and the receiver Q1. It is 
 
 The receiver sits between the IR board's rail and the channel node, which R26 with 4.7 kΩ pulls to ground. A clear beam lifts the node. A ball in the beam lets it fall to ground. The reading therefore runs opposite to the reflective channels, where a ball raises it.
 
-The weakest receiver lifts the clear beam's reading by 47 steps at least. The IR channels accept a ball signal down to 11 steps. With the beam dark, the receiver's leakage leaves 0.15 steps at most.
+The weakest receiver lifts the clear beam's reading by 46 steps at least. The IR channels accept a ball signal down to 11 steps. With the beam dark, the receiver's leakage leaves 0.15 steps at most.
 
 ### Supply
 
@@ -51,7 +51,7 @@ EMITTER   the IR board's rail with the bus on,
           the emitter's forward voltage at 20 mA,
           at most                                  1.6 V
           the drop across the LED switch at the
-          full bus                                 22 mV
+          full bus                                 23 mV
           across R10, at least                   = 1.53 V
           R10                                      220 Ω
           its tolerance                            5 %
@@ -95,7 +95,7 @@ READING   R26, the channel's pull-down             4.7 kΩ
           what the light current lifts the node
           by, at least                           = 0.155 V
           one converter step, at most              3.304 mV
-          the clear beam's reading, at least     = 47 steps
+          the clear beam's reading, at least     = 46 steps
           the receiver's dark current, at most     100 nA
           R26 at its most                        = 4.935 kΩ
           what it drops across R26, at most      = 0.5 mV

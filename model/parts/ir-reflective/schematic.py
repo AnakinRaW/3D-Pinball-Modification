@@ -7,7 +7,8 @@ to 8 on CH0 to CH7, U2 channels 9 to 16. CHANNELS names each channel's sensor, a
 that name, as J-IR-EXIT for the drain component's exit sensor. The free ones wait for a sensor.
 
 The three sensor boards from the stock machine sit on the green ramp, the blue ramp and the red ramp
-behind the crocodile, so their channels carry 100 Ω. The scoop's OPB608A takes 100 Ω as well.
+behind the crocodile, so their channels carry 100 Ω. The scoop's OPB608A and the
+exit's QRE1113 take 100 Ω as well.
 The break beam's carrier board plugs into J-IR-BEAM.
 
 One inlane board carries the two inlane sensors of a side. Such a pair shares one header,
@@ -81,7 +82,7 @@ PAIRS = {7: (8, 7), 11: (11, 12)}
 GROUPS = {**PAIRS, 13: (13, 14, 15, 16)}
 PINS = {7: (1, 2, 3, 4), 11: (1, 2, 3, 4), 13: (6, 1, 2, 3, 4, 5)}
 GROUP_OF = {n: low for low, channels in GROUPS.items() for n in channels}
-LED_R = {1: "r_led_sharp", 5: "r_led_sharp", 6: "r_led_sharp", 3: "r_led_opb",
+LED_R = {1: "r_led_sharp", 5: "r_led_sharp", 6: "r_led_sharp", 3: "r_led_opb", 9: "r_led_exit",
          7: "r_led_inlane", 11: "r_led_inlane", 13: "r_led_upper"}     # the other channels take r_led
 for n in range(1, 17):
     group = GROUP_OF.get(n)

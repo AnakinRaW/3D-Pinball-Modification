@@ -33,7 +33,7 @@ Three sensor boards come out of the stock machine. This modification keeps these
 
 The [break beam](../break-beam/design.md) at the drain plugs into J-IR-BEAM. Its carrier board takes the same interface. A ball lowers its reading and raises a reflective channel's.
 
-The QRE1113 under the track past the seesaw serves the [drain component](../../firmware/components/drain.md)'s `exit` and plugs into J-IR-EXIT. The hole in the track leaves its whole view free, since a partly covered view raises the reading of the clear track.
+The QRE1113 under the track past the seesaw serves the [drain component](../../firmware/components/drain.md)'s `exit` and plugs into J-IR-EXIT. The hole in the track leaves its whole view free and its wall is painted black, since a covered view and a bright wall both raise the reading of the clear track.
 
 The two inlanes of a side share an inlane board. The U lane and the three top lanes share the upper sensors board. The emitters of such a board share one resistor on the IR board, which is sized so that a single emitter survives the whole current.
 
@@ -56,7 +56,7 @@ Each sensor's header at the IR board carries the sensor's name. The firmware's c
 | J-IR-BLUE | the blue ramp, stock board | 5 | R5, 100 Ω |
 | J-IR-CROC | the red ramp behind the crocodile, stock board | 6 | R6, 100 Ω |
 | J-IR-INLANE-L | the left inlanes, left inlane board | 7 and 8 | R7, 100 Ω |
-| J-IR-EXIT | the drain's exit, QRE1113 | 9 | R9, 220 Ω |
+| J-IR-EXIT | the drain's exit, QRE1113 | 9 | R9, 100 Ω |
 | J-IR-BEAM | the break beam at the drain | 10 | R10, 220 Ω |
 | J-IR-INLANE-R | the right inlanes, right inlane board | 11 and 12 | R11, 100 Ω |
 | J-IR-TOP | the U lane and the three top lanes, upper sensors board | 13 to 16 | R13, 68 Ω |
@@ -134,7 +134,7 @@ The sensors are assumed to stay at or below 40 °C, since the open frame has no 
 |---|---|---|
 | Emitter, QRE1113 | <u>57 Ω</u> … 220 Ω | **Below:** the emitter burns out. At V<sub>OUT</sub> max and the hot V<sub>F</sub> its current passes the 37.5 mA that its power rating leaves at the sensors' highest temperature. **Above:** the datasheet characterizes the detector at 20 mA only, which no channel reaches. 220 Ω is the largest value the bench tested |
 | Emitter, OPB608A | <u>74 Ω</u> … 100 Ω | **Below:** the emitter burns out past the 34 mA its power rating leaves at the sensors' highest temperature. **Above:** at 220 Ω the bench saw no ball |
-| Emitter, stock board | <u>53 Ω</u> … 434 Ω | **Below:** the emitter burns out past the 40 mA that its I<sub>F</sub> absolute maximum leaves at the sensors' highest temperature. **Above:** the emitter current drops below the 4 mA the detector is characterized at. The datasheet says nothing about what comes back there |
+| Emitter, stock board | <u>53 Ω</u> … 433 Ω | **Below:** the emitter burns out past the 40 mA that its I<sub>F</sub> absolute maximum leaves at the sensors' highest temperature. **Above:** the emitter current drops below the 4 mA the detector is characterized at. The datasheet says nothing about what comes back there |
 | Pull-down | 1 kΩ … 5 kΩ | **Below:** the gap between a ball and a clear track shrinks into the noise. At 1 kΩ, the 36.6 µA measured from a ball gives about 11 steps of a ten-bit read. **Above:** the converter cannot read a source this large in the time it has and mixes one channel into the next. The same room light also makes more voltage, until it alone fills the range a ball would need |
 
 *The <u>underlined</u> bound destroys hardware when crossed; the others stop the channel from working and damage nothing.*
@@ -245,7 +245,7 @@ No capacitor sits at a converter input. A small one would not settle within the 
 
 ### Supply and input filter
 
-With sixteen channels the board draws up to 241 mA. All of it enters through the socket of the supply module. In the machine the module feeds that socket. On the bench the Teensy's 3V3 pin feeds it, with eight channels at most. The bench case is sized against the 250 mA that pin allows. Whatever else of this modification hangs on the Teensy shares it.
+With sixteen channels the board draws up to 253 mA. All of it enters through the socket of the supply module. In the machine the module feeds that socket. On the bench the Teensy's 3V3 pin feeds it, with eight channels at most. The bench case is sized against the 250 mA that pin allows. Whatever else of this modification hangs on the Teensy shares it.
 
 In normal operation a [**Pololu D24V5F3**](https://www.pololu.com/product/2842) step-down module sits in that socket. The machine's 5 V from the [power board](../power/design.md) feeds it. It holds 3.3 V within 4 % and carries 500 mA. Its input works down to 3.4 V, which the rail stays above even while the bumper solenoids fire.
 
@@ -279,7 +279,7 @@ The isolator board is a 10 x 24 perfboard that carries U3, R34, R36, C3 and C4. 
 
 The stock machine gives every channel a separate LED driver transistor. This board shares one transistor and one Teensy pin across all channels. The signal path stays separate per channel. Every emitter therefore pulses together. No sensor sits in another's field of view, so nothing is lost by pulsing them at once.
 
-The transistor Q1 is an IRL540N. Its datasheet specifies the on-resistance only from 4.0 V at the gate, and the board drives the gate with 3.3 V. The design therefore takes 0.1 Ω, an estimate, which costs the emitters 22 mV with every channel lit. The gate voltage still lies well above the threshold of 2.0 V at most.
+The transistor Q1 is an IRL540N. Its datasheet specifies the on-resistance only from 4.0 V at the gate, and the board drives the gate with 3.3 V. The design therefore takes 0.1 Ω, an estimate, which costs the emitters 23 mV with every channel lit. The gate voltage still lies well above the threshold of 2.0 V at most.
 
 ### Connections
 
@@ -376,9 +376,10 @@ The IR board and the isolator board need these parts beyond the Teensy 4.1 and t
 | Qty | Part | Type | Use |
 |---|---|---|---|
 | 1 | Resistor 47 Ω | | **R39.** With C6 the ripple filter in the supply branch of the two converters. At 1.4 mA it drops 66 mV and dissipates 92 µW |
-| up to 4 | Resistor 220 Ω | | **R2, R4, R9, R10.** LED current limit, one per channel. Mandatory, the sensor board has none |
+| up to 3 | Resistor 220 Ω | | **R2, R4, R10.** LED current limit, one per channel. Mandatory, the sensor board has none |
 | 3 | Resistor 100 Ω | | **R1, R5, R6**, the three channels the stock sensor boards sit on. Same position, brighter emitter |
 | 1 | Resistor 100 Ω | | **R3**, the scoop's channel with the OPB608A |
+| 1 | Resistor 100 Ω | | **R9**, the exit's channel |
 | 2 | Resistor 100 Ω | | **R7, R11**, one for the two emitters of each inlane board |
 | 1 | Resistor 68 Ω | | **R13**, the four emitters of the upper sensors board |
 | 2 | Resistor 1.2 kΩ | | **R37, R38** at each converter's DOUT pin, bounding the current should both converters drive that net at once |
@@ -390,7 +391,7 @@ The IR board and the isolator board need these parts beyond the Teensy 4.1 and t
 | 1 | Six-channel digital isolator | ISO7761F, SOIC-16 wide, on an adapter | **U3**, on the isolator board. Five channels from the Teensy to the IR board and DOUT back, one supply pin per side |
 | 1 | Logic-level MOSFET, N-channel | IRL540N, TO-220 | Shared LED switch **Q1** |
 | 4 | Ceramic 100 nF | | **C1, C2** at each converter's VDD; **C3** at U3's VCC1, **C4** at its VCC2, both on the isolator board |
-| 1 | Ceramic 22 µF, X5R or X7R, 10 V or more, ≥ 11 µF at 3.3 V bias | radial MLCC | **C5.** Bulk at the 3V3 entry. Carries the 221 mA phase-start step until the regulator responds |
+| 1 | Ceramic 22 µF, X5R or X7R, 10 V or more, ≥ 11 µF at 3.3 V bias | radial MLCC | **C5.** Bulk at the 3V3 entry. Carries the 233 mA phase-start step until the regulator responds |
 | 1 | Ceramic 22 µF, X5R or X7R, 10 V or more, ≥ 11 µF at 3.3 V bias | radial MLCC | **C6.** Beside the converters, behind R39: gives the regulator's ripple a path to ground, the power-save bursts at 9 kHz included, and is the bypass their sheet asks for |
 | 1 | Connector, 8-pin | | **J-IR-TEENSY** to the Teensy, on the isolator board |
 | 1 | Connector, 11-pin | | **J-IR-ISO** between the two boards, in housings of 6 and 5 pins on each board |
@@ -428,7 +429,7 @@ The three sensors were compared on the bench under the same conditions. One boar
 | OPB608A | 100 Ω | 44 steps | 0.45 steps |
 | GP2S700HCP, stock board | 100 Ω | 660 steps | 0.4 steps |
 
-A single QRE1113 keeps 220 Ω, where its jump stands far above the noise. The OPB608A needs 100 Ω. Its phototransistor answers weak light disproportionately little, so halving the resistor raised its jump from nothing to 44 steps.
+A single QRE1113 keeps 220 Ω, where its jump stands far above the noise. The exit takes 100 Ω, which doubles that jump. The OPB608A needs 100 Ω. Its phototransistor answers weak light disproportionately little, so halving the resistor raised its jump from nothing to 44 steps.
 
 #### The new sensor boards get no collector resistor
 

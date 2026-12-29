@@ -3076,8 +3076,8 @@
 <rect x="1501.3" y="1199.1" width="8.3" height="8.3" fill="#d9b54a"/>
 <line x1="1736.6" y1="1203.2" x2="1538.4" y2="1203.2" stroke="#8a8f96" stroke-width="7.2"/>
 <rect x="1593.3" y="1188.9" width="88.4" height="28.7" rx="10.1" fill="#d8c49a" stroke="#4d4d4d" stroke-width="1" transform="rotate(180.0 1637.5 1203.2)"/>
-<rect x="1607.4" y="1188.9" width="7.2" height="28.7" fill="#d22b2b" transform="rotate(180.0 1637.5 1203.2)"/>
-<rect x="1618.9" y="1188.9" width="7.2" height="28.7" fill="#d22b2b" transform="rotate(180.0 1637.5 1203.2)"/>
+<rect x="1607.4" y="1188.9" width="7.2" height="28.7" fill="#7b3f00" transform="rotate(180.0 1637.5 1203.2)"/>
+<rect x="1618.9" y="1188.9" width="7.2" height="28.7" fill="#1a1a1a" transform="rotate(180.0 1637.5 1203.2)"/>
 <rect x="1630.4" y="1188.9" width="7.2" height="28.7" fill="#7b3f00" transform="rotate(180.0 1637.5 1203.2)"/>
 <rect x="1660.4" y="1188.9" width="7.2" height="28.7" fill="#c9a227" transform="rotate(180.0 1637.5 1203.2)"/>
 <line x1="1538.4" y1="1236.2" x2="1670.5" y2="1236.2" stroke="#8a8f96" stroke-width="7.2"/>
@@ -3299,7 +3299,7 @@
 <rect x="1572.9" y="1096.2" width="63.1" height="15.9" rx="3" fill="#ffffff" fill-opacity="0.92" stroke="#6b6b6b" stroke-width="0.8"/>
 <text x="1604.5" y="1107.6" text-anchor="middle" font-size="9.5" font-weight="700" fill="#1a1a1a" data-fig="r_pd">R26 4.7 k&#937;</text>
 <rect x="1611.5" y="1195.3" width="52.1" height="15.9" rx="3" fill="#ffffff" fill-opacity="0.92" stroke="#6b6b6b" stroke-width="0.8"/>
-<text x="1637.5" y="1206.6" text-anchor="middle" font-size="9.5" font-weight="700" fill="#1a1a1a" data-fig="r_led">R9 220 &#937;</text>
+<text x="1637.5" y="1206.6" text-anchor="middle" font-size="9.5" font-weight="700" fill="#1a1a1a" data-fig="r_led_exit">R9 100 &#937;</text>
 <rect x="1572.9" y="1228.3" width="63.1" height="15.9" rx="3" fill="#ffffff" fill-opacity="0.92" stroke="#6b6b6b" stroke-width="0.8"/>
 <text x="1604.5" y="1239.7" text-anchor="middle" font-size="9.5" font-weight="700" fill="#1a1a1a" data-fig="r_pd">R25 4.7 k&#937;</text>
 <rect x="918.1" y="881.6" width="19.0" height="15.9" rx="3" fill="#ffffff" fill-opacity="0.92" stroke="#6b6b6b" stroke-width="0.8"/>
@@ -6476,8 +6476,8 @@
 <g opacity="0.22">
 <line data-svgcheck="a part on the other side, faint under the copper" x1="1736.6" y1="2069.2" x2="1538.4" y2="2069.2" stroke="#8a8f96" stroke-width="7.2"/>
 <rect data-svgcheck="a part on the other side, faint under the copper" x="1593.3" y="2054.8" width="88.4" height="28.7" rx="10.1" fill="#d8c49a" stroke="#4d4d4d" stroke-width="1" transform="rotate(180.0 1637.5 2069.2)"/>
-<rect data-svgcheck="a part on the other side, faint under the copper" x="1607.4" y="2054.8" width="7.2" height="28.7" fill="#d22b2b" transform="rotate(180.0 1637.5 2069.2)"/>
-<rect data-svgcheck="a part on the other side, faint under the copper" x="1618.9" y="2054.8" width="7.2" height="28.7" fill="#d22b2b" transform="rotate(180.0 1637.5 2069.2)"/>
+<rect data-svgcheck="a part on the other side, faint under the copper" x="1607.4" y="2054.8" width="7.2" height="28.7" fill="#7b3f00" transform="rotate(180.0 1637.5 2069.2)"/>
+<rect data-svgcheck="a part on the other side, faint under the copper" x="1618.9" y="2054.8" width="7.2" height="28.7" fill="#1a1a1a" transform="rotate(180.0 1637.5 2069.2)"/>
 <rect data-svgcheck="a part on the other side, faint under the copper" x="1630.4" y="2054.8" width="7.2" height="28.7" fill="#7b3f00" transform="rotate(180.0 1637.5 2069.2)"/>
 <rect data-svgcheck="a part on the other side, faint under the copper" x="1660.4" y="2054.8" width="7.2" height="28.7" fill="#c9a227" transform="rotate(180.0 1637.5 2069.2)"/>
 </g>

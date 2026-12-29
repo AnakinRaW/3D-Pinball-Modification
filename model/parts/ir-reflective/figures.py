@@ -84,6 +84,11 @@ dec("r_led_upper", 68, "Ω", src="one resistor for the four emitters of the uppe
     "rating should it carry the whole current")
 dec("r_led_opb", 100, "Ω", src="the scoop's channel, set from the bench comparison: the OPB608A "
     "gave no ball signal at 220 Ω and 44 steps at 100 Ω. The 100 Ω of the resistor kit")
+dec("n_exit", 1, "", src="the drain component's exit sensor, a QRE1113 under the track past the "
+    "seesaw")
+dec("r_led_exit", 100, "Ω", src="the exit channel, a decision for more ball signal than the 220 Ω "
+    "of the common channel gives: the bench comparison read 241 steps of jump at 100 Ω and 119 at "
+    "220 Ω. The 100 Ω of the resistor kit")
 dec("r_pd", 4.7, "kΩ", src="E12 value inside the knob bounds derived below: the 4.7 kΩ of the "
     "resistor kit")
 dec("r_gate", 2.2, "kΩ", src="R33, E12 value inside the gate bounds: the 2.2 kΩ of the resistor "
@@ -482,6 +487,12 @@ with MODEL.block(stated=False):
         moves="+vfq75_10ma +vfq75_20ma", stated=False)
     fig("u_r_most_inlane", "V", "v_out_max - vf_qre_most_inlane", moves="+v_out_max -vfq75_10ma",
         stated=False)
+    # the exit channel's QRE1113 behind its smaller resistor, on the same 75 °C reading
+    fig("vf_qre_most_exit", "V", "_vf_on(r_led_exit, v_out_max, [(vfq75_10ma_at, vfq75_10ma), "
+        "(vfq75_20ma_at, vfq75_20ma), (vfq75_50ma_at, vfq75_50ma)])",
+        moves="+vfq75_20ma +vfq75_50ma", stated=False)
+    fig("u_r_most_exit", "V", "v_out_max - vf_qre_most_exit", moves="+v_out_max -vfq75_20ma",
+        stated=False)
     # and four on the upper sensors board, so each sees four times its value
     # each settles under 10 mA, the lowest current Figure 8 plots, on the line through 10 and 20 mA
     fig("vf_qre_most_upper", "V", "_vf_on(n_upper.raw * r_led_upper, v_out_max, "
@@ -505,6 +516,8 @@ with MODEL.block(stated=False):
     fig("i_led_worst_opb", "mA", "u_r_most_opb / r_led_opb",
         moves="+v_out_max -vf_opb_min -r_led_opb")
     fig("i_led_least", "mA", "u_r_least / r_led", moves="+v_out_min -vf_qre_max -r_led")
+    fig("i_led_worst_exit", "mA", "u_r_most_exit / r_led_exit",
+        moves="+v_out_max -vfq75_20ma -r_led_exit", stated=False)
     # through an inlane board's resistor, both emitters together
     fig("i_led_worst_inlane", "mA", "u_r_most_inlane / r_led_inlane",
         moves="+v_out_max -vfq75_10ma -r_led_inlane")
@@ -523,13 +536,13 @@ with MODEL.block(stated=False):
     fig("i_adc_one", "mA", "i_adc_idd + i_adc_vref")
     fig("i_adc_both", "mA", "2 * i_adc_one")
     fig("i_bus", "mA",
-        "(n_channels.raw - n_stock.raw - n_opb.raw - n_drain.raw "
+        "(n_channels.raw - n_stock.raw - n_opb.raw - n_drain.raw - n_exit.raw "
         "- 2 * n_inlane_boards.raw - n_upper.raw) * i_led_worst "
         "+ n_inlane_boards.raw * i_led_worst_inlane + i_led_worst_upper "
         "+ n_stock.raw * i_led_worst_sharp + n_opb.raw * i_led_worst_opb "
-        "+ n_drain.raw * i_led_worst_drain",
-        moves="+n_channels +v_out_max +n_stock +n_opb +n_drain +n_inlane_boards -r_led "
-        "-r_led_sharp -r_led_opb -r_led_inlane -r_led_upper")
+        "+ n_drain.raw * i_led_worst_drain + n_exit.raw * i_led_worst_exit",
+        moves="+n_channels +v_out_max +n_stock +n_opb +n_drain +n_exit +n_inlane_boards -r_led "
+        "-r_led_sharp -r_led_opb -r_led_exit -r_led_inlane -r_led_upper")
     fig("i_tot", "mA", "i_bus + n_channels.raw * i_c + i_adc_both + i_iso_s2",
         moves="+i_led_worst +n_channels +i_adc_idd -r_led -r_led_sharp",
         group=SUPPLY, stated="loose")
@@ -571,6 +584,8 @@ fig("p_r_led_upper", "mW", "i_led_worst_upper ** 2 * r_led_upper",
     moves="+v_out_max -r_led_upper", stated=False)
 fig("p_r_led_upper_pct", "%", "p_r_led_upper / p_kit", stated=False)
 fig("p_r_led_opb", "mW", "i_led_worst_opb ** 2 * r_led_opb", moves="+v_out_max -r_led_opb",
+    stated=False)
+fig("p_r_led_exit", "mW", "i_led_worst_exit ** 2 * r_led_exit", moves="+v_out_max -r_led_exit",
     stated=False)
 fig("p_r_led_opb_pct", "%", "p_r_led_opb / p_kit", stated=False)
 
@@ -1227,7 +1242,7 @@ _I("under a flickering room light the QRE1113's jump keeps the multiple of the n
 _I("one converter's channels fit the Teensy's 3V3 pin on the bench", "i_tot_bench < i_teensy_3v3")
 _I("every emitter survives the maximum its ambient allows",
    "i_led_worst < i_f_max_qre_at_t_a and i_led_worst_sharp < i_f_max_at_t_a "
-   "and i_led_worst_opb < i_f_max_opb_at_t_a")
+   "and i_led_worst_opb < i_f_max_opb_at_t_a and i_led_worst_exit < i_f_max_qre_at_t_a")
 _I("one emitter of an inlane board or of the upper sensors board survives the whole current, "
    "however they share it",
    "i_led_worst_inlane < i_f_max_qre_at_t_a and i_led_worst_upper < i_f_max_qre_at_t_a")
@@ -1258,12 +1273,12 @@ _I("the module stays in power-save in the dark phase and in PWM in the lit one",
 _I("a DOUT bit is home inside the half period", "dout_round_trip < half_period")
 _I("every emitter resistor is above its sensor's single-channel bound",
    "r_min_single < r_led and r_min_single_sharp < r_led_sharp and r_min_single_opb < r_led_opb "
-   "and r_min_single < r_led_inlane "
+   "and r_min_single < r_led_exit and r_min_single < r_led_inlane "
    "and r_min_single < r_led_upper")
 _I("the stock boards' emitter resistor is below their characterizing point",
    "r_led_sharp < knob_r_upper")
 _I("every emitter resistor stays inside the kit's rating",
-   "p_r_led < p_kit and p_r_led_sharp < p_kit and p_r_led_opb < p_kit "
+   "p_r_led < p_kit and p_r_led_sharp < p_kit and p_r_led_opb < p_kit and p_r_led_exit < p_kit "
    "and p_r_led_inlane < p_kit and p_r_led_upper < p_kit")
 _I("Q1 stays inside its dissipation rating", "t_j_q1 < t_j_max")
 _I("the gate draws no more than the isolator output gives", "gate_i_peak <= i_out_iso")
@@ -1275,7 +1290,7 @@ _I("the module's input stays above its minimum with every load drawing", "v_ir_e
 _I("the pull-down is under the acquisition wall", "r_pd < knob_pd_acq_wall")
 _I("the emitter resistors, R1 to R16, sit inside their window, at each value",
    "r_led_min_stock <= r_led_sharp <= r_led_max and r_led_min <= r_led "
-   "and r_led_min_opb <= r_led_opb "
+   "and r_led_min_opb <= r_led_opb and r_led_min <= r_led_exit "
    "and r_led_min <= r_led_inlane and r_led_min <= r_led_upper")
 _I("R17 to R32 sit inside their window", "r_pd_min <= r_pd <= r_pd_max")
 _I("R33 sits inside its window", "r_gate_min <= r_gate <= r_gate_max")
