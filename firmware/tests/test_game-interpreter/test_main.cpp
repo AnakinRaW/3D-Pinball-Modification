@@ -60,6 +60,7 @@
 //   balls        the store releases each ball, the first top lane launches it, a drain ends the
 //                ball unless a rule releases a further one, a second ball starts a multiball,
 //                and the scoop kicks its ball out after a rest unless a choice is open
+//   ball-stuck   after a failed release the store releases no further ball until its ball comes
 //   goal         each player's clock starts at the launch, runs through a drain or stands from
 //                it with pause: drain, and stands while another player is up. The goal stops it at
 //                the event that made it hold, also an event handed on late, and the player leaves
@@ -1993,6 +1994,39 @@ static void testBalls() {
     machine.scoop = nullptr;
 }
 
+static void testBallStuck() {
+    machine.drain = &standInDrain;
+    standInDrain = StandInDrain{};
+    static GameInterpreter game("stuck", "stuck", defineBalls);
+    begin(game);
+    game.play();
+    released(game);
+    // The second ball of a multiball stays in the store.
+    hand(game, EventType::SCREEN_HELD);
+    TEST_ASSERT_EQUAL_UINT8(2, standInDrain.releases);
+    standInDrain.busy = false;
+    hand(game, EventType::RELEASE_FAILED);
+    later(game, 5001);
+    TEST_ASSERT_EQUAL_UINT8(2, standInDrain.releases);
+    // The first ball drains meanwhile, and the ball save asks for one more.
+    hand(game, EventType::SCREEN_TAPPED);
+    hand(game, EventType::BALL_DRAINED);
+    TEST_ASSERT_EQUAL_INT64(1, game.value("saved"));
+    stored(game);
+    TEST_ASSERT_EQUAL_UINT8(2, standInDrain.releases);
+    TEST_ASSERT_EQUAL_INT64(0, game.value("ends"));
+    // A shake frees the ball, and the store releases the one the ball save asked for.
+    released(game);
+    TEST_ASSERT_EQUAL_UINT8(3, standInDrain.releases);
+    hand(game, EventType::TOGGLE_SWITCHED);
+    TEST_ASSERT_EQUAL_INT64(1, game.value("playing"));
+    released(game);
+    hand(game, EventType::TOGGLE_SWITCHED);
+    TEST_ASSERT_EQUAL_INT64(2, game.value("playing"));
+    game.stop();
+    machine.drain = nullptr;
+}
+
 static void defineGoal(GameBuilder& g) {
     g.players(2).balls(2);
     g.variable("score").variable("points", 500);
@@ -2686,6 +2720,7 @@ int main() {
     RUN_TEST(testOptions);
     RUN_TEST(testScoreKeys);
     RUN_TEST(testBalls);
+    RUN_TEST(testBallStuck);
     RUN_TEST(testGoal);
     RUN_TEST(testRulesheet);
     RUN_TEST(testLayers);

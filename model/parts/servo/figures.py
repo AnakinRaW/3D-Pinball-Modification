@@ -219,9 +219,8 @@ with MODEL.block("SUPPLY", section=SUPPLY):
         "within one")
     asm("t_rollup", 2, "s", stated=False, src="how long the second ball in the store takes to roll "
         "from back up to front over the track's slight slope, estimated on the mechanism, docs/firmware/components/drain.md")
-    asm("t_roll", 2, "s", stated=False, src="how long the drain component waits past the servo's "
-        "travel for a released ball to reach the exit channel; the seesaw and the lane are not "
-        "built yet, docs/firmware/components/drain.md")
+    asm("t_store", 3, "s", stated=False, src="how long the drain component gives a drained ball to "
+        "show on the store's foils, estimated on the mechanism, docs/firmware/components/drain.md")
 
     # The feed's inductance keeps its current flowing when the servo stops drawing,
     # and C1 takes it: half L I squared into half C dV squared, plus the same current

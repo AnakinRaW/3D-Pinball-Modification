@@ -174,6 +174,7 @@ void HostScreens::update() {
         return;
     case Stage::PLAYING: {
         if (host.phase() == GameHost::Phase::POST_GAME) {
+            shake.close();
             menu.close();
             status.close();
             toast.close();
@@ -186,6 +187,7 @@ void HostScreens::update() {
         if (ScreenAccess::takeGesture(screen, at) == ScreenAccess::Gesture::TAP) {
             menu.close();
         }
+        askForShake();
         noteFaults();
         return;
     }
@@ -517,6 +519,7 @@ void HostScreens::behindCurtain() {
     postGame.close();
     games.close();
     notice.close();
+    shake.close();
     status.close();
     toast.close();
     menu.close();
@@ -573,6 +576,19 @@ void HostScreens::followEdge() {
         menu.releaseHint();
     }
     lastEdge = e == ScreenAccess::Edge::LET_GO ? ScreenAccess::Edge::NONE : e;
+}
+
+void HostScreens::askForShake() {
+    if (host.shakeDue() == shake.isOpen()) {
+        return;
+    }
+    if (shake.isOpen()) {
+        shake.close();
+        return;
+    }
+    shake.build(ScreenAccess::hostLayer(screen));
+    // The menu, the status bulb and the toasts stay in sight and in reach.
+    lv_obj_move_background(shake.root());
 }
 
 void HostScreens::noteFaults() {

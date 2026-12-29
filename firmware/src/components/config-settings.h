@@ -3,6 +3,9 @@
 //
 // Design: docs/firmware/components/config.md.
 #pragma once
+// FastLED takes Arduino's macros, which arduino_freertos.h behind <mutex> in config.h hides, so the
+// drain with its lamp comes first.
+#include "components/drain.h"
 #include "components/config.h"
 #include "components/sounds.h"
 #include "drivers/backlight.h"
@@ -51,6 +54,14 @@ Touch::Settings touchSettings(const Config& config);
 ///
 /// @note  The main task calls it after the config's begin().
 ServoDriver::Settings servoSettings(const Config& config);
+
+/// Gets how a ball's release goes on while the exit sees no ball from the config.
+///
+/// A missing key gives the drain component's default. A value outside its range in Drain gives the
+/// nearer end, rounded to a whole unit.
+///
+/// @note  The main task calls it after the config's begin().
+Drain::Settings drainSettings(const Config& config);
 
 /// Gets the IR channels the build step measured, the entries of ir.channels, from the config.
 ///

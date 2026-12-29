@@ -126,6 +126,11 @@ static const ConfigRule WIDE_RULES[] = {
     {ConfigKey::SERVO_START_DEG, ConfigRuleKind::NUMBER, -WIDE, WIDE},
     {ConfigKey::SERVO_END_DEG, ConfigRuleKind::NUMBER, -WIDE, WIDE},
     {ConfigKey::SERVO_SPEED_DEG_S, ConfigRuleKind::NUMBER, -WIDE, WIDE},
+    {ConfigKey::DRAIN_WAIT_MS, ConfigRuleKind::NUMBER, -WIDE, WIDE},
+    {ConfigKey::DRAIN_JIGGLE_ROUNDS, ConfigRuleKind::NUMBER, -WIDE, WIDE},
+    {ConfigKey::DRAIN_JIGGLE_TURNS, ConfigRuleKind::NUMBER, -WIDE, WIDE},
+    {ConfigKey::DRAIN_JIGGLE_DELAY_MS, ConfigRuleKind::NUMBER, -WIDE, WIDE},
+    {ConfigKey::DRAIN_JIGGLE_SPEED_DEG_S, ConfigRuleKind::NUMBER, -WIDE, WIDE},
     {"ir.channels.#.channel", ConfigRuleKind::NUMBER, -WIDE, WIDE},
     {"ir.channels.#.clear_build", ConfigRuleKind::NUMBER, -WIDE, WIDE},
     {"ir.channels.#.ball_build", ConfigRuleKind::NUMBER, -WIDE, WIDE},
@@ -186,6 +191,12 @@ static void testDefaults() {
     TEST_ASSERT_EQUAL_UINT8(ServoDriver::START_DEG, servo.startDeg);
     TEST_ASSERT_EQUAL_UINT8(ServoDriver::Settings{}.endDeg, servo.endDeg);
     TEST_ASSERT_EQUAL_UINT32(ServoDriver::SPEED_DEG_S, servo.speedDegS);
+    const Drain::Settings drain = drainSettings(rig.config);
+    TEST_ASSERT_EQUAL_UINT32(Drain::Settings{}.waitMs, drain.waitMs);
+    TEST_ASSERT_EQUAL_UINT8(Drain::Settings{}.rounds, drain.rounds);
+    TEST_ASSERT_EQUAL_UINT8(Drain::Settings{}.turns, drain.turns);
+    TEST_ASSERT_EQUAL_UINT32(Drain::Settings{}.turnDelayMs, drain.turnDelayMs);
+    TEST_ASSERT_EQUAL_UINT32(Drain::Settings{}.turnSpeedDegS, drain.turnSpeedDegS);
     IrChannelEntry ir[IrSensing::CHANNELS];
     TEST_ASSERT_EQUAL_UINT8(0, irChannels(rig.config, ir));
     const SwitchPins switches = switchPins(rig.config);
@@ -351,6 +362,12 @@ static void testValues() {
             "  start_deg: 5\n"
             "  end_deg: 45\n"
             "  speed_deg_s: 80\n"
+            "drain:\n"
+            "  wait_ms: 1500\n"
+            "  jiggle_rounds: 4\n"
+            "  jiggle_turns: 5\n"
+            "  jiggle_delay_ms: 250\n"
+            "  jiggle_speed_deg_s: 300\n"
             "ir:\n"
             "  channels:\n"
             "    - { channel: 3, clear_build: 180, ball_build: 720, order: 1, sensor: scoop }\n"
@@ -373,6 +390,12 @@ static void testValues() {
     TEST_ASSERT_EQUAL_UINT8(5, servo.startDeg);
     TEST_ASSERT_EQUAL_UINT8(45, servo.endDeg);
     TEST_ASSERT_EQUAL_UINT32(80, servo.speedDegS);
+    const Drain::Settings drain = drainSettings(rig.config);
+    TEST_ASSERT_EQUAL_UINT32(1500, drain.waitMs);
+    TEST_ASSERT_EQUAL_UINT8(4, drain.rounds);
+    TEST_ASSERT_EQUAL_UINT8(5, drain.turns);
+    TEST_ASSERT_EQUAL_UINT32(250, drain.turnDelayMs);
+    TEST_ASSERT_EQUAL_UINT32(300, drain.turnSpeedDegS);
     IrChannelEntry ir[IrSensing::CHANNELS];
     TEST_ASSERT_EQUAL_UINT8(3, irChannels(rig.config, ir));
     TEST_ASSERT_EQUAL_UINT8(3, ir[0].channel);
@@ -413,6 +436,12 @@ static void testClamp() {
             "  start_deg: -4\n"
             "  end_deg: 90\n"
             "  speed_deg_s: 79.6\n"
+            "drain:\n"
+            "  wait_ms: 20\n"
+            "  jiggle_rounds: -1\n"
+            "  jiggle_turns: 90\n"
+            "  jiggle_delay_ms: 9000\n"
+            "  jiggle_speed_deg_s: 900\n"
             "ir:\n"
             "  channels:\n"
             "    - { channel: 300, clear_build: -4, ball_build: 2000, order: 2.6 }\n",
@@ -434,6 +463,12 @@ static void testClamp() {
     TEST_ASSERT_EQUAL_UINT8(0, servo.startDeg);
     TEST_ASSERT_EQUAL_UINT8(ServoDriver::ANGLE_LIMIT_DEG, servo.endDeg);
     TEST_ASSERT_EQUAL_UINT32(80, servo.speedDegS);
+    const Drain::Settings drain = drainSettings(rig.config);
+    TEST_ASSERT_EQUAL_UINT32(Drain::WAIT_MIN_MS, drain.waitMs);
+    TEST_ASSERT_EQUAL_UINT8(0, drain.rounds);
+    TEST_ASSERT_EQUAL_UINT8(Drain::TURNS_MAX, drain.turns);
+    TEST_ASSERT_EQUAL_UINT32(Drain::DELAY_MAX_MS, drain.turnDelayMs);
+    TEST_ASSERT_EQUAL_UINT32(ServoDriver::SPEED_MAX_DEG_S, drain.turnSpeedDegS);
     IrChannelEntry ir[IrSensing::CHANNELS];
     TEST_ASSERT_EQUAL_UINT8(1, irChannels(rig.config, ir));
     // A channel past the range stays past the channels, so the driver leaves it out.

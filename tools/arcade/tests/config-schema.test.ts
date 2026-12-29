@@ -61,6 +61,6 @@ describe("the keys and values offered", () => {
 
   it("offers a switch's values and a number's default", () => {
     expect(completions("host:\n  boot_film: ").map((option) => option.label)).toEqual(["true", "false"]);
-    expect(completions("servo:\n  end_deg: ").map((option) => option.label)).toEqual(["40"]);
+    expect(completions("servo:\n  end_deg: ").map((option) => option.label)).toEqual(["65"]);
   });
 });

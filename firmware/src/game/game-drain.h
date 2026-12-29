@@ -19,10 +19,13 @@ public:
 
     /// Starts releasing one ball into the plunger lane. BALL_RELEASED or RELEASE_FAILED follows.
     ///
+    /// After RELEASE_FAILED the store stays open, and BALL_RELEASED still follows once the ball
+    /// leaves. A further call then tries to release that same ball anew.
+    ///
     /// @return  False while a release runs or the store is empty, which starts nothing.
     virtual bool release() = 0;
 
-    /// Gets whether a release runs.
+    /// Gets whether a release runs. RELEASE_FAILED ends it.
     virtual bool releasing() const = 0;
 
 protected:

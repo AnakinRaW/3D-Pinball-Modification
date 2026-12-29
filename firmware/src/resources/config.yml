@@ -78,9 +78,15 @@ audio:
   music_volume: 0.5
   effects_volume: 0.7
 servo:
-  start_deg: 0
-  end_deg: 40
-  speed_deg_s: 50
+  start_deg: 14
+  end_deg: 65
+  speed_deg_s: 600
+drain:
+  wait_ms: 2000
+  jiggle_rounds: 2
+  jiggle_turns: 3
+  jiggle_delay_ms: 100
+  jiggle_speed_deg_s: 600
 solenoid:
   pull_ms:
     "0": 50

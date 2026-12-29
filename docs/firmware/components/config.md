@@ -20,9 +20,9 @@ audio:
   music_volume: 0.5
   effects_volume: 0.7
 servo:
-  start_deg: 0
-  end_deg: 40
-  speed_deg_s: 50
+  start_deg: 14
+  end_deg: 65
+  speed_deg_s: 600
 touch:
   left_edge: 327
   right_edge: 1

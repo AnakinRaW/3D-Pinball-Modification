@@ -18,9 +18,9 @@ The two angles stand in the [machine config](../components/config.md) in whole d
 
 | Key | Default | Range |
 |---|---|---|
-| `servo.start_deg` | 0 | 0 to 80 |
-| `servo.end_deg` | 40 | 0 to 80 |
-| `servo.speed_deg_s` | 50 | 10 to 600 |
+| `servo.start_deg` | 14 | 0 to 80 |
+| `servo.end_deg` | 65 | 0 to 80 |
+| `servo.speed_deg_s` | 600 | 10 to 600 |
 
 The main task hands the three values to `configure()` before `begin()`. A value outside its range counts as the nearer end.
 
@@ -31,7 +31,7 @@ The servo has no feedback line, so the driver cannot tell when a move has ended.
 
 ## PWMServo
 
-The timer of pin [1](../../pin-assignment.md "Servo signal") is FlexPWM1.0. PWMServo sets it to a frame of 20 ms. Once per frame, the driver tick moves the pulse toward the target by what the speed covers in a frame. At the default, that is one degree per frame. At a slower speed, the pulse moves one degree every few frames. `moveTo()` only sets the target and returns at once.
+The timer of pin [1](../../pin-assignment.md "Servo signal") is FlexPWM1.0. PWMServo sets it to a frame of 20 ms. Once per frame, the driver tick moves the pulse toward the target by what the speed covers in a frame. At a speed that covers less than one degree in a frame, the pulse moves one degree every few frames. `moveTo()` only sets the target and returns at once.
 
 `attach()` takes the SER0049's pulse range, 500 µs for 0° and 2500 µs for 180°.
 

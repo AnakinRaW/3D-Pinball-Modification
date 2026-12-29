@@ -46,6 +46,9 @@
 //                mistake, and a game of the card plays to Game over
 //   end          the menu's End game asks first, Keep playing goes on, and End game stops the
 //                game behind the curtain and shows the game choice
+//   shake        a release that failed covers the running game with the page that asks for a shake
+//                until the ball is released, the menu opens over it, and the next game starts
+//                without it
 //   menu-tap     a swipe from the right edge opens the menu during a game, and a tap on the game
 //                closes it
 //   levels       Menu leads to Sound and Lights, whose levels reach the sounds and the lamps
@@ -411,8 +414,9 @@ static TestGame gameB("b");
 // A component that takes the driver events of one type and makes a number of pinball events of
 // each, whose sources count from its base.
 struct FakeComponent : Component {
-    FakeComponent(const char* name, DriverEventType takes, uint8_t makes, uint8_t base)
-        : name(name), takes(takes), makes(makes), base(base) {}
+    FakeComponent(const char* name, DriverEventType takes, uint8_t makes, uint8_t base,
+                  EventType gives = EventType::SCREEN_TAPPED)
+        : name(name), takes(takes), makes(makes), base(base), gives(gives) {}
 
     bool translate(const DriverEvent& in, PinballEvents& out) override {
         calls.push_back(std::string(name) + " translate");
@@ -420,7 +424,7 @@ struct FakeComponent : Component {
             return false;
         }
         for (uint8_t i = 0; i < makes; ++i) {
-            made[i] = {in.time, EventType::SCREEN_TAPPED, uint8_t(base + i), in.payload};
+            made[i] = {in.time, gives, uint8_t(base + i), in.payload};
         }
         out = {made, makes};
         return true;
@@ -430,6 +434,7 @@ struct FakeComponent : Component {
     DriverEventType takes;
     uint8_t makes;
     uint8_t base;
+    EventType gives;
     PinballEvent made[4] = {};
 };
 
@@ -1637,6 +1642,69 @@ static void testMenuTap() {
     lv_obj_clean(ScreenAccess::hostLayer(screen));
 }
 
+// Gets the label below @p obj whose text is @p text, nullptr where there is none.
+static lv_obj_t* withText(lv_obj_t* obj, const char* text) {
+    if (lv_obj_check_type(obj, &lv_label_class) && strcmp(lv_label_get_text(obj), text) == 0) {
+        return obj;
+    }
+    for (uint32_t i = 0; i < lv_obj_get_child_count(obj); ++i) {
+        lv_obj_t* found = withText(lv_obj_get_child(obj, int32_t(i)), text);
+        if (found != nullptr) {
+            return found;
+        }
+    }
+    return nullptr;
+}
+
+// Hands the host a pinball event through the component that makes it and runs a pass.
+static void happen(GameHost& host, HostScreens& screens, DriverEventType type) {
+    host.dispatch(driverEvent(type));
+    pass(host);
+    screens.update();
+}
+
+static void testShake() {
+    Game* const games[] = {&gameA};
+    CardFault inserted;
+    // Two driver events stand for what the drain makes of a release.
+    constexpr DriverEventType FAILED = DriverEventType::BALL_DRAINED;
+    constexpr DriverEventType RELEASED = DriverEventType::BALL_RELEASED;
+    FakeComponent failed("failed", FAILED, 1, 0, EventType::RELEASE_FAILED);
+    FakeComponent released("released", RELEASED, 1, 0, EventType::BALL_RELEASED);
+    GameHost host(machine, {});
+    TEST_ASSERT_TRUE(host.add(failed));
+    TEST_ASSERT_TRUE(host.add(released));
+    HostScreens screens(host, screen, files, inserted, config, sounds, touch, backlight);
+    host.begin(games, 1, false, false);
+    screens.begin();
+    passUntil(host, screens, HostScreens::Stage::PLAYING);
+    TEST_ASSERT_FALSE(screens.asksForShake());
+    // A failed retry leaves the page as it is.
+    for (uint8_t tries = 0; tries < 2; ++tries) {
+        happen(host, screens, FAILED);
+        TEST_ASSERT_TRUE(screens.asksForShake());
+    }
+    // Everything else over the game stays above the page.
+    lv_obj_t* lowest = lv_obj_get_child(ScreenAccess::hostLayer(screen), 0);
+    TEST_ASSERT_NOT_NULL(withText(lowest, "THE BALL IS STUCK"));
+    happen(host, screens, RELEASED);
+    TEST_ASSERT_FALSE(screens.asksForShake());
+    // The ball that stayed in the store is no matter of the next game.
+    happen(host, screens, FAILED);
+    screens.askToEnd();
+    screens.answer(true);
+    passUntil(host, screens, HostScreens::Stage::CHOICE);
+    TEST_ASSERT_FALSE(screens.asksForShake());
+    screens.play(0);
+    passUntil(host, screens, HostScreens::Stage::PLAYING);
+    pass(host);
+    screens.update();
+    TEST_ASSERT_FALSE(screens.asksForShake());
+    host.stop();
+    calls.clear();
+    lv_obj_clean(ScreenAccess::hostLayer(screen));
+}
+
 static void testLevels() {
     Game* const games[] = {&gameA};
     CardFault inserted;
@@ -1721,20 +1789,6 @@ static void testTheme() {
     TEST_ASSERT_TRUE(audio.levels[0] > under);
     card.files.erase("/games/x/game.yml");
     lv_obj_clean(ScreenAccess::hostLayer(screen));
-}
-
-// Gets the label below @p obj whose text is @p text, nullptr where there is none.
-static lv_obj_t* withText(lv_obj_t* obj, const char* text) {
-    if (lv_obj_check_type(obj, &lv_label_class) && strcmp(lv_label_get_text(obj), text) == 0) {
-        return obj;
-    }
-    for (uint32_t i = 0; i < lv_obj_get_child_count(obj); ++i) {
-        lv_obj_t* found = withText(lv_obj_get_child(obj, int32_t(i)), text);
-        if (found != nullptr) {
-            return found;
-        }
-    }
-    return nullptr;
 }
 
 static void testChoiceMute() {
@@ -3144,6 +3198,7 @@ int main() {
     RUN_TEST(testBrokenGame);
     RUN_TEST(testChoiceLights);
     RUN_TEST(testEnd);
+    RUN_TEST(testShake);
     RUN_TEST(testMenuTap);
     RUN_TEST(testLevels);
     RUN_TEST(testTheme);

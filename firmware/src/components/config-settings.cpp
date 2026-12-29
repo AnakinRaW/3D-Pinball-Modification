@@ -60,6 +60,22 @@ ServoDriver::Settings servoSettings(const Config& config) {
     return s;
 }
 
+Drain::Settings drainSettings(const Config& config) {
+    Drain::Settings s;
+    s.waitMs = uint32_t(lround(
+        config.get(ConfigKey::DRAIN_WAIT_MS, s.waitMs, Drain::WAIT_MIN_MS, Drain::WAIT_MAX_MS)));
+    s.rounds =
+        uint8_t(lround(config.get(ConfigKey::DRAIN_JIGGLE_ROUNDS, s.rounds, 0, Drain::ROUNDS_MAX)));
+    s.turns = uint8_t(lround(
+        config.get(ConfigKey::DRAIN_JIGGLE_TURNS, s.turns, Drain::TURNS_MIN, Drain::TURNS_MAX)));
+    s.turnDelayMs = uint32_t(lround(
+        config.get(ConfigKey::DRAIN_JIGGLE_DELAY_MS, s.turnDelayMs, 0, Drain::DELAY_MAX_MS)));
+    s.turnSpeedDegS =
+        uint32_t(lround(config.get(ConfigKey::DRAIN_JIGGLE_SPEED_DEG_S, s.turnSpeedDegS,
+                                   ServoDriver::SPEED_MIN_DEG_S, ServoDriver::SPEED_MAX_DEG_S)));
+    return s;
+}
+
 Touch::Settings touchSettings(const Config& config) {
     Touch::Settings s;
     s.rawLeft = touchEdge(config, ConfigKey::TOUCH_LEFT_EDGE, Touch::RAW_LEFT);

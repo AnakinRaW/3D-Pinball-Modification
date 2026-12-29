@@ -120,9 +120,18 @@ void GameHost::dispatch(const DriverEvent& e) {
     handOn(made);
 }
 
+void GameHost::followRelease(const PinballEvent& e) {
+    if (e.type == EventType::RELEASE_FAILED) {
+        ballStays = true;
+    } else if (e.type == EventType::BALL_RELEASED) {
+        ballStays = false;
+    }
+}
+
 void GameHost::handOn(const PinballEvents& made) {
     for (uint8_t i = 0; i < made.count; ++i) {
         const PinballEvent& e = made.events[i];
+        followRelease(e);
         if (filmPlaying && e.type == EventType::MOVIE_ENDED && e.source == BOOT_LAYER.key) {
             logInfo("host", "the boot film has ended");
             machine.screen.remove(BOOT_LAYER);
@@ -290,6 +299,8 @@ void GameHost::clearMachine() {
     ScreenAccess::reset(machine.screen);
     SoundsAccess::reset(machine.sounds);
     machine.seaLion.reset();
+    // No game wants the ball that stayed in the store.
+    ballStays = false;
     if (machine.bumpers != nullptr) {
         machine.bumpers->reset();
     }

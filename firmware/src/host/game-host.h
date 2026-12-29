@@ -205,6 +205,11 @@ public:
     /// Gets the failed parts of every device, as the device monitor reported them.
     const FailedDevices& failedDevices() const { return failed; }
 
+    /// Gets whether a ball that does not leave the drain's store waits for a shake of the machine.
+    ///
+    /// RELEASE_FAILED turns it true. BALL_RELEASED and the game's end turn it false.
+    bool shakeDue() const { return ballStays; }
+
     /// Runs the host's lights along a turn of the game choice, as HostLights::turn() does.
     ///
     /// @param forward  True for a turn to the next game.
@@ -227,6 +232,9 @@ private:
     ///
     /// @return  False for an event of no service.
     static bool fromService(const DriverEvent& in, PinballEvent& out);
+
+    /// Notes whether a ball waits for a shake.
+    void followRelease(const PinballEvent& e);
 
     /// Hands pinball events to the running game, and takes the boot film's end out of them.
     void handOn(const PinballEvents& made);
@@ -269,6 +277,7 @@ private:
     float playfieldShare = 1;   // the brightness of the playfield lights, from the host's menu
     float ambientShare = 1;     // the brightness of the ambient lights, from the host's menu
     FailedDevices failed;
+    bool ballStays = false;   // the last release failed, and the ball still lies in the store
     DriverWatcher* watcher = nullptr;   // the operator test, which runs while it is set
     uint32_t gameSeed = 0;              // the seed the links drew at the running game's start
     int64_t recordedScores[Game::MAX_PLAYERS] = {};   // the scores the recorder took last

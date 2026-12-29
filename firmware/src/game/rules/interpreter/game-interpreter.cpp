@@ -567,11 +567,6 @@ FASTRUN void GameInterpreter::countBalls(const PinballEvent& e) {
             }
         }
         break;
-    case EventType::RELEASE_FAILED:
-        // The store tries again with the next pass.
-        underway = underway > 0 ? uint8_t(underway - 1) : 0;
-        wanted = uint8_t(wanted + 1);
-        break;
     case EventType::BALL_DRAINED:
         // The ball stays in play until the store holds it.
         draining = uint8_t(draining + 1);
@@ -627,7 +622,9 @@ FASTRUN void GameInterpreter::driveBalls() {
         return;
     }
     GameDrain* drain = machine->drain;
-    if (drain != nullptr && wanted > 0 && !drain->releasing() && drain->release()) {
+    // A failed release leaves the store open for its ball, so the next one waits for that ball.
+    if (drain != nullptr && wanted > 0 && underway == 0 && !drain->releasing() &&
+        drain->release()) {
         wanted = uint8_t(wanted - 1);
         underway = uint8_t(underway + 1);
     }

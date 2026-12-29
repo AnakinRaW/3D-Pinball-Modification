@@ -10,8 +10,8 @@ public:
     enum class Position : uint8_t { START, END };
 
     static constexpr uint8_t ANGLE_LIMIT_DEG = 80;
-    static constexpr uint8_t START_DEG = 0;
-    static constexpr uint32_t SPEED_DEG_S = 50;
+    static constexpr uint8_t START_DEG = 14;
+    static constexpr uint32_t SPEED_DEG_S = 600;
     static constexpr uint32_t SPEED_MIN_DEG_S = 10;
     static constexpr uint32_t SPEED_MAX_DEG_S = 600;
 
@@ -73,7 +73,7 @@ public:
     bool stuck = false;   // the fault failed() reports
 
 private:
-    static constexpr uint8_t END_DEG = 40;
+    static constexpr uint8_t END_DEG = 65;
     static constexpr uint32_t FRAME_MS = 20;
     static constexpr uint32_t MDEG_PER_DEG = 1000;
 

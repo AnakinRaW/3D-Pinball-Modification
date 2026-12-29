@@ -67,6 +67,7 @@
 //                    the edges more lies beyond
 //   status           the status bulb shows for a fault and reports a tap, and the card indicator
 //                    shows while the card is written
+//   shake            the page that asks for a shake trembles, rolls its ball and takes the touch
 //   toast            a toast drops in, reports a tap, and shrinks away after its time
 //   choose name      the names report their index, Other name and Skip report
 //   name             the keys type a name of up to ten letters, delete takes one off, OK reports
@@ -103,6 +104,7 @@
 #include "components/slide-reader.h"
 #include "components/yaml-tree.h"
 #include "drivers/storage-service.h"
+#include "host/views/in-game/shake-view.h"
 #include "host/views/in-game/status-view.h"
 #include "host/views/in-game/toast-view.h"
 #include "host/views/games-view.h"
@@ -136,7 +138,8 @@
 
 constexpr int32_t W = 320;
 constexpr int32_t H = 240;
-constexpr uint32_t STEP_MS = 5;   // one pass of LVGL's timers
+constexpr uint32_t STEP_MS = 5;            // one pass of LVGL's timers
+constexpr uint32_t SHAKE_WATCH_MS = 600;   // longer than the shake page's ball rolls once
 constexpr uint32_t BUFFER_ROWS = 10;
 constexpr uint32_t REFRESH_MS =
     40;   // longer than LVGL's refresh period, which its animations step at
@@ -2019,6 +2022,41 @@ void testStatus() {
     TEST_ASSERT_EQUAL_UINT32(0, presses);
 }
 
+// shake: the word trembles, the ball rolls between its posts, and the page takes every touch.
+void testShake() {
+    Rig rig;
+    ShakeView v;
+    v.build(rig.parent);
+    run();
+    TEST_ASSERT_TRUE(lv_obj_is_clickable(v.root()));
+    TEST_ASSERT_NOT_NULL(find(v.root(), "THE BALL IS STUCK"));
+    lv_obj_t* word = v.built().object("word");
+    lv_obj_t* ball = v.built().object("ball");
+    TEST_ASSERT_NOT_NULL(word);
+    TEST_ASSERT_NOT_NULL(ball);
+    int32_t wordLeft = W;
+    int32_t wordRight = 0;
+    int32_t ballLeft = W;
+    int32_t ballRight = 0;
+    for (uint32_t ms = 0; ms < SHAKE_WATCH_MS; ms += STEP_MS) {
+        run(STEP_MS);
+        lv_area_t a;
+        lv_obj_get_coords(word, &a);
+        wordLeft = LV_MIN(wordLeft, a.x1);
+        wordRight = LV_MAX(wordRight, a.x2);
+        lv_obj_get_coords(ball, &a);
+        ballLeft = LV_MIN(ballLeft, a.x1);
+        ballRight = LV_MAX(ballRight, a.x2);
+    }
+    TEST_ASSERT_TRUE(wordRight - wordLeft > lv_obj_get_width(word));
+    TEST_ASSERT_TRUE(ballRight - ballLeft > 2 * lv_obj_get_width(ball));
+    // Neither leaves the screen.
+    TEST_ASSERT_TRUE(wordLeft >= 0 && wordRight < W);
+    TEST_ASSERT_TRUE(ballLeft >= 0 && ballRight < W);
+    v.close();
+    TEST_ASSERT_FALSE(v.isOpen());
+}
+
 // toast: a toast drops in, reports a tap, and shrinks away after its time.
 void testToast() {
     Rig rig;
@@ -2841,6 +2879,7 @@ int main() {
     RUN_TEST(testWarningLights);
     RUN_TEST(testWarnings);
     RUN_TEST(testStatus);
+    RUN_TEST(testShake);
     RUN_TEST(testToast);
     RUN_TEST(testChooseName);
     RUN_TEST(testName);

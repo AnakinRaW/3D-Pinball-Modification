@@ -1,0 +1,36 @@
+# The page of ShakeView over a running game while a ball waits for a shake of the machine. The word
+# trembles sideways as one, and each letter trembles up and down at a slightly different pace.
+# Below it a steel ball rolls to and fro between two gold posts.
+page:
+  - sunburst_background: {dim: false}
+  - rect:
+      name: word
+      x: 68
+      y: 50
+      width: 190
+      height: 64
+      opacity: 0
+      overflow: visible
+      animate: {property: x, from: 62, to: 74, ms: 60, back: true, repeat: true}
+      children:
+        - lettering: {text: "S", font: display, size: 40, outline: 2, x: 0, y: 4, animate: {property: y, from: 0, to: 8, ms: 47, delay: 0, back: true, repeat: true}}
+        - lettering: {text: "H", font: display, size: 40, outline: 2, x: 31, y: 4, animate: {property: y, from: 0, to: 8, ms: 53, delay: 20, back: true, repeat: true}}
+        - lettering: {text: "A", font: display, size: 40, outline: 2, x: 66, y: 4, animate: {property: y, from: 0, to: 8, ms: 43, delay: 35, back: true, repeat: true}}
+        - lettering: {text: "K", font: display, size: 40, outline: 2, x: 101, y: 4, animate: {property: y, from: 0, to: 8, ms: 59, delay: 10, back: true, repeat: true}}
+        - lettering: {text: "E", font: display, size: 40, outline: 2, x: 137, y: 4, animate: {property: y, from: 0, to: 8, ms: 49, delay: 45, back: true, repeat: true}}
+        - lettering: {text: "!", font: display, size: 40, outline: 2, x: 168, y: 4, animate: {property: y, from: 0, to: 8, ms: 41, delay: 25, back: true, repeat: true}}
+  - rect:
+      name: ball
+      x: 84
+      y: 126
+      width: 24
+      height: 24
+      radius: 12
+      color: cream
+      gradient: gray
+      animate: {property: x, from: 84, to: 212, ms: 260, ease: in_out, back: true, repeat: true}
+  - rect: {x: 76, y: 150, width: 168, height: 4, radius: 2, color: gold}
+  - rect: {x: 76, y: 134, width: 4, height: 18, radius: 2, color: gold}
+  - rect: {x: 240, y: 134, width: 4, height: 18, radius: 2, color: gold}
+  - label: {text: THE BALL IS STUCK, font: display, size: 17, h_align: center, margin: [0, 172, 0, 0]}
+  - label: {text: Give the machine a shake., font: text, size: 14, color: muted, h_align: center, margin: [0, 198, 0, 0]}
