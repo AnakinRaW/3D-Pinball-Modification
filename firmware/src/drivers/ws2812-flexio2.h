@@ -20,6 +20,7 @@
 // Design: docs/firmware/drivers/lighting.md.
 #pragma once
 #include <Arduino.h>
+#include "drivers/ws2812-color-encoder.h"
 #include "logging/debug-log.h"
 
 class Ws2812Flexio2 {
@@ -32,6 +33,29 @@ public:
         uint8_t pin;
         uint16_t leds;
     };
+
+    /// WS2812B datasheet Ver. No. V5: RES, the low time that ends a frame, more than 280 µs
+    static constexpr uint32_t RESET_NS = 280000;
+    static constexpr uint32_t WORD_NS =
+        ws2812::SYMBOLS_PER_WORD * ws2812::SYMBOL_BITS * ws2812::SYMBOL_NS;
+    /// The words a shifter still holds when the DMA has written its last word: the one in its
+    /// buffer and the one it shifts out, RM FlexIO. A next send() cuts them off.
+    static constexpr uint32_t WORDS_QUEUED = 2;
+    /// The zero words after the longest lane: more than RES even after the queued words are cut
+    /// off.
+    static constexpr uint32_t LATCH_WORDS = RESET_NS / WORD_NS + 1 + WORDS_QUEUED;
+    /// ARM Cortex-M7: the data cache's line, which a DMA buffer aligns to
+    static constexpr size_t CACHE_LINE = 32;
+
+    /// Gets the words each lane of a frame takes, its longest lane holding @p longest LEDs.
+    static constexpr uint32_t frameWords(uint16_t longest) {
+        return uint32_t(longest) * ws2812::WORDS_PER_LED + LATCH_WORDS;
+    }
+
+    /// Gets what begin() takes from the heap for @p count lanes, the longest of @p longest LEDs.
+    static constexpr size_t roomBytes(uint16_t longest, uint8_t count) {
+        return size_t(frameWords(longest)) * count * sizeof(uint32_t) + CACHE_LINE;
+    }
 
     /// Takes up to MAX_LANES lanes, takes the frame's words from the heap, sets up FlexIO2 and its
     /// DMA channel once and hands the pins of the lanes with LEDs to FlexIO2.

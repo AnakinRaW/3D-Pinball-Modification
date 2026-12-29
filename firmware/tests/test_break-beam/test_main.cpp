@@ -39,7 +39,7 @@ constexpr size_t LOG_BYTES = 1024;
 
 // The drain's beam on an IR channel, values in converter steps.
 constexpr uint8_t SENSOR = 0;      // a reflective sensor on the track
-constexpr uint8_t IR_BEAM = 15;    // the drain's channel, the IR board's channel 16
+constexpr uint8_t IR_BEAM = 15;    // the drain's channel
 constexpr uint16_t IR_DARK = 50;   // the room's light at the receiver
 constexpr uint16_t IR_LIT = 100;   // the beam reaches the receiver
 constexpr uint16_t IR_CUT = 20;    // a ball breaks it

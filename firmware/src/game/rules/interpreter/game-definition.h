@@ -7,6 +7,7 @@
 //
 // Design: docs/firmware/game-files.md.
 #pragma once
+#include "game/machine-parts.h"
 #include "game/rules/engine/variable-store.h"
 #include "game/score-kind.h"
 #include "game/rules/interpreter/game-names.h"
@@ -251,6 +252,7 @@ struct GameDefinition {
     uint8_t players = 1;                  // the most players the game takes
     uint8_t balls = BALLS;                // the balls each player plays, or UNLIMITED
     const char* ballsSetting = nullptr;   // the setting that gives the balls, nullptr for balls
+    MachineParts needs;                   // the parts the game cannot do without
     Goal goal;                            // the goal unless a picked choice names one
     Scores scores = Scores::SCORE;        // the list unless a picked choice names one
     Setting settings[SETTINGS];

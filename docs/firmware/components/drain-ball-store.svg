@@ -86,6 +86,6 @@
   <polygon points="1066,179.5 1076,185.5 1066,191.5" fill="#666"/>
   <text x="590" y="360" font-size="12" fill="#444">rear finger up holds the back ball</text>
   <line x1="550" y1="56" x2="550" y2="370" stroke="#ddd" stroke-width="1"/>
-  <text x="30" y="392" font-size="11.5" fill="#666">front and back are foils on the track floor, on E-1 and E-2 of the port expander. The wall foil behind the balls is at GND.</text>
+  <text x="30" y="392" font-size="11.5" fill="#666">front and back are foils on the track floor, on E-2 and E-1 of the port expander. The wall foil behind the balls is at GND.</text>
   <text x="30" y="408" font-size="11.5" fill="#666">exit is an IR channel under the track. The labels above the track show where along it each foil sits. The track slopes toward the plunger lane.</text>
 </svg>

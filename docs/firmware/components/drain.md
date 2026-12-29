@@ -23,8 +23,8 @@ Two foil contacts and one IR channel watch the store.
 
 | Sensor | Kind | Sits | Reports |
 |---|---|---|---|
-| `front` | foil contact on E-1 | on the track floor between the seesaw's two fingers | a ball waiting at the front |
-| `back` | foil contact on E-2 | on the track floor behind the rear finger | a second ball in the store |
+| `front` | foil contact on E-2 | on the track floor between the seesaw's two fingers | a ball waiting at the front |
+| `back` | foil contact on E-1 | on the track floor behind the rear finger | a second ball in the store |
 | `exit` | IR channel whose entry in `ir.channels` names the sensor `exit` | under the track past the seesaw, at the entry to the plunger lane | a released ball that has passed the seesaw |
 
 A ball closes `front` or `back` by tying its floor foil to the wall foil at GND. The [ball store's hardware](../../parts/contacts/design.md#drain-ball-store) describes the foils.

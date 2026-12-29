@@ -113,7 +113,7 @@
   <line x1="446" y1="382" x2="614" y2="382" stroke="#1f4fd1" stroke-width="2.5" data-net="BCLK" data-ends="A2.BCLK"/>
 
   <!-- the Teensy's ground and the module's onto the board's ground -->
-  <line x1="446" y1="492" x2="614" y2="492" stroke="#1a1a1a" stroke-width="2.5" data-net="GND" data-ends="A2.GND"/>
+  <line x1="446" y1="492" x2="614" y2="492" stroke="#1a1a1a" stroke-width="2.5" data-net="GND" data-ends="A2.GND#2"/>
   <circle cx="530" cy="492" r="4" fill="#1a1a1a"/>
   <line x1="530" y1="492" x2="530" y2="506" stroke="#1a1a1a" stroke-width="2.5" data-net="GND"/>
   <line x1="516" y1="506" x2="544" y2="506" stroke="#1a1a1a" stroke-width="3" data-rail="GND"/>

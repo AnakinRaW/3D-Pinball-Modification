@@ -39,7 +39,7 @@ export interface EffectSpec {
 
 export interface Profile {
   perimeterStep: number;
-  ambientMax: number;
+  ambientWhite: number; // the most brightness of a white ambient LED
   playfieldMax: number;
   capMa: number;
 }
@@ -63,6 +63,7 @@ export interface LightsModule extends ScreenModule, ShowModule {
   nowMs(): number;
   chain(c: number): Uint8Array;
   capBrightness(): number;
+  ambientLimit(): number; // the brightness the last frame left for the ambient lights
   profile(): Profile;
   effect(spec: EffectSpec): boolean;
   removeLayer(key: number): void;
@@ -118,8 +119,12 @@ export function drawingColors(pf: Playfield, hw: Hardware, chains: Uint8Array[])
     const chain = chains[chainIndex(g.chain)];
     for (const led of strip.leds) out.set(led.id, at(chain, led.index));
   }
+  // an insert shows the light of all its LEDs together, up to the brightest color
   for (const [lampId, span] of hw.spans) {
-    out.set(lampId, at(chains[chainIndex(span.chain)], span.leds[0]));
+    const chain = chains[chainIndex(span.chain)];
+    const sum: Rgb = [0, 0, 0];
+    for (const led of span.leds) at(chain, led).forEach((v, k) => (sum[k] = Math.min(255, sum[k] + v)));
+    out.set(lampId, sum);
   }
   return out;
 }
@@ -127,17 +132,20 @@ export function drawingColors(pf: Playfield, hw: Hardware, chains: Uint8Array[])
 // the groups whose LEDs the profile lights only every perimeterStep-th of
 const PERIMETERS = ["perimeter_left", "perimeter_right"];
 
-// Gives each perimeter LED that the profile leaves dark the color of the LED that lights for it, the
-// first of its step of visible LEDs, so a preview at a step of 2 shows the strip as one band of light.
-export function fillSkipped(colors: Map<string, Rgb>, pf: Playfield, hw: Hardware, step: number): Map<string, Rgb> {
+// Spreads the light of each perimeter LED evenly over the LEDs it lights for, its step of visible
+// LEDs, of which the profile leaves the others dark. A preview at a step of 2 then shows the strip as
+// one band of light that is as bright in all as its lit LEDs.
+export function spreadSkipped(colors: Map<string, Rgb>, pf: Playfield, hw: Hardware, step: number): Map<string, Rgb> {
   if (step <= 1) return colors;
   for (const [stripId, group] of Object.entries(hw.map.strips)) {
     const strip = pf.items.get(stripId) as Strip | undefined;
     if (!PERIMETERS.includes(group) || !strip) continue;
     const shown = strip.leds.filter((l) => !l.hidden);
-    shown.forEach((led, k) => {
-      if (k % step) colors.set(led.id, colors.get(shown[k - (k % step)].id) ?? [0, 0, 0]);
-    });
+    for (let k = 0; k < shown.length; k += step) {
+      const lit = colors.get(shown[k].id) ?? [0, 0, 0];
+      const each = lit.map((v) => Math.round(v / step)) as Rgb;
+      for (const led of shown.slice(k, k + step)) colors.set(led.id, each);
+    }
   }
   return colors;
 }

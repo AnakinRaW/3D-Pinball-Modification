@@ -1,4 +1,5 @@
-# Fails a Teensy 4.1 build whose heap keeps less than HEAP_MIN_BYTES. The heap lies in RAM2,
+# Fails a Teensy 4.1 build whose heap keeps less than HEAP_FLOOR_BYTES of
+# firmware/src/core/heap-floor.h. The heap lies in RAM2,
 # between the static variables there and the end of RAM2. The start takes the lighting's colors and
 # the words of its frame from it, and libyaml takes its buffers from it for each file it parses.
 # An image past the floor still links, and the start then finds no room for the LEDs' frame.
@@ -9,20 +10,28 @@
 # which the linker scripts place in RAM2 by their folder between _sbss_ram2 and _ebss_ram2, so a
 # large object that lands there shows by name.
 import os
+import re
 import shutil
 import subprocess
+from inspect import currentframe, getframeinfo
+from pathlib import Path
 
 Import("env")
 
-# the floor: the lighting's worst case of six chains of 160 LEDs, 50.4 KB (firmware model:
-# ram_lighting), and room beside it for libyaml's buffers and the lamps' arrays
-HEAP_MIN_BYTES = 64 * 1024
+TOOLS = Path(getframeinfo(currentframe()).filename).resolve().parent
+FLOOR_HEADER = TOOLS.parent / "src" / "core" / "heap-floor.h"
 KB = 1024
 NAMES = ("_heap_start", "_heap_end", "_sbss_ram2", "_ebss_ram2")
 # the size from which a static variable in RAM2 is named, an eighth of the floor
 LARGE_BYTES = 8 * 1024
 # nm's letters for an initialized and a zero-initialized variable, local or global
 VARIABLE_TYPES = "bBdD"
+
+
+def floor_bytes():
+    """Gets HEAP_FLOOR_BYTES from its header."""
+    found = re.search(r"HEAP_FLOOR_BYTES = (\d+) \* 1024;", FLOOR_HEADER.read_text(encoding="utf-8"))
+    return int(found[1]) * KB if found else None
 
 
 def nm_path():
@@ -68,14 +77,18 @@ def check(target, source, env):
     if missing:
         print(f"heap-floor: {os.path.basename(elf)} names no {', '.join(missing)}")
         return 1
+    floor = floor_bytes()
+    if floor is None:
+        print(f"heap-floor: {FLOOR_HEADER} gives no HEAP_FLOOR_BYTES in KB")
+        return 1
     heap = found["_heap_end"] - found["_heap_start"]
     for name, size in large_statics(elf, found["_sbss_ram2"], found["_ebss_ram2"]):
         print(f"heap-floor: {size / KB:.1f} KB in RAM2 for {name}")
-    if heap < HEAP_MIN_BYTES:
+    if heap < floor:
         print(f"heap-floor: the heap keeps {heap / KB:.1f} KB, below the floor of "
-              f"{HEAP_MIN_BYTES // KB} KB")
+              f"{floor // KB} KB")
         return 1
-    print(f"heap-floor: the heap keeps {heap / KB:.1f} KB, the floor is {HEAP_MIN_BYTES // KB} KB")
+    print(f"heap-floor: the heap keeps {heap / KB:.1f} KB, the floor is {floor // KB} KB")
     return 0
 
 

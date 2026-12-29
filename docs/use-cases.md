@@ -19,7 +19,7 @@ A use case that no document realizes yet is marked **Not covered**, followed by 
 | The bumpers kick only while a game is in play. | [Host](firmware/game-abstraction.md#host), [solenoid tests](firmware/testing.md#solenoids) |
 | A ball resting against a bumper makes it kick once. | [Solenoid protection](firmware/drivers/solenoid.md#solenoid-protection) |
 | The game sees each bumper hit and which bumper it was. | [Bumpers](firmware/components/bumpers.md#pinball-event) |
-| The game sees each hit on a bell once, however the contact bounces. | **Not covered.** The contact driver reports each hit once. No component passes it on to the game, so the host drops it. |
+| The game sees each hit on a bell once, however the contact bounces. | [Hit targets](firmware/components/hit-targets.md), with the [limitation](parts/contacts/design.md#known-limitations) for very hard hits |
 | The game sees a hit on each stand-up target. | **Not covered.** The stand-up targets have no design yet. |
 | A shot that turns the rotating sea lion counts with its direction and its full turns. The game sets how far the sea lion has to turn for a shot. | [Rotating sea lion](firmware/components/rotating-sea-lion.md) |
 | Vibration of the machine and a nudge too small for a shot never count as a shot. | [Rotating sea lion](firmware/components/rotating-sea-lion.md#requirements), [rotary sensor driver](firmware/drivers/magnetic-rotary.md#driver-events) |
@@ -98,7 +98,6 @@ A use case that no document realizes yet is marked **Not covered**, followed by 
 | The game dims the playfield lights and the ambient lights separately. | [Brightness](firmware/components/lamps.md#brightness) |
 | The lights never draw more current than the adapter can give. The larger adapter lights every LED of the perimeters. | [Adapter profile](firmware/drivers/lighting.md#adapter-profile), [current ceiling](parts/lighting/design.md#current-ceiling) |
 | Lights at the track, the targets, the rollovers and the scoop mark what the game asks for. | [Light layout](parts/lighting/design.md#light-layout) |
-| Action lights on the playfield mark the goals of the game's modes. | **Not covered.** Their positions are not decided. |
 | The machine runs an attract show while it waits for a player. | **Not covered.** A game's intro could hold until the player starts. No game and no document does so. |
 
 ## Sound and music

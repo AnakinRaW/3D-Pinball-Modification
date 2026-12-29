@@ -61,7 +61,7 @@ One color per kind of block, so a connector, a part on the board and a part out 
 |---|---|---|---|---|
 | Controller | `#eef3f8` | `#4a6785` | `#2c3e50` | The Teensy, and a stock controller |
 | Board component | `#f8f4ee` | `#8a6d0b` | `#5c4a00` | An IC or a module on the modification's electronics: U1, DFR0954, WS2811, MCP3008 |
-| Connector | `#f0f0f0` | `#6b6b6b` | `#333333` | J-PWR, J-T, J-Sn, a jack |
+| Connector | `#f0f0f0` | `#6b6b6b` | `#333333` | J-PWR, J-T, J-IR-EXIT, a jack |
 | External component | `#fbeef5` | `#a8437a` | `#7a2556` | What sits out in the machine: servo, solenoid, speaker, switch, foil, a sensor at the playfield, a stock board |
 
 A net flag, the small box naming a net that leaves the drawing, keeps its net color.

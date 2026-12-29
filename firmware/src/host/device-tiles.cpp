@@ -18,7 +18,8 @@ const TileDevices TILES[deviceTiles::COUNT] = {
     {"Drain beam", Device::BREAK_BEAM, Device::BREAK_BEAM, false},
     {"Solenoids", Device::SOLENOIDS, Device::SOLENOIDS, false},
     {"Ball sensors", Device::IR_SENSING, Device::IR_SENSING, false},
-    {"Targets & bells", Device::CONTACTS, Device::CONTACTS, false},
+    // A target that stays closed fails the tile as much as the contacts' bus does.
+    {"Targets & bells", Device::CONTACTS, Device::HIT_TARGETS, false},
     // The servo takes its pulses without an answer.
     {"Separator", Device::SERVO, Device::SERVO, false},
     {"Lights", Device::LED_CHAINS, Device::LED_CHAINS, false},
@@ -65,6 +66,9 @@ controls::Light light(const FailedDevices& f, uint8_t tile) {
     }
     if (failed(f, tile)) {
         return controls::Light::FAILED;
+    }
+    if (deviceMonitor.lacks(TILES[tile].first) && deviceMonitor.lacks(TILES[tile].second)) {
+        return controls::Light::UNLIT;
     }
     const bool watched =
         deviceMonitor.watches(TILES[tile].first) || deviceMonitor.watches(TILES[tile].second);

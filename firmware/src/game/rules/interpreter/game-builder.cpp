@@ -303,6 +303,11 @@ GameBuilder& GameBuilder::goal(const char* reach, uint32_t withinMs, bool pauseO
     return *this;
 }
 
+GameBuilder& GameBuilder::needs(MachinePart part) {
+    definition.needs.add(part);
+    return *this;
+}
+
 GameBuilder& GameBuilder::highScores(GameDefinition::Scores kind) {
     definition.scores = kind;
     return *this;

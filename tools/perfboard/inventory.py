@@ -20,7 +20,12 @@ BOARDS = {
     "18x24": (18, 24, 3),
     "26x31": (26, 31, 1),
     "30x42": (30, 42, 2),
+    # an offcut of 8 by 10 holes, its rows counted along its pads
+    "8x10": (10, 8, 1),
 }
+
+# the edges that carry pads, where a board does not have them on both: the offcut keeps one row
+EDGE_PADS = {"8x10": ("left",)}
 
 # how a board's edges are printed, where it differs from letters down the short side and numbers
 # along the long side: the short side's labels, the long side's labels, and which comes first in a
@@ -76,12 +81,14 @@ INSULATED_MIN = 10.0          # mm; shorter, the insulation melts back while sol
 # kind: axial, radial, to220, header, socket, terminal
 PARTS = {
     "resistor": dict(
-        kind="axial", body_l=(6.3, 6.8), body_d=(2.4, 2.6), lead_d=(0.37, 0.37),
+        kind="axial", body_l=(6.3, 6.8), body_d=(2.21, 2.21), lead_d=(0.37, 0.37),
         color="#d8c49a",
         source="CFR-Yageo.pdf, Dimensions table, style CFR-25 (normal size, 0.25 W); the justPi "
-               "kit JUS-19729 names no size, so the larger of the two 0.25 W bodies is taken, "
-               "at its maximum. The lead is measured on the kit's resistors: 0.37 mm, so two "
-               "leads fit one hole"),
+               "kit JUS-19729 names no size, so the length of the larger of the two 0.25 W "
+               "bodies is taken, at its maximum. The diameter is measured on the kit's "
+               "resistors at an end cap, the thickest point: 2.21 mm, so two resistors lie "
+               "side by side in neighboring rows. The lead is measured as well: 0.37 mm, so "
+               "two leads fit one hole"),
     "diode_do41": dict(
         kind="axial", body_l=(4.7, 5.2), body_d=(2.35, 2.70), lead_d=(0.79, 0.86),
         color="#1a1a1a", band="#c8c8c8",
@@ -219,8 +226,10 @@ PARTS.update({
         kind="side_led", body_l=(5.72, 5.97), body_w=(4.45, 4.70), body_t=(1.55, 1.80),
         lens_d=1.5, lens_from_top=1.22, pitch=2.54, lead_w=(0.5, 0.75), color="#e8f2f8",
         pins=("A", "K"),
-        pin_note="the cathode is the shorter lead; the lens looks across the line through the two "
-                 "leads, sideways off the board",
+        left="K",
+        pin_note="facing the lens with the leads down, the cathode is left and the anode right; the "
+                 "cathode is the shorter lead; the lens looks across the line through the two leads, "
+                 "sideways off the board",
         source="AM4457F3C-Kingbright.pdf (DSAQ0403 V.3A), page 1 Package dimensions, general "
                "tolerance 0.25; water clear"),
     "tekt5400s": dict(
@@ -228,7 +237,7 @@ PARTS.update({
         roles_source="TEKT5400S-Vishay.pdf, page 1: a phototransistor's collector only sinks current, an open drain",
         kind="side_led", body_l=(4.9, 5.0), body_w=(4.9, 5.0), body_t=(2.5, 2.65),
         lens_d=1.5, lens_from_top=1.8, lead_offset_to_lens=1.4, pitch=2.54, lead_w=(0.45, 0.55),
-        color="#1a1a1a", pins=("E", "C"),
+        color="#1a1a1a", pins=("E", "C"), left="E",
         pin_note="facing the lens with the leads down, E is left and C right; no polarity mark",
         source="TEKT5400S-Vishay.pdf (doc 81569 rev 1.6), page 4 Package dimensions 6.544-5347.01-4;"
                " body color from the page 1 photo"),
@@ -237,6 +246,9 @@ PARTS.update({
         roles_source="qre1113-d.pdf, page 1 pinout: the emitter's LED is a load, the phototransistor's collector only sinks current",
         kind="reflective", body_a=(2.70, 2.90), body_b=(3.40, 3.60), body_h=(1.60, 1.70),
         pitch_same_side=1.80, span_outer=(4.0, 4.2), lead_w=(0.5, 0.6), color="#1a1a1a",
+        # each lens, along its two pins and across, and the way between the two centers, read off
+        # page 7's drawing at its scale
+        lens=(2.4, 1.37), lens_pitch=1.58, lens_r=0.1,
         pinout=("anode", "cathode", "collector", "emitter"),
         pin_note="pins 1 and 4 on one side, 2 and 3 on the other; chamfered corner at pin 1; "
                  "looks away from the board along the leads",
@@ -245,13 +257,17 @@ PARTS.update({
         fanout=(2, 3),
         fanout_note="the leads bend out to a field of 2 x 3 holes or larger, so each pin lands in "
                     "any hole of that field; two pins of one net can sit side by side and take a "
-                    "tin bridge (tried on the part)",
+                    "tin bridge (tried on the part). A field of 2 x 2 holes takes the leads bent "
+                    "in under the body by 0.7 to 0.8 mm each (from the span, not tried)",
         unverified="body color not stated in the sheet"),
     "opb608a": dict(
         roles=("od", "other", "in", "in"),
         roles_source="OPB608-TT.pdf, page 2 pin table: the phototransistor's collector only sinks current, the LED is a load",
         kind="reflective_grid", body_a=(4.39, 4.52), body_b=(6.10, 6.10), body_h=(4.50, 4.70),
         pitch_x=(2.21, 2.34), pitch_y=2.54, lead_w=(0.51, 0.51), color="#1a1a1a",
+        # each lens, along its two pins and across, read off page 2's drawing at its scale; the
+        # way between the centers is printed there
+        lens=(2.72, 1.53), lens_pitch=2.21, lens_r=0.35,
         pinout=("collector", "emitter", "anode", "cathode"),
         pin_note="lead view: 4 top left, 1 top right, 3 bottom left, 2 bottom right; chamfered "
                  "corner at pin 1; looks away from the board along the leads",

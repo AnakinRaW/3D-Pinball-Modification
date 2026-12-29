@@ -79,6 +79,8 @@ public:
     bool resetStats(const FileSystem& files, CardWait* wait) override;
     /// Gets the rules of the interpreter while it is bound to the game.
     const GameDefinition* rules() const override;
+    /// Gets the parts the check found, also while another game of the card is bound.
+    MachineParts needs() const override { return needed; }
     uint8_t ballsEach() const override;
     /// Reads the game's files where another game of the card ran since, then its settings.
     bool readRules(const FileSystem& files, CardWait* wait) override;
@@ -118,6 +120,7 @@ private:
     bool sound = false;     // the files read and the check passed
     uint8_t settings = 0;   // the settings the check found, kept for when another game is bound
     uint8_t options = 0;    // the options the check found, kept as the settings
+    MachineParts needed;    // the parts the check found, kept as the settings
     FileProblem first = {};
     char firstFile[FILE_BYTES] = {};
     char firstText[GameInterpreter::MISTAKE_BYTES] = {};

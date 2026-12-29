@@ -202,6 +202,25 @@
             "items": { "type": "string" }
           }
         },
+        "led_shares": {
+          "type": "object",
+          "description": "Playfield lamps whose LEDs each show more than an even share of the lamp's color, such as a large insert. A lamp missing here gives each of its n LEDs 1/n, so inserts of one size look equally bright.",
+          "additionalProperties": {
+            "type": "number",
+            "minimum": 0,
+            "maximum": 1,
+            "description": "The share of the lamp's color each of its LEDs shows, from 0 to 1. 1 lights every LED in the full color."
+          }
+        },
+        "leds_3a": {
+          "type": "object",
+          "description": "The LEDs of a playfield lamp that light with the 3 A adapter, which share the lamp's color. A lamp missing here lights every second LED from its first where it has three or more, and all of them where it has fewer. The 6 A adapter lights every LED.",
+          "additionalProperties": {
+            "type": "array",
+            "description": "The LEDs that light, by the numbers the lamp's entry gives them.",
+            "items": { "type": "integer", "minimum": 0, "maximum": 159 }
+          }
+        },
         "playfield_brightness": {
           "type": ["number", "null"],
           "default": 1,
@@ -214,7 +233,7 @@
           "default": 1,
           "minimum": 0,
           "maximum": 1,
-          "description": "The brightness of the perimeters and the ceiling, from 0 for dark to 1 for full. The lighting driver lowers it further where the adapter's current requires."
+          "description": "The brightness of the perimeters and the ceiling, from 0 for dark to 1 for full. Each frame lowers it further where the adapter's current requires, which a color that draws less than white seldom does."
         }
       }
     },
@@ -331,6 +350,59 @@
                 "description": "A ball lowers the channel's value, as on a beam across the track, so its ball_build lies under its clear_build."
               }
             }
+          }
+        }
+      }
+    },
+    "toggle_switch": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "pin": {
+          "type": ["integer", "null"],
+          "default": 3,
+          "minimum": 0,
+          "maximum": 16,
+          "description": "The expander's pin the toggle switch closes to GND, 3 for E-3, and 0 where the machine has no toggle switch. E-1 and E-2 belong to the ball store. The toggle switch and the flipper buttons need three different pins."
+        }
+      }
+    },
+    "flipper_buttons": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "left_pin": {
+          "type": ["integer", "null"],
+          "default": 9,
+          "minimum": 0,
+          "maximum": 16,
+          "description": "The expander's pin the left flipper button closes to GND, 9 for E-9, and 0 where the machine has no flipper buttons."
+        },
+        "right_pin": {
+          "type": ["integer", "null"],
+          "default": 10,
+          "minimum": 0,
+          "maximum": 16,
+          "description": "The expander's pin the right flipper button closes to GND, 10 for E-10, and 0 where the machine has no flipper buttons."
+        }
+      }
+    },
+    "hit_targets": {
+      "type": "array",
+      "description": "The contacts on the expander board that a ball hits, each with the event a hit raises. Owned by the hit targets component. A missing or empty list gives the stock targets on E-4 to E-7.",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "pin": {
+            "type": "integer",
+            "minimum": 3,
+            "maximum": 16,
+            "description": "The expander's pin the contact closes to GND, 11 for E-11. A target takes any pin of E-3 to E-16 that toggle_switch, flipper_buttons and the other entries leave free."
+          },
+          "event": {
+            "type": "string",
+            "description": "The event a hit raises: bell_hit or target_hit with the target's number, such as target_hit:3."
           }
         }
       }

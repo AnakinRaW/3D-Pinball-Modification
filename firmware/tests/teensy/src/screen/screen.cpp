@@ -13,7 +13,7 @@
 //   taps    a tap, a hold, a press of a button and a finger slid onto the button, each made at
 //           the bench, reach the game or the button as the screen hands them on
 //
-// Wiring: the Adafruit 2090 on its 8-bit bus and its touch controller on Wire2, as
+// Wiring: the Adafruit 2090 on its 8-bit bus and its touch controller on Wire, as
 // pin-assignment.md gives them, and the card. A test skips where the touch controller does not
 // answer, since then the module is missing. The screen shows the test's pictures meanwhile. The
 // tests leave their files in /games/tests/.

@@ -40,6 +40,7 @@ class Token:
     claimed_by: str | None = None
     doc: pathlib.Path | None = None
     cell: bool = False      # a table cell holding a bare number, which nothing requires to be claimed
+    column: str | None = None   # the heading of the table column it stands in
 
     @property
     def precision(self) -> float:
@@ -134,6 +135,7 @@ def parse_document(path: pathlib.Path, section_head: str | None,
                len(lines))
     tokens, section, group, infence = [], None, None, False
     skipping = None     # the level of the heading whose section is left out
+    columns = []        # the headings of the table being read
     for i in range(start, end):
         raw = lines[i]
         h = None if infence else HEADING_RE.match(raw)
@@ -160,15 +162,22 @@ def parse_document(path: pathlib.Path, section_head: str | None,
                 cursor = col + len(text)
                 cells.append((text, col))
             head = re.sub(r"\*\*", "", cells[0][0])
-            for text, col in cells[1:]:
+            if i > start and not lines[i - 1].startswith("|"):
+                columns = [text for text, _ in cells]
+            for n, (text, col) in enumerate(cells[1:], 1):
+                column = columns[n] if n < len(columns) else None
+                if bold := re.fullmatch(rf"\*\*({NUM})\*\*", text):
+                    text, col = bold.group(1), col + 2
                 if re.fullmatch(NUM, text):
                     # a priority, a pin or a count: addressable, never required
                     tokens.append(Token(i + 1, col, text, Q.of(float(text), ""), "",
                                         _decimals(text), text,
-                                        head or section, section, False, False, cell=True))
+                                        head or section, section, False, False, cell=True,
+                                        column=column))
                     continue
-                tokens += scan_tokens(text, section, head or section, i + 1,
-                                      strict=True, offset=col)
+                tokens += [dataclasses.replace(t, column=column)
+                           for t in scan_tokens(text, section, head or section, i + 1,
+                                                strict=True, offset=col)]
         else:
             tokens += scan_tokens(raw, section, None, i + 1, strict=False)
     for t in tokens:

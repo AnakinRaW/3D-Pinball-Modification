@@ -29,6 +29,7 @@
 // firmware's events, and the firmware's device monitor watches it.
 
 #include <Arduino.h>
+#include "core/pins.h"
 #include "core/clock.h"
 #include "core/device-monitor.h"
 #include "core/event-queue.h"
@@ -36,8 +37,6 @@
 #include "test-drivers.h"
 #include "test-harness.h"
 
-constexpr uint8_t TRIGGER_PINS[] = {41, 40, 37, 30};   // pin-assignment.md: Solenoid trigger 1 to 4
-constexpr uint8_t SENSE_PINS[] = {36, 35, 34};         // pin-assignment.md: Solenoid sense 1 to 3
 constexpr uint8_t COILS = SolenoidDriver::COILS;
 constexpr uint8_t SENSES = SolenoidDriver::SENSES;
 constexpr uint32_t US_PER_MS = 1000;
@@ -93,14 +92,14 @@ static bool pulledLow(uint8_t pin) {
 // Gets whether the coil board and the sense board are connected, and skips the test where one is
 // missing.
 static bool boardsPresent() {
-    for (const uint8_t pin : TRIGGER_PINS) {
+    for (const uint8_t pin : pins::SOLENOID_TRIGGERS) {
         if (!pulledLow(pin)) {
             test::skip(
                 "no coil board on the trigger pins, or its ground not joined to the Teensy's");
             return false;
         }
     }
-    for (const uint8_t pin : SENSE_PINS) {
+    for (const uint8_t pin : pins::SOLENOID_SENSES) {
         if (!pulledLow(pin)) {
             test::skip("no sense board on the sense pins, or a contact closed");
             return false;
@@ -176,7 +175,7 @@ static bool nextFault(DriverEvent& e, uint32_t ms) {
 // Gets how long a coil's trigger pin stays high from startUs on, 0 where it is still high after
 // OFF_WAIT_US.
 FASTRUN static uint32_t pinHighUs(uint8_t coil, uint32_t startUs) {
-    while (digitalReadFast(TRIGGER_PINS[coil]) == HIGH) {
+    while (digitalReadFast(pins::SOLENOID_TRIGGERS[coil]) == HIGH) {
         if (elapsedUs(startUs, OFF_WAIT_US)) {
             return 0;
         }
@@ -189,7 +188,7 @@ static void testPins() {
         return;
     }
     char seen[TEXT];
-    for (const uint8_t pin : TRIGGER_PINS) {
+    for (const uint8_t pin : pins::SOLENOID_TRIGGERS) {
         // The pin's GPIO: GDIR makes it an output, and DR holds the level it drives.
         const auto* gpio = reinterpret_cast<const volatile IMXRT_GPIO_t*>(portOutputRegister(pin));
         const uint32_t mask = digitalPinToBitMask(pin);
@@ -200,7 +199,7 @@ static void testPins() {
             return;
         }
     }
-    for (const uint8_t pin : SENSE_PINS) {
+    for (const uint8_t pin : pins::SOLENOID_SENSES) {
         const uint32_t pad = *portControlRegister(pin);
         if ((pad & IOMUXC_PAD_HYS) == 0 || (pad & (IOMUXC_PAD_PKE | IOMUXC_PAD_PUE)) != 0) {
             snprintf(seen, sizeof seen, "pin %u: pad 0x%08lx", pin, pad);
@@ -218,7 +217,7 @@ static void testPins() {
         }
     }
     for (uint8_t s = 0; s < SENSES; ++s) {
-        if (solenoids.ballOn(s) != (digitalReadFast(SENSE_PINS[s]) == HIGH)) {
+        if (solenoids.ballOn(s) != (digitalReadFast(pins::SOLENOID_SENSES[s]) == HIGH)) {
             test::fail("ballOn() differs from the pin", "ballOn() true where the pin reads HIGH");
             return;
         }
@@ -428,7 +427,7 @@ static void testDisarmed() {
                 closings = closings + 1;
             }
         }
-        for (const uint8_t pin : TRIGGER_PINS) {
+        for (const uint8_t pin : pins::SOLENOID_TRIGGERS) {
             if (digitalReadFast(pin) == HIGH) {
                 test::fail("a trigger pin high", "every trigger pin low");
                 return;

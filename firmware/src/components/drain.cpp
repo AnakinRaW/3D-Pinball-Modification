@@ -77,8 +77,12 @@ bool Drain::update(uint32_t now, PinballEvents& out) {
 }
 
 uint8_t Drain::stored() const {
-    const uint32_t closed = contacts.closed();
-    return uint8_t(((closed >> FRONT_SOURCE) & 1U) + ((closed >> BACK_SOURCE) & 1U));
+    return uint8_t((ballAt(Place::FRONT) ? 1 : 0) + (ballAt(Place::BACK) ? 1 : 0));
+}
+
+bool Drain::ballAt(Place place) const {
+    const uint8_t source = place == Place::FRONT ? FRONT_SOURCE : BACK_SOURCE;
+    return ((uint32_t(contacts.closed()) >> source) & 1U) != 0;
 }
 
 bool Drain::release() {

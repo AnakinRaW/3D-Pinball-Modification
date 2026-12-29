@@ -410,6 +410,9 @@ private:
         void open(lv_obj_t* layer) override;
         void close() override;
 
+        /// Shows the balls that lie in the drain's store at this moment.
+        void update() override;
+
         /// Opens the dialog of a tile's failed devices over the page.
         void openTile(uint8_t tile);
 

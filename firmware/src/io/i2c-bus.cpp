@@ -1,4 +1,5 @@
 #include "i2c-bus.h"
+#include "core/pins.h"
 #include "core/clock.h"
 #include "logging/debug-log.h"
 #include "logging/debug-trace.h"
@@ -28,10 +29,6 @@ constexpr uint32_t MUX_GPIO = 5 | 0x10;
 constexpr uint8_t RECOVERY_CLOCKS = 9;
 constexpr uint32_t RECOVERY_HALF_US = 5;      // half a clock at 100 kHz, as Wire's force_clock()
 constexpr uint32_t RECOVERY_SETTLE_US = 10;   // the lines settle on the GPIO, as in force_clock()
-constexpr uint8_t WIRE_SDA = 18;              // pin-assignment.md: SDA on Wire
-constexpr uint8_t WIRE_SCL = 19;              // pin-assignment.md: SCL on Wire
-constexpr uint8_t WIRE2_SDA = 25;             // pin-assignment.md: SDA to the touch controller
-constexpr uint8_t WIRE2_SCL = 24;             // pin-assignment.md: SCL to the touch controller
 
 FLASHMEM void I2cBus::attach(I2cTransfer& t) {
     if (t.attached) {
@@ -273,8 +270,8 @@ void I2cBus::recover() {
 static void serveWire();
 static void serveWire2();
 
-I2cBus wireBus(Wire, IMXRT_LPI2C1, IRQ_LPI2C1, WIRE_SDA, WIRE_SCL, serveWire);
-I2cBus wire2Bus(Wire2, IMXRT_LPI2C4, IRQ_LPI2C4, WIRE2_SDA, WIRE2_SCL, serveWire2);
+I2cBus wireBus(Wire, IMXRT_LPI2C1, IRQ_LPI2C1, pins::TOUCH_SDA, pins::TOUCH_SCL, serveWire);
+I2cBus wire2Bus(Wire2, IMXRT_LPI2C4, IRQ_LPI2C4, pins::WIRE2_SDA, pins::WIRE2_SCL, serveWire2);
 
 static void serveWire() {
     wireBus.serve();

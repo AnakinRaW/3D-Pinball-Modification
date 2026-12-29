@@ -10,10 +10,13 @@
 #include "components/config.h"
 #include "components/config-settings.h"
 #include "components/config-settings-lamps.h"
+#include "components/config-settings-targets.h"
 #include "components/file-system.h"
+#include "components/lamp-counts.h"
 #include "components/lamps.h"
 #include "components/bumpers.h"
 #include "components/drain.h"
+#include "components/hit-targets.h"
 #include "components/rotating-sea-lion.h"
 #include "components/sounds.h"
 #include "components/controls.h"
@@ -23,6 +26,8 @@
 #include "core/device-monitor.h"
 #include "core/event-queue.h"
 #include "core/firmware-commit.h"
+#include "core/heap-floor.h"
+#include "core/heap-spare.h"
 #include "core/interrupt-priorities.h"
 #include "core/fault-handler.h"
 #include "core/version.h"
@@ -52,6 +57,7 @@
 #include "host/host-lights.h"
 #include "host/host-screens.h"
 #include "host/ir-recorder.h"
+#include "host/live-lights.h"
 #include "host/main-helpers.h"
 #include "host/operator-test.h"
 #include "host/replay-recorder.h"
@@ -68,7 +74,6 @@
 #include "logging/logger.h"
 #include <Arduino.h>
 #include <Entropy.h>
-#include <new>
 #include <stdio.h>
 // FastLED's fl/gfx/colorutils.h turns warnings off twice and back on once, so without
 // the push and pop -Wunused-parameter and -Wreturn-type stay off for all code after it.
@@ -124,21 +129,23 @@ static Backlight backlight;
 static Display display;
 static Lighting lighting;
 static Lamps lamps(lighting);
-static Touch touch(io::wire2Bus, events, driverTick);
+static Touch touch(io::wireBus, events, driverTick);
 static Screen screen(display);
-static MagneticRotaryDriver rotary(io::wireBus, events, driverTick);
+static MagneticRotaryDriver rotary(io::wire2Bus, events, driverTick);
 static RotatingSeaLion seaLion;
 static Bumpers bumpers(lamps);
 static VideoPlayer videoPlayer(screen, files, sounds);
-static io::PortExpander expander(io::wireBus, driverTick);
+static io::PortExpander expander(io::wire2Bus, driverTick);
 static ToggleSwitch toggleSwitch(expander, events, driverTick);
 static FlipperButtons flipperButtons(expander, events, driverTick);
 static ServoDriver servo;
 static io::UsbCommandPort usbPort;
 static io::CommandInput commands(usbPort);
 static UsbCardLink cardLink;
+// TODO(IR board): delete with IrReader::TEENSY_ADC.
 // A build with IR_SMALL_BENCH reads up to two sensors with the Teensy's ADC, on a bench without
-// the IR board.
+// the IR board. The ADC takes two pins of the display's bus, so such a build runs without the
+// display.
 #if defined(IR_SMALL_BENCH)
 static IrPhases irPhases(IrReader::TEENSY_ADC);
 #else
@@ -149,6 +156,7 @@ static BreakBeamDriver breakBeam(events, irSensing);
 static IrRecorder irRecorder(irSensing, config);
 // The drain's store foils share the port expander with the hit targets' contacts.
 static ContactDriver contacts(expander, events);
+static HitTargets hitTargets(contacts);
 static Drain drain(servo, contacts, irSensing, lamps);
 static Scoop scoop(solenoids, irSensing, lamps);
 
@@ -227,6 +235,16 @@ EXTMEM static char gameText[GameLoader::TEXT_BYTES];
 EXTMEM static CardGames::Engine cardEngine;
 // The shots the machine config offers every game, which the loader reads at each load.
 EXTMEM static MachineShots machineShots;
+// The lamps read their settings from here in their begin(), and lampSettings() fills it at the
+// start. It is a third of the heap, which has to hold the lighting's frame and the lamps' effects.
+EXTMEM static LampConfig lampConfig;
+// The blocks the firmware's code takes from the heap. firmware/tools/heap-users.py fails the build
+// when another file takes one and this sum lacks it.
+static_assert(Lighting::roomBytes(CONFIG_LEDS) +
+                      Ws2812Flexio2::roomBytes(CONFIG_LONGEST_CHAIN, Lighting::CHAINS) +
+                      Lamps::roomBytes(CONFIG_LAMPS) + HEAP_SPARE_BYTES <=
+                  HEAP_FLOOR_BYTES,
+              "the LED chains and the lamps of config.yml leave the heap too little room");
 static ScreenWait cardWait(screen, watchdog);
 DMAMEM static GameLoader gameLoader(files, {gameEntries, gameTreeText, gameFile, gameText},
                                     &cardWait, &viewFiles(), &gameLights, &machineShots);
@@ -238,6 +256,20 @@ static HostScreens screens(host, screen, files, storage, config, sounds, touch, 
 static bool replaysOn() {
     return screens.replays();
 }
+
+/// Gets what has the lights, nullptr while a computer may play its colors on them.
+static const char* lightsTaken() {
+    if (!host.ready()) {
+        return "the boot film plays";
+    }
+    if (host.testing()) {
+        return "the operator test runs";
+    }
+    return host.game() != nullptr ? "a game runs" : nullptr;
+}
+
+/// The computer's colors, whose frame lies in RAM2. The constructor runs at the start.
+DMAMEM static LiveLights liveLights(lighting, usbPort, lightsTaken);
 
 /// The port's default starts a 1 ms timer and a task for PJRC's MillisTimer and EventResponder,
 /// which the firmware does not use.
@@ -345,19 +377,12 @@ static void runMainTask(void*) {
     }
     solenoids.configure(solenoidSettings(config));
     machineShotSettings(config, machineShots);
-    // The heap still has room for libyaml's buffers, which the lamps' and the lighting's memory
+    // The heap still has room for libyaml's buffers, which the lighting's and the lamps' memory
     // splits up next.
     screens.loadSaved(GAMES, GAME_COUNT);
-    // The lamps' settings point into this room until the lamps' begin(), so it comes from the heap
-    // for the start alone.
-    LampConfig* lampConfig = new (std::nothrow) LampConfig;
-    if (lampConfig != nullptr) {
-        lampSettings(config, *lampConfig);
-        lamps.configure(lampConfig->settings);
-        lighting.configure(lightingSettings(config, lampConfig->settings));
-    } else {
-        logWarning("main", "no room for the lamps' settings, so no lamp lights");
-    }
+    lampSettings(config, lampConfig);
+    lamps.configure(lampConfig.settings);
+    lighting.configure(lightingSettings(config, lampConfig.settings));
     if (!lighting.begin()) {
         logWarning("main", "the lighting does not begin, so no lamp lights");
     }
@@ -398,21 +423,44 @@ static void runMainTask(void*) {
     if (!deviceMonitor.watch(Device::BREAK_BEAM, breakBeam)) {
         logWarning("main", "the device monitor does not watch the break beam");
     }
+    // The contacts take every pin of the port expander that no switch sits on.
+    const SwitchPins switches = switchPins(config);
+    toggleSwitch.configure(switches.toggle);
+    flipperButtons.configure(switches.flipperLeft, switches.flipperRight);
+    contacts.configure(switches);
     if (!toggleSwitch.begin()) {
         logWarning("main", "the toggle switch does not begin, so no game sees it flipped");
     }
-    if (!deviceMonitor.watch(Device::TOGGLE_SWITCH, toggleSwitch)) {
-        logWarning("main", "the device monitor does not watch the toggle switch");
+    // The switch reports no fault, so its tile shows only whether the machine has it.
+    if (!toggleSwitch.fitted()) {
+        deviceMonitor.leaveOut(Device::TOGGLE_SWITCH);
     }
     if (!flipperButtons.begin()) {
         logWarning("main", "the flipper buttons do not begin, so no game sees a press");
     }
     if (!contacts.begin()) {
-        logWarning("main", "the contacts do not begin, so the drain counts no stored ball");
+        logWarning("main", "the contacts do not begin, so no stored ball and no hit is seen");
+    }
+    if (contacts.fitted() == 0) {
+        deviceMonitor.leaveOut(Device::CONTACTS);
+        deviceMonitor.leaveOut(Device::HIT_TARGETS);
     }
     if (!deviceMonitor.watch(Device::CONTACTS, contacts)) {
         logWarning("main", "the device monitor does not watch the contacts");
     }
+    hitTargets.configure(hitTargetSettings(config, switches));
+    if (!deviceMonitor.watch(Device::HIT_TARGETS, hitTargets)) {
+        logWarning("main", "the device monitor does not watch the hit targets");
+    }
+    // A game that needs a part the machine lacks carries a warning in the game choice.
+    MachineParts parts;
+    parts.add(MachinePart::BELLS, hitTargets.fitted(EventType::BELL_HIT, 1) &&
+                                      hitTargets.fitted(EventType::BELL_HIT, 2));
+    parts.add(MachinePart::TARGETS, hitTargets.fitted(EventType::TARGET_HIT, 1) &&
+                                        hitTargets.fitted(EventType::TARGET_HIT, 2));
+    parts.add(MachinePart::FLIPPER_BUTTONS, flipperButtons.fitted());
+    parts.add(MachinePart::TOGGLE_SWITCH, toggleSwitch.fitted());
+    screens.machineHas(parts);
     servo.configure(servoSettings(config));
     if (!servo.begin()) {
         logWarning("main", "the servo does not begin, so the drain's seesaw stays where it is");
@@ -425,14 +473,16 @@ static void runMainTask(void*) {
     if (!lamps.begin()) {
         logWarning("main", "the lamps do not begin, so no lamp lights");
     }
-    delete lampConfig;
+    if (!deviceMonitor.watch(Device::LED_CHAINS, lamps)) {
+        logWarning("main", "the device monitor does not watch the lights");
+    }
     if (!commands.add(CardService::PREFIX, cardService)) {
         logWarning("main", "the card service takes no command from the computer");
     }
     // The operator test reaches the drivers, which the host's pages hand it nothing of.
     DMAMEM static OperatorTest operatorTest(host, {solenoids, servo, rotary, breakBeam,
                                                    toggleSwitch, irRecorder, lamps, sounds, files,
-                                                   config, usbPort, &logger});
+                                                   config, usbPort, &logger, &contacts});
     screens.useTest(operatorTest);
     screens.useRecording(irRecorder);
     if (!commands.add(OperatorTest::PREFIX, operatorTest)) {
@@ -441,9 +491,12 @@ static void runMainTask(void*) {
     // The status lines read the same drivers as the test.
     static StatusLines statusLines(host,
                                    {solenoids, servo, rotary, breakBeam, toggleSwitch, irRecorder,
-                                    lamps, sounds, files, config, usbPort, &logger});
+                                    lamps, sounds, files, config, usbPort, &logger, &contacts});
     if (!commands.add(StatusLines::PREFIX, statusLines)) {
         logWarning("main", "the status lines take no command from the computer");
+    }
+    if (!commands.add(LiveLights::PREFIX, liveLights)) {
+        logWarning("main", "the lights take no colors from the computer");
     }
     // A computer follows the running game through the replay the recorder writes.
     static ReplayWatch replayWatch(replays, usbPort, replayWatchQueue, sizeof replayWatchQueue);
@@ -451,9 +504,10 @@ static void runMainTask(void*) {
         logWarning("main", "the replay watch takes no command from the computer");
     }
 #if defined(DEBUG)
-    // A computer fakes the sensors of a Teensy without the machine around it. The break beam and
-    // the sense lines take a pull on their pin, which their interrupt sees. An IR channel reads
-    // its ball value for a pull up and its clear value for a pull down, which its thresholds take.
+    // A computer fakes the sensors of a Teensy without the machine around it. The sense
+    // lines take a pull on their pin, which their interrupt sees. The break beam and an IR channel
+    // read their ball value for a pull up and their clear value for a pull down, which their
+    // thresholds take.
     static const EventInjector::Input fakedInputs[] = {
         {"beam", [](InputPull pull) { return breakBeam.pull(pull); }},
         {"sense0", [](InputPull pull) { return solenoids.pullSense(0, pull); }},
@@ -491,7 +545,7 @@ static void runMainTask(void*) {
     // The components take a driver event in this order, and the first that takes it ends the
     // offer.
     if (!host.add(screen) || !host.add(sounds) || !host.add(videoPlayer) || !host.add(seaLion) ||
-        !host.add(bumpers) || !host.add(drain) || !host.add(scoop)) {
+        !host.add(bumpers) || !host.add(hitTargets) || !host.add(drain) || !host.add(scoop)) {
         logWarning("main", "the game host does not take every component");
     }
     snprintf(firmwareName, sizeof firmwareName, "%s %s %s", FIRMWARE_VERSION, FIRMWARE_BUILD,
@@ -505,6 +559,7 @@ static void runMainTask(void*) {
     screens.begin();
 
     checkInterruptPriorities();
+    checkHeapSpare();
 
     watchdog.loopStarts();
     for (;;) {
@@ -536,7 +591,9 @@ static void runMainTask(void*) {
         replays.update();
         replayWatch.update();
         screen.render();
-        lamps.update(nowUs());
+        if (!liveLights.update(nowUs())) {
+            lamps.update(nowUs());
+        }
         sendDebugLog();
         yield();
         watchdog.check();

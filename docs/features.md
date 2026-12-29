@@ -22,7 +22,7 @@ The modification keeps every feature of the stock machine and builds on it.
 | **Tracks** | Three of the four tracks see the ball and score it. | **All four tracks see the ball.** [IR ball sensing](parts/ir-reflective/design.md) |
 | **Top lanes** | None. | **Three top lanes** each have a sensor and a light. The game sees every ball that rolls through one. [Light layout](parts/lighting/design.md#light-layout) |
 | **Inlanes** | Two inlanes run beside the flippers on each side. | **Each of the four inlanes gets a light and a sensor**, so the game sees every ball that rolls through one. |
-| Bells | The ball rings two bells. | Each bell becomes **a hit target**. The game sees every hit on it. [Hit targets](parts/contacts/design.md#hit-targets) |
+| Bells | The ball rings two bells. | Each bell becomes **a hit target**. The game sees the hits on it. [Hit targets](parts/contacts/design.md#hit-targets) |
 | **Flipper buttons** | A knob on each side wall pushes its flipper. | The knobs still push the flippers. Each knob also presses a switch, so the knobs **work the screen as touch does**. Left and right move **a gold ring** from control to control. A press of both presses the control in the ring, so the menu, the dialogs and **the keyboard** need no finger. A choice in a game works the same way. In the game choice, left and right **turn the game cards**. A press of both starts the game. A game **reacts to the buttons**, such as a skill shot whose lit top lane moves on at each press. [Flipper buttons](firmware/components/screen.md#flipper-buttons), [events](firmware/game-files.md#events) |
 
 ## Display

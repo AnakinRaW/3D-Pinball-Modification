@@ -21,10 +21,10 @@
   <text x="54" y="254" font-size="10.5" fill="#777" data-pin="MOSI">Pin 11</text>
   <circle cx="200" cy="280" r="6" fill="#1f4fd1"/>
   <text x="188" y="284" text-anchor="end" font-size="12.5" font-weight="700" fill="#1f4fd1">4: CS-A</text>
-  <text x="54" y="284" font-size="10.5" fill="#777" data-pin="CS-A">Pin 15</text>
+  <text x="54" y="284" font-size="10.5" fill="#777" data-pin="CS-A">Pin 5</text>
   <circle cx="200" cy="310" r="6" fill="#1f4fd1"/>
   <text x="188" y="314" text-anchor="end" font-size="12.5" font-weight="700" fill="#1f4fd1">5: CS-B</text>
-  <text x="54" y="314" font-size="10.5" fill="#777" data-pin="CS-B">Pin 16</text>
+  <text x="54" y="314" font-size="10.5" fill="#777" data-pin="CS-B">Pin 0</text>
   <circle cx="200" cy="340" r="6" fill="#1f4fd1"/>
   <text x="188" y="344" text-anchor="end" font-size="12.5" font-weight="700" fill="#1f4fd1">3: CLOCK</text>
   <text x="54" y="344" font-size="10.5" fill="#777" data-pin="CLOCK">Pin 14</text>

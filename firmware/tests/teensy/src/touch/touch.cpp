@@ -7,7 +7,7 @@
 //               recovered, and the display, restarted as the host restarts it, shows its picture
 //               again (asks at the bench)
 //
-// Wiring: the Adafruit 2090 with its touch controller on Wire2 through the level converter, and
+// Wiring: the Adafruit 2090 with its touch controller on Wire through the level converter, and
 // its 8-bit bus, as pin-assignment.md gives them. The driver publishes into the firmware's queue
 // events, which only this program reads.
 

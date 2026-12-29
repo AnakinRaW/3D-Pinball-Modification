@@ -4,23 +4,27 @@
 // the function of the driver that evaluates them.
 //
 // The machine reads its sensors through two MCP3008 converters on LPSPI4. A bench with a single
-// sensor can read it through the Teensy's ADC1 on the pin of CS-A instead, with no converter.
+// sensor can read it through the Teensy's ADC1 on pin 15 instead, with no converter. Pins 15 and 16
+// belong to the display's bus in the machine, so such a bench runs without the display.
 //
 // Design: docs/firmware/drivers/ir-sensing.md, Reading the channels.
 #pragma once
 #include <Arduino.h>
 
+// TODO(IR board): delete TEENSY_ADC once the IR board with its converters is in use, together with
+// everything that serves the bench without it: ADC_INPUTS, ADC_READ_NS, the ADC1 code and pins 15
+// and 16 in ir-phases.cpp, the build switch IR_SMALL_BENCH and the small bench's tests. Every place
+// carries this TODO.
 /// What reads the sensors.
 enum class IrReader : uint8_t {
     MCP3008,      // the two converters on LPSPI4, inputs 0 to 15
-    TEENSY_ADC,   // the Teensy's ADC1 on the pins of CS-A and CS-B, inputs 0 and 1
+    TEENSY_ADC,   // the Teensy's ADC1 on pins 15 and 16, inputs 0 and 1
 };
 
 class IrPhases {
 public:
     /// The inputs of the two converters: 0 to 7 on the converter CS-A selects, 8 to 15 on the one
-    /// CS-B selects. The Teensy's ADC reads input 0 on the pin of CS-A and input 1 on the pin of
-    /// CS-B.
+    /// CS-B selects. The Teensy's ADC reads input 0 on pin 15 and input 1 on pin 16.
     static constexpr uint8_t INPUTS = 16;
     static constexpr uint8_t ADC_INPUTS = 2;
     // The longest read block of one input on the bench, ir-sensing.small-clock. A second input is
@@ -47,7 +51,7 @@ public:
     /// Takes the pins, the reader and QuadTimer3, with the emitters dark.
     ///
     /// MCP3008 takes LPSPI4 and leaves both converters deselected. TEENSY_ADC takes ADC1 and
-    /// leaves the pins of CS-A and CS-B analog inputs, which the code never drives.
+    /// leaves pins 15 and 16 analog inputs, which the code never drives.
     ///
     /// A second call with the same handler and context returns what the first returned.
     ///

@@ -17,6 +17,8 @@ export const PORT_COMMANDS: readonly PortCommand[] = [
   { command: "TEST CLOSE", values: [], about: "Leaves the operator test" },
   { command: "STATUS WATCH", values: [], about: "The warning lights and the devices' values as a line at each change" },
   { command: "STATUS STOP", values: [], about: "Ends the status lines" },
+  { command: "LIGHTS LIVE", values: [], about: "Hands the LEDs to the computer until it falls silent" },
+  { command: "LIGHTS STOP", values: [], about: "Gives the LEDs back to the machine" },
 ];
 
 // Gets the command a typed line belongs to: the one the line starts with, or else the first one

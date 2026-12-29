@@ -30,9 +30,7 @@ The driver hands FastLED the strip's measured currents as its power model with `
 
 How much current the lighting may draw depends on the machine's adapter. The driver takes the adapter's rating from the [config](#config). It selects the 6 A profile for an adapter rated at 6 A and the 3 A profile for anything less.
 
-The driver then lowers the ambient lights' brightness to what the cap leaves with every configured LED at full white. [`drivers/ambient-brightness.h`](../../../firmware/src/drivers/ambient-brightness.h) works that limit out from the configured LEDs of the perimeters and the ceiling, so it follows the layout in the config.
-
-A profile sets which perimeter LEDs are lamps, how bright the ambient and the playfield lights may be, and the cap. The [lighting design](../../parts/lighting/design.md#current-ceiling) derives the two profiles. The [lamps component](../components/lamps.md) gets the profile with `profile()`. From it, the component takes which perimeter LEDs it uses as lamps and how bright each lamp may be.
+A profile sets which perimeter LEDs are lamps, whether a playfield lamp of several LEDs lights all of them, how bright a playfield light and a white ambient LED may be, and the cap. The [lighting design](../../parts/lighting/design.md#current-ceiling) derives the two profiles. The [lamps component](../components/lamps.md) gets the profile with `profile()`. `colorRoomMw()` gives it what the cap leaves for the colors of all LEDs. From that the component works out in every frame how bright the ambient lights may be.
 
 ## Config
 

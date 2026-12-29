@@ -16,7 +16,7 @@
 //              begin() is false, and the sensor counts as failed at once and is reported at the
 //              device monitor's first check (a person at the bench)
 //
-// Wiring: the Grove AS5600 on Wire, as pin-assignment.md gives it, with the magnet on the rod in
+// Wiring: the Grove AS5600 on Wire2, as pin-assignment.md gives it, with the magnet on the rod in
 // front of it. The driver and the device monitor publish into the firmware's queue events, which
 // only this program reads.
 

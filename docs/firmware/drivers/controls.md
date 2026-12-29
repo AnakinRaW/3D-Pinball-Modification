@@ -4,7 +4,7 @@ The driver watches the toggle switch that [`docs/parts/controls/design.md`](../.
 
 ## Position
 
-The driver reports the position printed on the switch, `1` or `0`. The switch closes E-3 of the [port expander](../io/port-expander.md) to GND. A low E-3 means the contact is closed, which the [controls design](../../parts/controls/design.md#toggle-switch) puts in position 1.
+The driver reports the position printed on the switch, `1` or `0`. The switch closes a pin of the [port expander](../io/port-expander.md) to GND. The machine config's `toggle_switch.pin` sets the pin, E-3 by default. With `0` the machine has no toggle switch. A low pin means the contact is closed, which the [controls design](../../parts/controls/design.md#toggle-switch) puts in position 1.
 
 ## Driver events
 
@@ -15,13 +15,13 @@ The driver reports the position printed on the switch, `1` or `0`. The switch cl
 | Timestamp | The driver tick that saw the change, at most one tick after the flip |
 | Payload | The new position, `1` or `0` |
 
-The driver debounces E-3 with the Bounce2 library in its lock-out mode. On every driver tick, Bounce2 reads E-3 from the port expander's last read. It reports a change at once and then ignores E-3 for 50 ms, since the contact bounces. A switch that rests in another position once the 50 ms have passed is reported on the next tick. The driver publishes each report to the event queue.
+The driver debounces the pin with the Bounce2 library in its lock-out mode. On every driver tick, Bounce2 reads the pin from the port expander's last read. It reports a change at once and then ignores the pin for 50 ms, since the contact bounces. A switch that rests in another position once the 50 ms have passed is reported on the next tick. The driver publishes each report to the event queue.
 
 `position()` gives the position Bounce2 reported last.
 
-## Device faults
+## Missing switch
 
-The switch counts as [failed](../error-handling.md#device-faults) from `begin()` until the next start when no MCP23008 reads E-3. A port expander that stops answering later leaves `position()` at the last report.
+A machine without the switch, or without the MCP23008 that reads its pin, is no failure. `fitted()` then gives false, and a [game that needs the switch](../game-files.md#needed-parts) is marked in the game choice. A port expander that stops answering later leaves `position()` at the last report.
 
 ## Driver
 

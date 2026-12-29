@@ -60,10 +60,10 @@ MODEL.owns("GPT2", "nowUs() reads its counter, which setup() starts, general-des
 dec("f_scl", 100, "kHz", src="the bus clock on Wire and on Wire2, Standard-mode, the rate a Wire "
     "object's begin() sets with setClock(100000); each I²C bus calls it at its first attach()")
 
-MODEL.owns("Wire", "the I²C bus wireBus runs LPI2C1 and every transfer on the bus, "
-           "docs/firmware/io/i2c-bus.md", serves=("magnetic-rotary", "port-expander"))
-MODEL.owns("Wire2", "the I²C bus wire2Bus runs LPI2C4 and every transfer of the touch "
+MODEL.owns("Wire", "the I²C bus wireBus runs LPI2C1 and every transfer of the touch "
            "driver, docs/firmware/io/i2c-bus.md", serves=("display",))
+MODEL.owns("Wire2", "the I²C bus wire2Bus runs LPI2C4 and every transfer on the bus, "
+           "docs/firmware/io/i2c-bus.md", serves=("magnetic-rotary", "port-expander"))
 
 # the one guard the watchdog keeps, as error-handling.md tabulates it
 MODEL.uses("t_on_actual", of="solenoid", group="Solenoid Driver", section="Watchdog", stated=True)

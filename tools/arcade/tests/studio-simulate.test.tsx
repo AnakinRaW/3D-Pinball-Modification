@@ -9,6 +9,7 @@ import { resolve } from "node:path";
 import { render } from "preact";
 import { act } from "preact/test-utils";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { loadConfig } from "../src/model/config";
 import { COIL_PARTS, partEvent, ROTOR_STEPS } from "../src/sim/host";
 import { lightsOptions, loadLights } from "../src/sim/lights";
 import { SCREEN_HEIGHT, SCREEN_WIDTH } from "../src/sim/screen";
@@ -98,6 +99,21 @@ describe("a click on the machine", () => {
     // the scoop has no contact, and the lanes wait for the IR driver's events
     expect(partEvent(asSimulate(m), "ball-scoop", rotor)).toBe(false);
     expect(partEvent(asSimulate(m), "bumper-plate", rotor)).toBe(false);
+  });
+
+  it("closes the contact of the hit target that the machine config places on a part", () => {
+    const m = fakeHost();
+    const rotor = { position: 0 };
+    const config = loadConfig(sources.configYml);
+    // the left target is target_hit:1 on E-4, the right bell bell_hit:2 on E-7
+    expect(partEvent(asSimulate(m), "target-left", rotor, config)).toBe(true);
+    expect(m.driverEvent).toHaveBeenLastCalledWith("contactClosed", 3, 0);
+    expect(partEvent(asSimulate(m), "bell-right", rotor, config)).toBe(true);
+    expect(m.driverEvent).toHaveBeenLastCalledWith("contactClosed", 6, 0);
+    // without a config, and for a target the config leaves out, the part sets nothing off
+    expect(partEvent(asSimulate(m), "target-left", rotor)).toBe(false);
+    const without = loadConfig(sources.configYml.replace("{pin: 4, event: \"target_hit:1\"}", "{pin: 3, event: \"target_hit:1\"}"));
+    expect(partEvent(asSimulate(m), "target-left", rotor, without)).toBe(false);
   });
 
   it("reaches no machine while the power is off", () => {
@@ -305,6 +321,16 @@ describe("the sensors that fired", () => {
     expect(eventPart({ type: "ballDrained", source: 0 })).toBe("drain");
     expect(eventPart({ type: "rotorMoved", source: 0 })).toBe("sea-lion");
     expect(eventPart({ type: "touchDown", source: 0 })).toBeNull();
+  });
+
+  it("light a hit target's part where the machine config places the target on one", () => {
+    const config = loadConfig(sources.configYml);
+    expect(eventPart({ type: "contactClosed", source: 4 }, config)).toBe("target-right");
+    expect(eventPart({ type: "contactClosed", source: 5 }, config)).toBe("bell-top");
+    // E-11's test target has no place, E-1 is a foil of the ball store, and no config places nothing
+    expect(eventPart({ type: "contactClosed", source: 10 }, config)).toBeNull();
+    expect(eventPart({ type: "contactClosed", source: 0 }, config)).toBeNull();
+    expect(eventPart({ type: "contactClosed", source: 4 })).toBeNull();
   });
 });
 

@@ -5,7 +5,7 @@
   <!-- Teensy block -->
   <rect x="40" y="100" width="230" height="1040" rx="8" fill="#eef3f8" stroke="#4a6785" stroke-width="2"/>
   <text x="54" y="128" font-size="16" font-weight="700" fill="#2c3e50">Teensy 4.1</text>
-  <text x="54" y="146" font-size="11.5" fill="#666">FlexIO3 and Wire2</text>
+  <text x="54" y="146" font-size="11.5" fill="#666">FlexIO3 and Wire</text>
   <!-- display board -->
   <rect x="290" y="120" width="480" height="1210" rx="12" fill="none" stroke="#8a6d0b" stroke-width="1.5"/>
   <text x="304" y="142" font-size="15" font-weight="700" fill="#5c4a00">Display board</text>
@@ -43,7 +43,7 @@
   <!-- the bus, from the Teensy over J-DISP-1 to J-DISP-3 and the cable to the 8-bit header -->
   <circle cx="270" cy="220" r="6" fill="#1f4fd1"/>
   <text x="258" y="219" text-anchor="end" font-size="13" font-weight="700" fill="#1f4fd1">D7</text>
-  <text x="258" y="234" text-anchor="end" font-size="11.5" fill="#777" data-pin="D7 to the display">pin 27</text>
+  <text x="258" y="234" text-anchor="end" font-size="11.5" fill="#777" data-pin="D7 to the display">pin 21</text>
   <line x1="276" y1="220" x2="424" y2="220" stroke="#1f4fd1" stroke-width="2.5" data-net="D7" data-ends="J-DISP-1.5"/>
   <rect x="430" y="206" width="90" height="30" rx="5" fill="#f0f0f0" stroke="#6b6b6b" stroke-width="2" data-part="J-DISP-1"/>
   <text x="475" y="219" text-anchor="middle" font-size="10.5" font-weight="700" fill="#333333">J-DISP-1</text>
@@ -51,7 +51,7 @@
   <line x1="526" y1="220" x2="674" y2="220" stroke="#1f4fd1" stroke-width="2.5" data-net="D7" data-ends="J-DISP-1.5 A3.1"/>
   <circle cx="270" cy="256" r="6" fill="#1f4fd1"/>
   <text x="258" y="255" text-anchor="end" font-size="13" font-weight="700" fill="#1f4fd1">D6</text>
-  <text x="258" y="270" text-anchor="end" font-size="11.5" fill="#777" data-pin="D6 to the display">pin 26</text>
+  <text x="258" y="270" text-anchor="end" font-size="11.5" fill="#777" data-pin="D6 to the display">pin 20</text>
   <line x1="276" y1="256" x2="424" y2="256" stroke="#1f4fd1" stroke-width="2.5" data-net="D6" data-ends="J-DISP-3.6"/>
   <rect x="430" y="242" width="90" height="30" rx="5" fill="#f0f0f0" stroke="#6b6b6b" stroke-width="2" data-part="J-DISP-3"/>
   <text x="475" y="255" text-anchor="middle" font-size="10.5" font-weight="700" fill="#333333">J-DISP-3</text>
@@ -59,7 +59,7 @@
   <line x1="526" y1="256" x2="674" y2="256" stroke="#1f4fd1" stroke-width="2.5" data-net="D6" data-ends="J-DISP-3.6 A3.2"/>
   <circle cx="270" cy="292" r="6" fill="#1f4fd1"/>
   <text x="258" y="291" text-anchor="end" font-size="13" font-weight="700" fill="#1f4fd1">D5</text>
-  <text x="258" y="306" text-anchor="end" font-size="11.5" fill="#777" data-pin="D5 to the display">pin 39</text>
+  <text x="258" y="306" text-anchor="end" font-size="11.5" fill="#777" data-pin="D5 to the display">pin 23</text>
   <line x1="276" y1="292" x2="424" y2="292" stroke="#1f4fd1" stroke-width="2.5" data-net="D5" data-ends="J-DISP-1.4"/>
   <rect x="430" y="278" width="90" height="30" rx="5" fill="#f0f0f0" stroke="#6b6b6b" stroke-width="2" data-part="J-DISP-1"/>
   <text x="475" y="291" text-anchor="middle" font-size="10.5" font-weight="700" fill="#333333">J-DISP-1</text>
@@ -67,7 +67,7 @@
   <line x1="526" y1="292" x2="674" y2="292" stroke="#1f4fd1" stroke-width="2.5" data-net="D5" data-ends="J-DISP-1.4 A3.3"/>
   <circle cx="270" cy="328" r="6" fill="#1f4fd1"/>
   <text x="258" y="327" text-anchor="end" font-size="13" font-weight="700" fill="#1f4fd1">D4</text>
-  <text x="258" y="342" text-anchor="end" font-size="11.5" fill="#777" data-pin="D4 to the display">pin 38</text>
+  <text x="258" y="342" text-anchor="end" font-size="11.5" fill="#777" data-pin="D4 to the display">pin 22</text>
   <line x1="276" y1="328" x2="424" y2="328" stroke="#1f4fd1" stroke-width="2.5" data-net="D4" data-ends="J-DISP-3.5"/>
   <rect x="430" y="314" width="90" height="30" rx="5" fill="#f0f0f0" stroke="#6b6b6b" stroke-width="2" data-part="J-DISP-3"/>
   <text x="475" y="327" text-anchor="middle" font-size="10.5" font-weight="700" fill="#333333">J-DISP-3</text>
@@ -75,7 +75,7 @@
   <line x1="526" y1="328" x2="674" y2="328" stroke="#1f4fd1" stroke-width="2.5" data-net="D4" data-ends="J-DISP-3.5 A3.4"/>
   <circle cx="270" cy="364" r="6" fill="#1f4fd1"/>
   <text x="258" y="363" text-anchor="end" font-size="13" font-weight="700" fill="#1f4fd1">D3</text>
-  <text x="258" y="378" text-anchor="end" font-size="11.5" fill="#777" data-pin="D3 to the display">pin 21</text>
+  <text x="258" y="378" text-anchor="end" font-size="11.5" fill="#777" data-pin="D3 to the display">pin 16</text>
   <line x1="276" y1="364" x2="424" y2="364" stroke="#1f4fd1" stroke-width="2.5" data-net="D3" data-ends="J-DISP-1.3"/>
   <rect x="430" y="350" width="90" height="30" rx="5" fill="#f0f0f0" stroke="#6b6b6b" stroke-width="2" data-part="J-DISP-1"/>
   <text x="475" y="363" text-anchor="middle" font-size="10.5" font-weight="700" fill="#333333">J-DISP-1</text>
@@ -83,7 +83,7 @@
   <line x1="526" y1="364" x2="674" y2="364" stroke="#1f4fd1" stroke-width="2.5" data-net="D3" data-ends="J-DISP-1.3 A3.5"/>
   <circle cx="270" cy="400" r="6" fill="#1f4fd1"/>
   <text x="258" y="399" text-anchor="end" font-size="13" font-weight="700" fill="#1f4fd1">D2</text>
-  <text x="258" y="414" text-anchor="end" font-size="11.5" fill="#777" data-pin="D2 to the display">pin 20</text>
+  <text x="258" y="414" text-anchor="end" font-size="11.5" fill="#777" data-pin="D2 to the display">pin 17</text>
   <line x1="276" y1="400" x2="424" y2="400" stroke="#1f4fd1" stroke-width="2.5" data-net="D2" data-ends="J-DISP-3.4"/>
   <rect x="430" y="386" width="90" height="30" rx="5" fill="#f0f0f0" stroke="#6b6b6b" stroke-width="2" data-part="J-DISP-3"/>
   <text x="475" y="399" text-anchor="middle" font-size="10.5" font-weight="700" fill="#333333">J-DISP-3</text>
@@ -91,7 +91,7 @@
   <line x1="526" y1="400" x2="674" y2="400" stroke="#1f4fd1" stroke-width="2.5" data-net="D2" data-ends="J-DISP-3.4 A3.6"/>
   <circle cx="270" cy="436" r="6" fill="#1f4fd1"/>
   <text x="258" y="435" text-anchor="end" font-size="13" font-weight="700" fill="#1f4fd1">D1</text>
-  <text x="258" y="450" text-anchor="end" font-size="11.5" fill="#777" data-pin="D1 to the display">pin 23</text>
+  <text x="258" y="450" text-anchor="end" font-size="11.5" fill="#777" data-pin="D1 to the display">pin 41</text>
   <line x1="276" y1="436" x2="424" y2="436" stroke="#1f4fd1" stroke-width="2.5" data-net="D1" data-ends="J-DISP-1.2"/>
   <rect x="430" y="422" width="90" height="30" rx="5" fill="#f0f0f0" stroke="#6b6b6b" stroke-width="2" data-part="J-DISP-1"/>
   <text x="475" y="435" text-anchor="middle" font-size="10.5" font-weight="700" fill="#333333">J-DISP-1</text>
@@ -99,7 +99,7 @@
   <line x1="526" y1="436" x2="674" y2="436" stroke="#1f4fd1" stroke-width="2.5" data-net="D1" data-ends="J-DISP-1.2 A3.7"/>
   <circle cx="270" cy="472" r="6" fill="#1f4fd1"/>
   <text x="258" y="471" text-anchor="end" font-size="13" font-weight="700" fill="#1f4fd1">D0</text>
-  <text x="258" y="486" text-anchor="end" font-size="11.5" fill="#777" data-pin="D0 to the display">pin 22</text>
+  <text x="258" y="486" text-anchor="end" font-size="11.5" fill="#777" data-pin="D0 to the display">pin 40</text>
   <line x1="276" y1="472" x2="424" y2="472" stroke="#1f4fd1" stroke-width="2.5" data-net="D0" data-ends="J-DISP-3.3"/>
   <rect x="430" y="458" width="90" height="30" rx="5" fill="#f0f0f0" stroke="#6b6b6b" stroke-width="2" data-part="J-DISP-3"/>
   <text x="475" y="471" text-anchor="middle" font-size="10.5" font-weight="700" fill="#333333">J-DISP-3</text>
@@ -114,7 +114,7 @@
   <line x1="526" y1="508" x2="674" y2="508" stroke="#1a1a1a" stroke-width="2.5" data-net="GND" data-ends="J-DISP-2.1 A3.9"/>
   <circle cx="270" cy="760" r="6" fill="#1f4fd1"/>
   <text x="258" y="759" text-anchor="end" font-size="13" font-weight="700" fill="#1f4fd1">WR</text>
-  <text x="258" y="774" text-anchor="end" font-size="11.5" fill="#777" data-pin="WR to the display">pin 17</text>
+  <text x="258" y="774" text-anchor="end" font-size="11.5" fill="#777" data-pin="WR to the display">pin 39</text>
   <line x1="276" y1="760" x2="424" y2="760" stroke="#1f4fd1" stroke-width="2.5" data-net="WR" data-ends="J-DISP-2.2"/>
   <rect x="430" y="746" width="90" height="30" rx="5" fill="#f0f0f0" stroke="#6b6b6b" stroke-width="2" data-part="J-DISP-2"/>
   <text x="475" y="759" text-anchor="middle" font-size="10.5" font-weight="700" fill="#333333">J-DISP-2</text>
@@ -122,7 +122,7 @@
   <line x1="526" y1="760" x2="674" y2="760" stroke="#1f4fd1" stroke-width="2.5" data-net="WR" data-ends="J-DISP-2.2 A3.15"/>
   <circle cx="270" cy="796" r="6" fill="#1f4fd1"/>
   <text x="258" y="795" text-anchor="end" font-size="13" font-weight="700" fill="#1f4fd1">D/C</text>
-  <text x="258" y="810" text-anchor="end" font-size="11.5" fill="#777" data-pin="D/C to the display">pin 29</text>
+  <text x="258" y="810" text-anchor="end" font-size="11.5" fill="#777" data-pin="D/C to the display">pin 15</text>
   <line x1="276" y1="796" x2="424" y2="796" stroke="#1f4fd1" stroke-width="2.5" data-net="D/C" data-ends="J-DISP-3.1"/>
   <rect x="430" y="782" width="90" height="30" rx="5" fill="#f0f0f0" stroke="#6b6b6b" stroke-width="2" data-part="J-DISP-3"/>
   <text x="475" y="795" text-anchor="middle" font-size="10.5" font-weight="700" fill="#333333">J-DISP-3</text>
@@ -130,7 +130,7 @@
   <line x1="526" y1="796" x2="674" y2="796" stroke="#1f4fd1" stroke-width="2.5" data-net="D/C" data-ends="J-DISP-3.1 A3.18"/>
   <circle cx="270" cy="832" r="6" fill="#1f4fd1"/>
   <text x="258" y="831" text-anchor="end" font-size="13" font-weight="700" fill="#1f4fd1">CS</text>
-  <text x="258" y="846" text-anchor="end" font-size="11.5" fill="#777" data-pin="CS to the display controller">pin 28</text>
+  <text x="258" y="846" text-anchor="end" font-size="11.5" fill="#777" data-pin="CS to the display controller">pin 38</text>
   <line x1="276" y1="832" x2="424" y2="832" stroke="#1f4fd1" stroke-width="2.5" data-net="CS" data-ends="J-DISP-2.3"/>
   <rect x="430" y="818" width="90" height="30" rx="5" fill="#f0f0f0" stroke="#6b6b6b" stroke-width="2" data-part="J-DISP-2"/>
   <text x="475" y="831" text-anchor="middle" font-size="10.5" font-weight="700" fill="#333333">J-DISP-2</text>
@@ -158,7 +158,7 @@
   <!-- the backlight's switch: pin 5 drives Q1's base through R1 on the motherboard, Q1 pulls Lite to GND -->
   <circle cx="270" cy="688" r="6" fill="#1f4fd1"/>
   <text x="258" y="687" text-anchor="end" font-size="13" font-weight="700" fill="#1f4fd1">backlight</text>
-  <text x="258" y="702" text-anchor="end" font-size="11.5" fill="#777" data-pin="Backlight">pin 5</text>
+  <text x="258" y="702" text-anchor="end" font-size="11.5" fill="#777" data-pin="Backlight">pin 37</text>
   <line x1="276" y1="688" x2="424" y2="688" stroke="#1f4fd1" stroke-width="2.5" data-net="BASE" data-ends="J-DISP-3.2"/>
   <rect x="430" y="674" width="90" height="30" rx="5" fill="#f0f0f0" stroke="#6b6b6b" stroke-width="2" data-part="J-DISP-3"/>
   <text x="475" y="687" text-anchor="middle" font-size="10.5" font-weight="700" fill="#333333">J-DISP-3</text>
@@ -472,7 +472,7 @@
   <rect x="300" y="1004" width="70" height="142" rx="8" fill="#f0f0f0" stroke="#6b6b6b" stroke-width="2" data-part="J-TOUCH"/>
   <text x="335" y="1024" text-anchor="middle" font-size="11" font-weight="700" fill="#333333">J-TOUCH</text>
   <text x="258" y="1045" text-anchor="end" font-size="13" font-weight="700" fill="#4d4d4d">SDA</text>
-  <text x="258" y="1060" text-anchor="end" font-size="11.5" fill="#777" data-pin="SDA to the touch controller">pin 25</text>
+  <text x="258" y="1060" text-anchor="end" font-size="11.5" fill="#777" data-pin="SDA to the touch controller">pin 18</text>
   <line x1="276" y1="1046" x2="294" y2="1046" stroke="#808080" stroke-width="5" data-net="SDA"/>
   <line x1="276" y1="1046" x2="294" y2="1046" stroke="#ffffff" stroke-width="2.5" data-net="SDA" data-ends="J-TOUCH.1"/>
   <text x="335" y="1050" text-anchor="middle" font-size="12.5" font-weight="700" fill="#4d4d4d">SDA</text>
@@ -480,7 +480,7 @@
   <line x1="376" y1="1046" x2="404" y2="1046" stroke="#808080" stroke-width="5" data-net="SDA"/>
   <line x1="376" y1="1046" x2="404" y2="1046" stroke="#ffffff" stroke-width="2.5" data-net="SDA" data-ends="J-TOUCH.1 A2.A2"/>
   <text x="258" y="1081" text-anchor="end" font-size="13" font-weight="700" fill="#4d4d4d">SCL</text>
-  <text x="258" y="1096" text-anchor="end" font-size="11.5" fill="#777" data-pin="SCL to the touch controller">pin 24</text>
+  <text x="258" y="1096" text-anchor="end" font-size="11.5" fill="#777" data-pin="SCL to the touch controller">pin 19</text>
   <line x1="276" y1="1082" x2="294" y2="1082" stroke="#808080" stroke-width="5" data-net="SCL"/>
   <line x1="276" y1="1082" x2="294" y2="1082" stroke="#ffffff" stroke-width="2.5" data-net="SCL" data-ends="J-TOUCH.2"/>
   <text x="335" y="1086" text-anchor="middle" font-size="12.5" font-weight="700" fill="#4d4d4d">SCL</text>

@@ -66,7 +66,7 @@ public:
 
     /// Reads the game in /games/<id> into a definition, in place of what it held.
     ///
-    /// game.yml holds format, version, title, players, balls, variables, champions, intro,
+    /// game.yml holds format, version, title, players, balls, needs, variables, champions, intro,
     /// post_game, shots, groups, combos, settings, goal, high_scores, options and card. The
     /// definition holds the machine's shots and groups as well. A shot of game.yml with the name
     /// of one of the machine's overrides the keys it names, and a group of game.yml with the name
@@ -128,6 +128,7 @@ private:
 
     // The entries of game.yml.
     void readGame();
+    void readNeeds(YamlTree::Id at);
     void readVariables(YamlTree::Id at);
     void readChampions(YamlTree::Id at);
     void readPhase(YamlTree::Id at, GameDefinition::Phase& phase);

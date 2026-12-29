@@ -111,6 +111,7 @@
 #include "core/device-monitor.h"
 #include "drivers/ir-sensing.h"
 #include "drivers/magnetic-rotary.h"
+#include "game/game-drain.h"
 #include "game/card-games.h"
 #include "game/free-play.h"
 #include "game/rules/interpreter/game-interpreter.h"
@@ -1440,8 +1441,12 @@ static void testChoice() {
     lv_obj_clean(ScreenAccess::hostLayer(screen));
 }
 
+static bool showsText(lv_obj_t* obj, const char* text);
+
 static void testCardGames() {
-    card.files["/games/x/game.yml"] = "format: 1\ntitle: Star X\nballs: 1\nvariables: {score: 0}\n";
+    card.files["/games/x/game.yml"] =
+        "format: 1\ntitle: Star X\nballs: 1\nneeds: [bells, targets, toggle_switch]\n"
+        "variables: {score: 0}\n";
     card.files["/games/x/modes/base.yml"] =
         "priority: 0\non: {screen_tapped: score += 500, screen_held: ball.end}\n";
     card.files["/games/y/game.yml"] = "title: Y\n";
@@ -1449,9 +1454,26 @@ static void testCardGames() {
     CardFault inserted;
     GameHost host(machine, {nullptr, nullptr, nullptr, nullptr, nullptr, nullptr, &cardGames});
     HostScreens screens(host, screen, files, inserted, config, sounds, touch, backlight);
+    MachineParts parts;
+    parts.add(MachinePart::TARGETS);
+    screens.machineHas(parts);
     host.begin(games, 1, false, false);
     screens.begin();
     passUntil(host, screens, HostScreens::Stage::CHOICE);
+    // The card of a game that needs a part the machine lacks is marked, and its dialog names the
+    // parts. A card without a game opens none.
+    TEST_ASSERT_TRUE(screens.gameCard(1).lacks);
+    TEST_ASSERT_FALSE(screens.gameCard(0).lacks);
+    screens.showNeeds(2);
+    TEST_ASSERT_TRUE(screens.stage() == HostScreens::Stage::CHOICE);
+    screens.showNeeds(1);
+    TEST_ASSERT_TRUE(screens.stage() == HostScreens::Stage::NEEDS);
+    lv_obj_t* layer = ScreenAccess::hostLayer(screen);
+    TEST_ASSERT_TRUE(showsText(layer, "Star X NEEDS"));
+    TEST_ASSERT_TRUE(showsText(layer, "Bells, toggle switch"));
+    TEST_ASSERT_TRUE(showsText(layer, "Targets"));
+    screens.answer(true);
+    TEST_ASSERT_TRUE(screens.stage() == HostScreens::Stage::CHOICE);
     // The card's games follow the firmware's, each with the title its game.yml gives.
     TEST_ASSERT_EQUAL_UINT8(3, screens.gameCount());
     TEST_ASSERT_EQUAL_STRING("Star X", screens.gameCard(1).name);
@@ -2398,6 +2420,8 @@ static void testFaultCauses() {
     TEST_ASSERT_EQUAL_STRING("Sensor far from build values", cause);
     TEST_ASSERT_TRUE(faultCause(Device::BREAK_BEAM, 0, cause));
     TEST_ASSERT_EQUAL_STRING("The beam stays broken", cause);
+    TEST_ASSERT_TRUE(faultCause(Device::LED_CHAINS, Lighting::NO_ROOM, cause));
+    TEST_ASSERT_EQUAL_STRING("Too little memory", cause);
     // Every device with no flag and with each flag alone gets a whole cause.
     for (uint8_t d = 0; d < uint8_t(Device::COUNT); ++d) {
         for (uint8_t bit = 0; bit <= 32; ++bit) {
@@ -2472,6 +2496,33 @@ static void testConfigReport() {
     card.files.erase("/games/x/game.yml");
 }
 
+// A drain whose two places hold the balls the test puts there.
+struct StoreDrain : GameDrain {
+    bool front = false;
+    bool back = false;
+    uint8_t stored() const override { return uint8_t((front ? 1 : 0) + (back ? 1 : 0)); }
+    bool ballAt(Place place) const override { return place == Place::FRONT ? front : back; }
+    bool release() override { return false; }
+    bool releasing() const override { return false; }
+};
+
+// Gets whether the bulb that stands before a label glows.
+static bool bulbGlows(lv_obj_t* obj, const char* text) {
+    lv_obj_t* before = nullptr;
+    for (uint32_t i = 0; i < lv_obj_get_child_count(obj); ++i) {
+        lv_obj_t* child = lv_obj_get_child(obj, int32_t(i));
+        if (before != nullptr && lv_obj_check_type(child, &lv_label_class) &&
+            strcmp(lv_label_get_text(child), text) == 0) {
+            return lv_obj_get_style_shadow_width(before, LV_PART_MAIN) > 0;
+        }
+        if (bulbGlows(child, text)) {
+            return true;
+        }
+        before = child;
+    }
+    return false;
+}
+
 static void testStatus() {
     Game* const games[] = {&gameA};
     CardFault inserted;
@@ -2495,6 +2546,23 @@ static void testStatus() {
     logWarning("host", "a warning of the status test");
     screens.openStatus();
     TEST_ASSERT_TRUE(screens.stage() == HostScreens::Stage::STATUS);
+    // The store's bulbs follow the balls while the page shows.
+    StoreDrain store;
+    machine.drain = &store;
+    lv_obj_t* layer = ScreenAccess::hostLayer(screen);
+    screens.update();
+    TEST_ASSERT_TRUE(showsText(layer, "Front ball"));
+    TEST_ASSERT_FALSE(bulbGlows(layer, "Front ball"));
+    store.front = true;
+    screens.update();
+    TEST_ASSERT_TRUE(bulbGlows(layer, "Front ball"));
+    TEST_ASSERT_FALSE(bulbGlows(layer, "Back ball"));
+    store.front = false;
+    store.back = true;
+    screens.update();
+    TEST_ASSERT_FALSE(bulbGlows(layer, "Front ball"));
+    TEST_ASSERT_TRUE(bulbGlows(layer, "Back ball"));
+    machine.drain = nullptr;
     // A device that works opens nothing, a failed one its dialog over the warning lights.
     screens.openTile(SEPARATOR);
     TEST_ASSERT_TRUE(screens.stage() == HostScreens::Stage::STATUS);

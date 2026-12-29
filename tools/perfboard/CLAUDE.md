@@ -28,15 +28,15 @@ The checker reports each as an error.
 | Rule | |
 |---|---|
 | H1 | The grid is 2.54 mm and every hole is plated through, so top and bottom of a hole are one piece of copper |
-| H3 | Edge pads sit along both short ends, one per hole row, the two outer rows without; each pad stands alone |
-| H4 | A board may be cut, with one straight cut |
+| H3 | Edge pads sit along both short ends, one per hole row, the two outer rows without; each pad stands alone. An offcut keeps the pads that `EDGE_PADS` in `inventory.py` gives it |
+| H4 | A board may be cut, with one straight cut. A second cut along the board or a notch is sawn only where the place it is built into asks for it or where the board would stay empty |
 | H5 | A hole carries one net, and one lead or one wire end |
 | H6 | Tin joins two neighboring holes only, never diagonally |
 | H7 | A bare wire runs straight along a row or column and joins every hole it passes. It runs under no part on its side of the board |
 | H8 | Two bare runs never cross, on either side. A crossing takes a part's body or an insulated wire |
 | H9 | An insulated wire joins two points, has no branch, is at least 10 mm long, and runs over no part, over no lead's solder joint and over no other wire's end. Each end goes through a hole that holds no lead and that no bare run crosses, tinned to the copper it joins, since a wire end cannot be soldered onto a run. The tin leads away from the wire or sideways, never under the wire's way, since the iron melts the insulation there. The checker misses this case, so every wire end is checked by hand after a layout change. A wire marked `short=True` may be shorter where a straight route is worth the risk to its insulation; the check lists it as a note |
 | H10 | A link is bare wire through two holes; every hole it spans is free or on the link's net |
-| H13 | Parts sit on the top unless a sensor has to face another way |
+| H13 | Parts sit on the top unless a sensor has to face another way. A 90° header may sit on the bottom of a board whose sensors face up, so it stays clear of the side they look at |
 | H14 | No lead sits under another part's body; bodies do not overlap |
 | H16 | A part's leads span what its inventory entry allows: a lying resistor 4 to 6 holes in a row or a column, standing 1 to 2. A lying resistor at an angle keeps its leads at least its body length and 1.6 mm apart and at most 6 holes; radial parts 1 to 2; headers and TO-220 in neighboring holes; a screw terminal every second hole |
 | H17 | Sizes and pinouts come from the inventory |
@@ -47,6 +47,7 @@ The checker reports each as an error.
 | S13 | A screw terminal sits in the outermost holes, its pin row parallel to the edge, the wire openings facing off the board |
 | H20 | Every XH header has pin 1 on the same side of its latch: seen from above with the latch at the bottom, pin 1 is on the left. One cable then fits every header of a kind the same way round. An XH header that carries GND carries it on pin 1. A screw terminal seen from above with its wire openings at the bottom has pin 1 on the right, so a supply's GND is on the left at every connector. Every housing numbers its pins in order along its row, the pieces of a header one by one. A connector of a board built before this order held names why in `reversed`, and the check lists it as a note |
 | H21 | No connector sits under a daughter board, since its plug goes in from above |
+| H22 | A side-looking sensor's lens faces the way its leads allow. The inventory's `left` names the lead on the left, seen facing the lens with the leads down |
 
 ## House style
 
@@ -55,14 +56,14 @@ The checker reports each as a note where the layout leaves it.
 | Rule | |
 |---|---|
 | S1 | One free hole between holes of different nets, except between the pins of one part |
-| S2 | Parts lie along the grid. Only a lying axial part, such as a resistor, may run at an angle, within the span H16 gives it |
+| S2 | Parts lie along the grid. Only a lying axial part, such as a resistor, may run at an angle, within the span H16 gives it. A QRE1113 is turned where the ball's way asks for it. One lead then reaches a hole farther than its neighbor, and the drawing shows the angle its four holes give |
 | S3 | A resistor lies with its leads 4 holes apart; standing only where room or a distance limit asks for it |
 | S4 | A ceramic sits on neighboring holes, its legs bent out only where S1 gains by it |
 | S5 | Parts of one kind face one way: diode bands, electrolytic plus, MOSFET tabs |
 | S6 | Repeated channels are built alike, shifted or mirrored |
 | S7 | The signal runs from the input side to the load side |
 | S8 | Insulated wire is first choice where it is clearer, in the net's color of `docs/connectors.md`; bare wire for straight runs on the bottom; tin for one step. An insulated wire bends where its way turns and runs to its end, rather than handing over to bare copper on the way. It starts on the side it leaves toward, never running back over the lead it serves. Wires that run the same way lie in parallel rows and do not cross |
-| S9 | All copper runs on the bottom, insulated wires included, so the board never switches sides; the top carries only a link where the bottom has no room |
+| S9 | All copper runs on the bottom, insulated wires included, so the board never switches sides; the top carries only a link where the bottom has no room. A board whose sensors are soldered from below has its copper on the top, straight on the sensors' joints. Only a header there takes a step of tin on the bottom, from each pin to the hole its wire comes through |
 | S10 | GND and the supply run as rails along an edge, on free edge pads where there are some |
 | S11 | Coil and motor current runs on short paths apart from the signals |
 | S12 | A connector sits at the edge where it can; a straight Dupont header may sit inside when the edge costs a much harder layout. Every cable leaves away from the board. The outputs of one connector stay together at one end |
@@ -114,6 +115,10 @@ LAYOUT = L
 `netlist` names the subsystem's model and the board it declares, as [`tools/CLAUDE.md`](../CLAUDE.md#boards) describes. Its nets stand in for `L.net`, and a resistor or a capacitor takes its value and its `fig` from there. The check reports a part placed here and missing there or the other way round, another inventory part, another value, and a net the layout declares itself. A layout of a board no model declares yet names its nets with `L.net`. A pin is named `REF.PIN`: `1` and `2` for a resistor or a ceramic, `K`/`A` for a diode, `+`/`-` for an electrolytic, `G`/`D`/`S` for a TO-220, `E`/`B`/`C` for a TO-92, the pin number for an IC, a header, a terminal, a module and the pads. A TO-220's metal tab sits to the left of the way from pin 1 to pin 3 on the drawing, since pin 1 is on the left of its printed face, so its `tab` is +1 and the check fails -1, the mirror image. A TO-92's flat face looks to the right of that way, since pin 1 is on the left of the flat face, so its `flat` is -1. A value label that states a figure of a subsystem's model carries that figure's key in `fig`, so figcheck reads the drawing. A part's value comes with its key from the netlist. A net label such as a rail's "5 V" is declared with `L.figure(text, key)`, and every text of the drawing that holds it carries the key.
 
 An adapter placed with `carries=True` holds the chip the netlist declares under the same designator. The adapter's pin n is the chip's pin n, so its pins take the chip's names from the netlist, and the check compares the chip's entry with the netlist's. An inventory entry with `same_part` is the part it names built another way, such as a module with its header soldered to the other face, and stands in a layout for that part of the netlist. `L.offboard(ref, how)` names a part of the netlist that sits off the board, such as a module on a cable. The check then expects it unplaced, and the notes under the drawing list it with `how`. A part soldered onto a module names its inventory key and the two grid points it spans, as in `L.offboard("D2", how, key="diode_do41", at=["J14", "K15"])`, and the drawing shows it there over the module. `L.unfitted(ref, joins, why)` names an optional part of the netlist the build leaves out: the nets on its two `joins` pins become one net that the copper makes in its place, the nets on its other pins go with it, and the notes under the drawing list it as not fitted. A part the build lacks is unfitted in the layout alone: the design, the model, the schematic, the part list and the drawings keep it as optional.
+
+`Layout(..., rows=16)` saws a board to its first rows. `notch=("H1", "P1")` saws a rectangle out of an edge, given by the holes at two of its corners, and its holes and edge pads are gone. A list of such pairs saws several. `turned=True` draws a board by half a turn, with column 1 on the right and row A at the bottom, where it is built in that way round.
+
+`Layout(..., upright=True)` draws a board that is built in standing, its last column at the top. Both sides turn a quarter turn and stand beside each other, every label kept level.
 
 A layout file names its holes by row letter down the short side and column number along the long side, whatever the board prints. A board that prints otherwise has its printed labels in `LABELS` in [`inventory.py`](inventory.py), and its drawing writes those labels at the edges.
 

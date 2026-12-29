@@ -28,6 +28,13 @@ struct GameFile {
     const char* text = "";   // "" for a file that holds no text, such as a picture
 };
 
+/// The numbers of the machine's bells and stand-up targets, which bell_hit and target_hit carry
+/// from 1, as the machine config's hit targets name them.
+struct HitNumbers {
+    uint8_t bells = 2;     // game-files.md: the two bells
+    uint8_t targets = 2;   // game-files.md: the left and the right target
+};
+
 class RuleAnalysis {
 public:
     /// The most events a game's rules know, its pinball events included.
@@ -60,6 +67,12 @@ public:
     ///                  changes nothing the game runs on.
     uint16_t analyse(GameInterpreter& game, const GameFile* files, size_t fileCount,
                      FileReport& warnings);
+
+    /// Sets the numbers bell_hit and target_hit take in the analyses that follow.
+    ///
+    /// @param numbers  The highest number of each. 0 means the machine has none of the part, so
+    ///                 every event of it never comes. Before the first call the stock machine's.
+    void hitNumbers(const HitNumbers& numbers) { hits = numbers; }
 
     /// Writes the name of an event of a checked game, as its files name it, such as
     /// "timer.save.done" or "ramp_passed".
@@ -318,6 +331,7 @@ private:
         bits[i / 8] = uint8_t(bits[i / 8] & ~(1U << (i % 8)));
     }
 
+    HitNumbers hits;
     GameInterpreter* game = nullptr;
     const GameDefinition* d = nullptr;
     const GameFile* files = nullptr;

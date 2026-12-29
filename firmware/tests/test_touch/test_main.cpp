@@ -1,5 +1,5 @@
 // Tests on the computer whether the touch driver turns the touch controller's reads into the
-// picture's positions and the touch events. A fake I²C bus stands in for the bus on Wire2, and a
+// picture's positions and the touch events. A fake I²C bus stands in for the bus on Wire, and a
 // test ends each read with the five bytes it wants. A fake IntervalTimer stands in for the driver
 // tick's, and the tests step it one tick at a time.
 //

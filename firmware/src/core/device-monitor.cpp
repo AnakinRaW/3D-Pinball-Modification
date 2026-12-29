@@ -46,6 +46,10 @@ bool DeviceMonitor::watches(Device device) const {
     return false;
 }
 
+FLASHMEM void DeviceMonitor::leaveOut(Device device) {
+    left = uint16_t(left | (1u << unsigned(device)));
+}
+
 FLASHMEM bool DeviceMonitor::watch(Device device, const FaultSource& source) {
     if (count == SLOTS) {
         logWarning("monitor", "all %u slots taken", SLOTS);

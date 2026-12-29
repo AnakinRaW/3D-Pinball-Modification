@@ -256,6 +256,9 @@ describe("the names the text editor completes", () => {
     expect(n.lamps).toEqual(expect.arrayContaining(["arrow_center", "perimeter", "lanes"]));
     const events = eventsOf(n);
     expect(events).toEqual(expect.arrayContaining(["ramp_passed:3", "play.started", "mode.comet.completed", "mode.missions.started", "counter.hits.done", "shot.scoop.collected", "comet_lit"]));
+    // the machine config's hit targets add the test target, target_hit:3
+    expect(events).toEqual(expect.arrayContaining(["bell_hit:2", "target_hit:3"]));
+    expect(events).not.toContain("target_hit:4");
   });
 
   it("offers goal.reached only to a game whose top or one of whose choices names a goal", () => {

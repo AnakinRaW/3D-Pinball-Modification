@@ -98,6 +98,7 @@ bool CardGame::check(Machine& machine) {
     sound = read && e.check(machine, mistakes);
     settings = sound ? e.settingCount() : 0;
     options = sound ? e.optionCount() : 0;
+    needed = sound ? e.needs() : MachineParts{};
     if (!sound) {
         logWarning("game", "%s: %u mistakes, the first %s:%u:%u: %s", gameId,
                    unsigned(mistakes.count), first.file, unsigned(first.line),

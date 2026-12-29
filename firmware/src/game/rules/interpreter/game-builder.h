@@ -240,6 +240,9 @@ public:
     /// @param pauseOnDrain  Stops the player's clock from a drain until the next launch.
     GameBuilder& goal(const char* reach, uint32_t withinMs = 0, bool pauseOnDrain = false);
 
+    /// Names a part of the machine the game cannot do without.
+    GameBuilder& needs(MachinePart part);
+
     /// Sets the list of high scores the game keeps, GameDefinition::Scores::SCORE unless set.
     GameBuilder& highScores(GameDefinition::Scores kind);
 

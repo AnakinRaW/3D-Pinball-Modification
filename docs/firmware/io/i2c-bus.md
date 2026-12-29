@@ -2,7 +2,7 @@
 
 The I²C bus lets several drivers share one of the Teensy's I²C ports. Each of these drivers hands its transfers to the bus and is called back when a transfer has ended. None of them waits for the bus.
 
-Two buses run in this build. `wireBus` runs `Wire` for the [rotary sensor's driver](../drivers/magnetic-rotary.md) and the [port expander](port-expander.md). `wire2Bus` runs `Wire2` for the [touch driver](../drivers/touch.md).
+Two buses run in this build. `wireBus` runs `Wire` for the [touch driver](../drivers/touch.md). `wire2Bus` runs `Wire2` for the [rotary sensor's driver](../drivers/magnetic-rotary.md) and the [port expander](port-expander.md).
 
 ## Transfers
 

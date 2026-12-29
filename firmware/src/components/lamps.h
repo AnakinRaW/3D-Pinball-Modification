@@ -5,13 +5,16 @@
 //
 // The config names each group's chain and its LEDs: the two perimeters, the ceiling, and the
 // playfield's lower, middle and upper section. Every playfield lamp has a name and takes one LED
-// of its section or several, and an LED no lamp takes stays dark. The config's named groups list
-// playfield lamps in the order an effect runs along them, and a mode reaches a group or a lamp by
-// its name. A strip's lamps are the LEDs outside its hidden stretches, every one on the ceiling
-// and on the perimeters as the driver's profile steps them. A run on a perimeter moves by height,
-// which the config gives for a few of its LEDs, so the same run on both perimeters stays level.
-// It keeps its pace behind hidden LEDs. A run on a path jumps over a hidden stretch without a
-// pause. The colors and the effects stand in lamp-effects.h.
+// of its section or several, and an LED no lamp takes stays dark. A lamp of several LEDs gives
+// each of them an even share of its color, so it shines as bright as a lamp of one LED, unless the
+// config gives it a larger share. With the smaller adapter a lamp of three LEDs or more lights
+// every second of them, or the ones the config names, and the lit ones share its color. The
+// config's named groups list playfield lamps in the order an effect runs along them, and a mode
+// reaches a group or a lamp by its name. A strip's lamps are the LEDs outside its hidden stretches,
+// every one on the ceiling and on the perimeters as the driver's profile steps them. A run on a
+// perimeter moves by height, which the config gives for a few of its LEDs, so the same run on both
+// perimeters stays level. It keeps its pace behind hidden LEDs. A run on a path jumps over a hidden
+// stretch without a pause. The colors and the effects stand in lamp-effects.h.
 //
 // Design: docs/firmware/components/lamps.md.
 #pragma once
@@ -20,6 +23,7 @@
 #include <type_traits>
 #include "core/clock.h"
 #include "logging/debug-log.h"
+#include "components/ambient-budget.h"
 #include "components/lamp-effects.h"
 #include "game/layer.h"
 #include "drivers/lighting.h"
@@ -273,8 +277,9 @@ struct LampGroups {
     LampRange playfield;
 };
 
-/// The machine's lamps, each lamp and each strip with up to five effects at once
-class Lamps {
+/// The machine's lamps, each lamp and each strip with up to five effects at once. It reports the
+/// faults of the lights as a whole, the lighting driver's and a lack of room for the lamps.
+class Lamps : public FaultSource {
 public:
     /// The lighting model's t_frame, lamps.md, Frames
     static constexpr uint32_t FRAME_US = 10000;
@@ -307,10 +312,22 @@ public:
     };
     /// A playfield lamp of the config's lamps.<section>.lamps, read until begin()
     struct LampSettings {
+        /// A share that gives each of the lamp's LEDs 1 / ledCount of its color
+        static constexpr float EVEN_SHARE = -1;
+
         const char* name = nullptr;
         Group section = Group::PLAYFIELD_LOWER;
         const uint16_t* leds = nullptr;   // its LEDs on the section's chain
         uint16_t ledCount = 0;            // how many LEDs leds holds
+        /// The share of the lamp's color that each of its LEDs shows, from 0 to 1, as the config's
+        /// lamps.led_shares gives it. A share below 0 or none at all is EVEN_SHARE, and one above
+        /// 1 counts as 1.
+        float share = EVEN_SHARE;
+        /// The LEDs of the lamp that light with the 3 A adapter, as the config's lamps.leds_3a
+        /// gives them. Where none of them is an LED of the lamp, a lamp of three LEDs or more
+        /// lights every second one from its first, and a smaller one lights all.
+        const uint16_t* leds3a = nullptr;
+        uint16_t led3aCount = 0;   // how many LEDs leds3a holds
     };
     /// A named group of the config's lamps.groups: the names of its lamps in the order an effect
     /// runs along them, read until begin()
@@ -329,6 +346,21 @@ public:
 
         GroupSettings& of(Group g) { return groups[uint8_t(g)]; }
     };
+
+    /// What a machine config names, which sizes the room begin() takes
+    struct RoomCounts {
+        uint16_t left;         // the left perimeter's LEDs
+        uint16_t right;        // the right perimeter's LEDs
+        uint16_t ceiling;      // the ceiling's LEDs
+        uint16_t lamps;        // the playfield's lamps
+        uint16_t lampLeds;     // the LEDs of all lamps
+        uint16_t nameBytes;    // the names of the lamps and the named groups, each with its end
+        uint16_t groups;       // the named groups
+        uint16_t groupLamps;   // the names in all named groups
+    };
+
+    /// Gets what begin() takes from the heap for a config that names @p counts.
+    static constexpr size_t roomBytes(const RoomCounts& counts);
 
     /// Writes the LEDs of each chain that the groups take into @p leds, for the lighting driver's
     /// configure().
@@ -358,9 +390,14 @@ public:
     /// group's, and a name in it that names no lamp is left out of it. Each kind of mistake writes
     /// one line to the log, with how many it concerns and the first of them.
     ///
-    /// @return  False when the heap has no room.
+    /// @return  False when the heap has no room. Every group then holds no lamps, and no effect
+    ///          shows.
     /// @note    The main task calls it once, after the driver's begin().
     bool begin();
+
+    /// Gets the lights as failed once the driver's begin() or begin() has returned false, with the
+    /// driver's error codes.
+    Fault failed() const override;
 
     /// Gets the groups to which the effects of a layer go.
     ///
@@ -408,10 +445,12 @@ public:
     /// @note  The host calls it between two games.
     void clear();
 
-    /// Sets how bright the playfield lights and the ambient lights are, each from 0 to 1 of the
-    /// most the driver's profile allows.
+    /// Sets how bright the playfield lights and the ambient lights are at most, each from 0 to 1
+    /// of an LED's full brightness.
     ///
-    /// A value outside counts as the nearer end.
+    /// The playfield lights reach it in every frame. The ambient lights stay below it where the
+    /// adapter's current leaves less, as ambientLimit() gives it. A value outside counts as the
+    /// nearer end.
     ///
     /// @param playfield  How bright the playfield lights are.
     /// @param ambient    How bright the ambient lights are.
@@ -422,6 +461,13 @@ public:
 
     /// Gets how bright the ambient lights are, from 0 to 1, as brightness() set it.
     float ambientBrightness() const { return ambientShare; }
+
+    /// Gets the most brightness of 0 to 255 the last frame allowed the ambient lights.
+    ///
+    /// Every frame works it out anew from what the playfield draws and from the colors the ambient
+    /// lights show. A color that draws less than white leaves more. Where they show several colors,
+    /// the one held lowest counts.
+    uint8_t ambientLimit() const { return ambientLeft; }
 
     /// Works out every effect and hands the driver a frame once a frame period has passed since
     /// the last one.
@@ -470,12 +516,15 @@ private:
     };
     using Effects = PriorityList<Entry, MAX_EFFECTS>;
 
-    /// The LEDs a playfield lamp lights: its chain, and where its LEDs start in lampLeds and how
-    /// many follow
+    /// The LEDs of a playfield lamp: its chain, where its LEDs start in lampLeds and how many
+    /// follow, how many of them light with the 3 A adapter, and the share of the lamp's color each
+    /// lit one shows, EVEN_SHARE for the share their count gives
     struct Span {
         uint8_t chain;
         uint16_t first;
         uint16_t leds;
+        uint16_t leds3a;
+        float share;
     };
 
     /// A named group: its name, and where its lamps start in members and how many follow
@@ -490,6 +539,8 @@ private:
     bool placeLamps();
     bool placeGroups();
     uint16_t findLamp(const char* name, uint16_t lamps) const;
+    bool place();
+    void release();
 
     /// Where a strip's lamp lies: its LED in the ambient frame, and its position along the strip
     struct Place {
@@ -533,13 +584,14 @@ private:
     void expire(uint32_t ms);
     void paintPlayfield(uint32_t ms);
     void paintStrips(uint32_t ms);
-    void write();
+    void write(uint32_t ms);
 
     static CRGB paint(const Paint& p, CRGB below, uint8_t value, uint8_t place, uint32_t elapsedMs);
     static CRGB mix(const Entry& e, uint32_t ms, const Spot& at, CRGB below);
 
     Lighting& lighting;
     Settings settings;
+    bool roomless = false;   // the last begin() found no room on the heap
     uint8_t groupChain[GROUPS] = {NO_CHAIN, NO_CHAIN, NO_CHAIN, NO_CHAIN, NO_CHAIN, NO_CHAIN};
     uint16_t groupLeds[GROUPS] = {};   // the driver's LEDs on each group's chain at begin()
     /// From the heap in begin(): each strip group's LEDs outside its gaps, in the chain's order
@@ -555,6 +607,7 @@ private:
     CRGB* playfieldFrame = nullptr;
     Span* spans = nullptr;              // the LEDs of each playfield lamp
     uint16_t* lampLeds = nullptr;       // the LEDs of every lamp on its chain, lamp after lamp
+    bool* lit3a = nullptr;              // by lampLeds' places: which light with the 3 A adapter
     const char** lampNames = nullptr;   // each playfield lamp's name in nameText
     char* nameText = nullptr;           // the names of the lamps and the named groups
     char* nameEnd = nullptr;            // where the named groups' names start in nameText
@@ -569,7 +622,18 @@ private:
     uint32_t shownUs = 0;   // the update() of the last frame
     float playfieldShare = 1;
     float ambientShare = 1;
+    ambient::PlayfieldReserve reserve;
+    uint8_t ambientLeft = ambient::FULL;
 };
+
+constexpr size_t Lamps::roomBytes(const RoomCounts& counts) {
+    const size_t sides = size_t(counts.left) + counts.right;
+    const size_t ambient = sides + counts.ceiling;
+    return ambient * (sizeof(uint16_t) + sizeof(CRGB)) + sides * sizeof(uint32_t) +
+           counts.lamps * (sizeof(Effects) + sizeof(CRGB) + sizeof(Span) + sizeof(const char*)) +
+           counts.lampLeds * (sizeof(uint16_t) + sizeof(bool)) + counts.nameBytes +
+           counts.groups * sizeof(NamedGroup) + (counts.groupLamps + size_t(1)) * sizeof(uint16_t);
+}
 
 template <typename E>
 Lamps::Entry* Lamps::start(Effects& effects, uint8_t key, uint8_t priority, Paint from, Paint to,

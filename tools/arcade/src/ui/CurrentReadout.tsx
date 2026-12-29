@@ -49,10 +49,11 @@ export interface ReadoutProps {
   capBrightness: number;
   nowMs: number;
   clockRuns?: boolean; // whether the frames' clock runs
+  coilsHeld?: boolean; // the most coils that pull at once pull all the time
   figures?: Figures;
 }
 
-export function CurrentReadout({ hw, adapter, chains, capBrightness, nowMs: frameMs, clockRuns = true, figures = FIGURES }: ReadoutProps) {
+export function CurrentReadout({ hw, adapter, chains, capBrightness, nowMs: frameMs, clockRuns = true, coilsHeld = false, figures = FIGURES }: ReadoutProps) {
   const f = figures;
   const all = useMemo(() => coilsOf(hw, f), [hw, f]);
   const [pulls, setPulls] = useState<Pulls>(new Map());
@@ -70,7 +71,9 @@ export function CurrentReadout({ hw, adapter, chains, capBrightness, nowMs: fram
     return () => clearTimeout(timer);
   }, [clockRuns, nextMs, nowMs]);
 
-  const active = pulling(all, pulls, nowMs);
+  const most = mostAtOnce(all, f);
+  const pulled = pulling(all, pulls, nowMs);
+  const active = coilsHeld ? all.filter((c) => pulled.includes(c) || most.includes(c)) : pulled;
   const servo = servoEnds > nowMs;
   const led = ledDraw(chains, capBrightness, f);
   const d = draw(led, active, servo, adapter, f);
@@ -78,7 +81,6 @@ export function CurrentReadout({ hw, adapter, chains, capBrightness, nowMs: fram
   const share = Math.min(d.total / d.supply, 1.5);
   const pullAll = (list: Coil[]) => setPulls(list.reduce((p, c) => fire(p, c, nowMs), pulls));
   const release = (c: Coil) => setPulls(new Map([...pulls].filter(([channel]) => channel !== c.channel)));
-  const most = mostAtOnce(all, f);
 
   return (
     <section class={`current ${d.over > 0 ? "over" : ""}`} data-testid="current">

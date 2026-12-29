@@ -1380,6 +1380,50 @@ void testGames() {
     TEST_ASSERT_NULL(v.built().object("status"));
 }
 
+// games lacking: the card of a game that needs a part the machine lacks shows a warning triangle
+// beside its best. A tap on it reports the game, a drag from it turns the ring, a neighbor's
+// triangle turns the ring as the card does, and the game still starts.
+void testGamesLacking() {
+    Rig rig;
+    GamesView v;
+    GamesView::Game games[] = {gameCard("CLASSIC", 1352330), gameCard("SPACE RUN", 845200)};
+    v.build(rig.parent, games, 1, 0, false, false, pressed, nullptr);
+    run();
+    TEST_ASSERT_NULL(find(v.root(), LV_SYMBOL_WARNING));
+    games[0].lacks = true;
+    v.build(rig.parent, games, 1, 0, false, false, pressed, nullptr);
+    run();
+    TEST_ASSERT_NOT_NULL(find(v.root(), "1,352,330"));
+    lv_obj_t* triangle = v.builtCards().object("lacks");
+    TEST_ASSERT_NOT_NULL(triangle);
+    lv_area_t a;
+    lv_obj_get_coords(triangle, &a);
+    TEST_ASSERT_TRUE(lv_area_get_width(&a) >= 44 && lv_area_get_height(&a) >= 44);
+    presses = 0;
+    tap(triangle);
+    TEST_ASSERT_EQUAL_UINT32(1, presses);
+    TEST_ASSERT_EQUAL_INT32(GamesView::NEEDS, last.action);
+    TEST_ASSERT_EQUAL_INT32(0, last.value);
+    tapText(v.root(), "PLAY");
+    TEST_ASSERT_EQUAL_INT32(GamesView::PLAY, last.action);
+
+    v.build(rig.parent, games, 2, 0, false, false, pressed, nullptr);
+    run();
+    presses = 0;
+    pointer = {true, a.x1 + 15, a.y1 + 15};
+    lv_indev_read(indev);
+    for (int32_t moved = 0; moved < GamesView::SNAP_PX + 20; moved += 8) {
+        pointer.x = a.x1 + 15 + moved;
+        lv_indev_read(indev);
+    }
+    pointer.down = false;
+    lv_indev_read(indev);
+    run(GamesView::SLIDE_MS + REFRESH_MS);
+    TEST_ASSERT_EQUAL_UINT32(1, presses);
+    TEST_ASSERT_EQUAL_INT32(GamesView::SHOWN, last.action);
+    TEST_ASSERT_EQUAL_UINT8(1, v.shown());
+}
+
 // games preview: a card that can start asks for its preview once it has stood PREVIEW_MS in the
 // middle, once each time it comes there, its cover has the preview's size, a dragged or turning
 // ring has no cover to play in, and a finger that takes the ring before the wait ends keeps the
@@ -1899,6 +1943,18 @@ void testWarningLights() {
     // The tiles come from warning-lights-view.yml, and its tile gives the objects of the last.
     TEST_ASSERT_EQUAL_PTR(failed, v.built().object("tile"));
     TEST_ASSERT_NOT_NULL(v.built().object("warnings"));
+    // The store's bulbs light for the balls that lie in it.
+    const auto glow = [&](const char* name) {
+        return lv_obj_get_style_shadow_width(v.built().object(name), LV_PART_MAIN);
+    };
+    TEST_ASSERT_EQUAL_INT32(0, glow("front_ball"));
+    TEST_ASSERT_EQUAL_INT32(0, glow("back_ball"));
+    v.showStore(true, false);
+    TEST_ASSERT_TRUE(glow("front_ball") > 0);
+    TEST_ASSERT_EQUAL_INT32(0, glow("back_ball"));
+    v.showStore(false, true);
+    TEST_ASSERT_EQUAL_INT32(0, glow("front_ball"));
+    TEST_ASSERT_TRUE(glow("back_ball") > 0);
     // Without warnings the header holds no button for them.
     v.build(rig.parent, tiles, 4, 0, pressed, nullptr);
     run();
@@ -2764,6 +2820,7 @@ int main() {
     RUN_TEST(testGameOver);
     RUN_TEST(testGameOverTimes);
     RUN_TEST(testGames);
+    RUN_TEST(testGamesLacking);
     RUN_TEST(testGamesSetup);
     RUN_TEST(testSetup);
     RUN_TEST(testScoreLists);

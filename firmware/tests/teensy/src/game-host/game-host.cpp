@@ -31,9 +31,9 @@
 //   fault-list   a rotary sensor unplugged during a game lights its tile in the menu's warning
 //                lights red, and green once it is back, while the game runs on (asks at the bench)
 //
-// Wiring: the Adafruit 2090 on its 8-bit bus and its touch controller on Wire2, as
+// Wiring: the Adafruit 2090 on its 8-bit bus and its touch controller on Wire, as
 // pin-assignment.md gives them, and the card with the boot film at its root. fault-list needs the
-// rotary sensor on Wire. card-lights first
+// rotary sensor on Wire2. card-lights first
 // sends black to every LED a chain can hold, then lights LEDs 0 to 2 of chain A dimly in red, green
 // and blue a second apart, then all three dark. No other LED lights. The tests write their
 // pictures, their music and their film to /games/tests/ and their config to /tests/game-host/.

@@ -23,6 +23,8 @@ export interface TeensyPort {
   link: CardLink;
   // Writes one line to the program, with its line break.
   send(text: string): Promise<void>;
+  // Writes a line with the bytes behind it, which onLine does not see, such as a frame of colors.
+  sendBytes(bytes: Uint8Array): Promise<void>;
   close(): Promise<void>;
   // settles once the port is closed or the Teensy went away
   closed: Promise<void>;
@@ -83,7 +85,7 @@ export async function openPort(port: SerialPortLike, onLine: (line: PortLine) =>
     await writer.write(encoder.encode(`${text}\n`));
     onLine({ t: Date.now(), dir: "out", text });
   };
-  const opened: TeensyPort = { link: new CardLink(channel), send, close, closed, onHelloReady: null };
+  const opened: TeensyPort = { link: new CardLink(channel), send, sendBytes: (bytes) => writer.write(bytes), close, closed, onHelloReady: null };
   return opened;
 }
 

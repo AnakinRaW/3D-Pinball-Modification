@@ -1,12 +1,13 @@
 """--write: every figure the model computes into the line and the drawing that state it."""
 from __future__ import annotations
 
+import re
 from collections import defaultdict
 
 from .checks import DATA_FIG_RE, element_figures, print_as
 from .document import Token, norm_map
 from .model import Model
-from .repo import rel
+from .repo import ROOT, rel
 from .report import Report
 
 
@@ -113,3 +114,27 @@ def pass_write(model: Model, tokens: list[Token], rep: Report) -> int:
         rep.note(f"{shifted} of {total} figures grew past the blanks in front of them, "
                  f"so their column moved")
     return total
+
+
+def write_code(model: Model, rep: Report) -> int:
+    """Write each figure a source file takes from the model into the constant that holds it."""
+    written = 0
+    for key, file, name, unit, write in model.coded:
+        path = ROOT / file
+        if not write or key not in model.figs or not path.is_file():
+            continue
+        value = model.figs[key].value
+        want = value.raw if unit == "" else value.to(unit)
+        # as bytes, so the file keeps its line ends
+        body = path.read_bytes().decode("utf-8")
+        found = list(re.finditer(rf"\b{name}\s*=\s*(\d+)(?=;)", body))
+        if len(found) != 1 or abs(want - round(want)) > 1e-9:
+            rep.error(f"{file} takes {key} as {name}, and holds no single whole number there")
+            continue
+        m = found[0]
+        if int(m.group(1)) == round(want):
+            continue
+        path.write_bytes((body[:m.start(1)] + str(round(want)) + body[m.end(1):]).encode("utf-8"))
+        rep.note(f"wrote       {path.name} {m.group(1)} -> {round(want)} ({key}, {name})")
+        written += 1
+    return written

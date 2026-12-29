@@ -31,7 +31,7 @@
 // at the bench, so no LED lights. The bench tests run on either of two benches, which build asks
 // for. The converter bench has one converter on the bus with CS-A, a sensor on its input CH0 and
 // the LED switch on CLOCK, as docs/pin-assignment.md gives the pins, all supplied from the
-// Teensy's 3V3 pin. The small bench has the sensor's output on the pin of CS-A with 4.7 kOhm to
+// Teensy's 3V3 pin. The small bench has the sensor's output on pin 15 with 4.7 kOhm to
 // GND, and its emitter through 220 Ohm, or 100 Ohm for a stock sensor board, on the LED switch.
 // Its sensor takes its supply from the Teensy's 3V3 pin alone, since a sensor on another rail
 // drives the pin while the Teensy is off. The sensor's emitter pulses in infrared while a test
@@ -49,6 +49,7 @@
 #pragma GCC diagnostic push
 #include <FastLED.h>
 #pragma GCC diagnostic pop
+#include "core/pins.h"
 #include "components/file-system.h"
 #include "components/screen.h"
 #include "components/video-player.h"
@@ -66,7 +67,6 @@
 #include "test-harness.h"
 #include "test-media.h"
 
-constexpr uint8_t CLOCK_PIN = 14;   // pin-assignment.md: CLOCK
 constexpr uint8_t CHANNEL =
     0;   // the bench's one sensor, on input CH0 of the converter CS-A selects
 constexpr uint32_t US_PER_MS = 1000;
@@ -127,6 +127,7 @@ struct BuiltValues {
 };
 static BuiltValues built;
 
+// TODO(IR board): delete with IrReader::TEENSY_ADC.
 // The small bench reads through the Teensy's ADC. A driver keeps the phases it was made with, so
 // that bench needs phases and drivers of its own kind here.
 static IrPhases smallPhases(IrReader::TEENSY_ADC);
@@ -217,7 +218,7 @@ static bool runPhases(IrPhases& phases, uint8_t n, uint32_t earlierUs = 0) {
             test::fail(seen, wanted);
             return false;
         }
-        if (digitalReadFast(CLOCK_PIN) != LOW) {
+        if (digitalReadFast(pins::IR_CLOCK) != LOW) {
             test::fail("the CLOCK pin lights the emitters with the phases stopped", "low");
             return false;
         }
@@ -244,7 +245,7 @@ static void testSmallClock() {
         test::fail("begin() false", "true");
         return;
     }
-    if (digitalReadFast(CLOCK_PIN) != LOW) {
+    if (digitalReadFast(pins::IR_CLOCK) != LOW) {
         smallPhases.end();
         test::fail("the CLOCK pin high after begin()", "low");
         return;
@@ -269,7 +270,7 @@ static void testSmallClock() {
     if (!good) {
         return;
     }
-    if (digitalReadFast(CLOCK_PIN) != LOW) {
+    if (digitalReadFast(pins::IR_CLOCK) != LOW) {
         test::fail("the CLOCK pin high after end()", "low");
         return;
     }
@@ -311,7 +312,7 @@ static void testRefusals() {
         test::fail(seen, "begun, refused, started and not started twice");
         return;
     }
-    if (digitalReadFast(CLOCK_PIN) != LOW) {
+    if (digitalReadFast(pins::IR_CLOCK) != LOW) {
         test::fail("the CLOCK pin high after end()", "low");
         return;
     }

@@ -46,6 +46,9 @@ const NUDGE = { up: 400, across: 200, middle: 108 };
 // the machine's box in the drawing, mm: x, y and the height under the board a ball never leaves
 const MACHINE = { x: [-10, 240], y: [-10, 440], below: -10 };
 const LANE_REACH = 6; // mm in the board's plane from a sensor's point that the ball passes it
+// the snapshot's parts whose hit closes a hit target's contact: a target's face, a bell and its foil ring
+const TARGET_FACES = ["target-face", "bell", "bell-foil"];
+const TARGET_REACH = 20; // mm in the board's plane from a target's place in the drawing to a ball on it, by eye
 // the spinner's flap across the left lane in the drawing, mm, scene.py: x and y of deco-spinner-flap
 export const SPINNER: [number, number] = [24.69, 166.42];
 const SPIN = { reach: 7, below: 20, mmSPerTurn: 150, arm: 8, still: 1, hang: 0.02 }; // mm, mm over the board, a turn for each 150 mm/s by eye, mm from the rod to the flap's middle, rad/s, share a step
@@ -53,6 +56,14 @@ const SPIN = { reach: 7, below: 20, mmSPerTurn: 150, arm: 8, still: 1, hang: 0.0
 // ball's speed, as the virtual mode counts its turns.
 const SPIN_COAST = (2 * Math.PI * SPIN.arm) / SPIN.mmSPerTurn; // s
 export const SPINNER_POINTS = 100; // the virtual mode's points for a turn of the spinner, a decision
+
+// A hit target as virtual play finds it: its part of the drawing, the part's place there and the
+// contact driver's source of its pin, 3 for E-4.
+export interface PlayTarget {
+  id: string;
+  point: [number, number];
+  source: number;
+}
 
 // What virtual play hands the views and the recorder.
 export interface PlayOutputs {
@@ -120,6 +131,7 @@ export class VirtualPlay {
     flippers: Record<Side, [number, number][]>,
     private readonly lanes: { id: string; point: [number, number] }[],
     private readonly out: PlayOutputs,
+    private readonly targets: PlayTarget[] = [],
   ) {
     this.table = new Table(buildSurfaces(faces), flippers);
     this.ball = new Ball(...PLUNGER);
@@ -286,6 +298,7 @@ export class VirtualPlay {
     if (c.kind === "flipper") this.out.noise?.("rubber", c.speed);
     if (c.kind !== "hit") return;
     this.out.noise?.(noiseOf(c.part), c.speed);
+    if (TARGET_FACES.includes(c.part)) this.closeTarget(m, at);
     if (c.part === "crocodile-loop") this.rideOver(before);
     if (!c.part.startsWith("sea-lion")) return;
     // The rod takes the push the ball lost, about its pivot, as the trailer's runs.py turns it.
@@ -297,6 +310,21 @@ export class VirtualPlay {
     if (Math.abs(spin) < SEA_LION.still) return;
     this.rotorRate += spin;
     this.rotorStill = null;
+  }
+
+  // Closes the contact of the hit target nearest the ball, which publishes a closure as the contact
+  // driver does. A ball on a part that no config places a target on closes nothing.
+  private closeTarget(m: PlayModule, at: number): void {
+    const [x, y] = this.ball.drawing;
+    let near: PlayTarget | null = null;
+    let nearest = TARGET_REACH;
+    for (const t of this.targets) {
+      const d = Math.hypot(t.point[0] - x, t.point[1] - y);
+      if (d > nearest) continue;
+      near = t;
+      nearest = d;
+    }
+    if (near) m.feedEvent("contactClosed", near.source, 0, at);
   }
 
   // Starts the ride over the crocodile's loop for a ball that met the loop at the speed `before`, as fast

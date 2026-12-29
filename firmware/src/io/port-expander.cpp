@@ -1,4 +1,5 @@
 #include "port-expander.h"
+#include "core/pins.h"
 #include "core/clock.h"
 #include "logging/debug-trace.h"
 #include "logging/logger.h"
@@ -7,7 +8,6 @@
 
 namespace io {
 
-constexpr uint8_t INT_PIN = 1;   // pin-assignment.md: Interrupt from the port expander
 /// port-expander design: A0 to A2 at GND for the first chip, A0 at VDD for the second
 constexpr uint8_t ADDRESSES[PortExpander::CHIPS] = {0x20, 0x21};
 /// DS20001919F, Table 1-2: the register addresses
@@ -52,7 +52,11 @@ bool PortExpander::attach(uint16_t mask, Change fn) {
         setUpOk = setUp();
     }
     if (!setUpOk) {
-        logWarning("expander", "the set-up failed, so pins 0x%04x stay unattached", unsigned(mask));
+        // A build without a chip is no failure, so the line warns only where one answered.
+        if (chips[0].fitted || chips[1].fitted) {
+            logWarning("expander", "the set-up failed, so pins 0x%04x stay unattached",
+                       unsigned(mask));
+        }
         return false;
     }
     const uint32_t taken = uint32_t(mask) & uint32_t(held);
@@ -111,7 +115,7 @@ bool PortExpander::setUp() {
         any = any || chip.fitted;
     }
     if (!any) {
-        logWarning("expander", "no MCP23008 answers, error %" PRIu32, chips[0].lastErrors);
+        logInfo("expander", "no MCP23008 answers, error %" PRIu32, chips[0].lastErrors);
         return false;
     }
     for (uint8_t i = 0; i < CHIPS; ++i) {
@@ -147,8 +151,8 @@ bool PortExpander::setUp() {
     }
     holder = this;
     // Both chips drive INT open-drain, so the pin's pull-up holds it high.
-    pinMode(INT_PIN, INPUT_PULLUP);
-    attachInterrupt(digitalPinToInterrupt(INT_PIN), onFall, FALLING);
+    pinMode(pins::EXPANDER_INT, INPUT_PULLUP);
+    attachInterrupt(digitalPinToInterrupt(pins::EXPANDER_INT), onFall, FALLING);
     armed = true;
     return true;
 }
@@ -220,7 +224,7 @@ void PortExpander::done(uint8_t index, uint32_t errors) {
     // The chips share INT, which falls only when no chip holds it low. A chip that changed after
     // its read while another chip still held INT low leaves INT low once every read has ended,
     // and no fall announces its change.
-    if (armed && roundDone && digitalReadFast(INT_PIN) == LOW && rereads < MAX_REREADS) {
+    if (armed && roundDone && digitalReadFast(pins::EXPANDER_INT) == LOW && rereads < MAX_REREADS) {
         rereads = uint8_t(rereads + 1);
         DEBUG_TRACE("expander INT still low", rereads, 0);
         requestReads();

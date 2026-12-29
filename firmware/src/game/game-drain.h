@@ -8,8 +8,14 @@
 
 class GameDrain {
 public:
+    /// The store's two places. A released ball leaves from the front.
+    enum class Place : uint8_t { FRONT, BACK };
+
     /// Gets how many balls rest in the store.
     virtual uint8_t stored() const = 0;
+
+    /// Gets whether a ball rests at a place of the store.
+    virtual bool ballAt(Place place) const = 0;
 
     /// Starts releasing one ball into the plunger lane. BALL_RELEASED or RELEASE_FAILED follows.
     ///

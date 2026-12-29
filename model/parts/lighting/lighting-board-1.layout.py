@@ -1,6 +1,6 @@
-"""The playfield board on a 14 x 20 perfboard. The netlist is the playfield board of schematic.py.
+"""Lighting board 1 on a 14 x 20 perfboard. The netlist is board light1 of schematic.py.
 
-    python tools/perfboard/build.py model/parts/lighting/playfield-board.layout.py
+    python tools/perfboard/build.py model/parts/lighting/lighting-board-1.layout.py
 
 U1 stands upright in the upper half, the input resistors beside its inputs, the chains coming down
 from the Teensy header at the top edge. Power enters on the screw terminal at the right edge, 5 V
@@ -15,12 +15,12 @@ to row K and up to row B, along which it reaches U1's supply pin.
 """
 from layout import Layout
 
-L = Layout("14x20", title="Playfield board", netlist=("model/parts/lighting/figures.py", "playfield"))
+L = Layout("14x20", title="Lighting board 1", netlist=("model/parts/lighting/figures.py", "light1"))
 L.figure("5 V", "v_rail")
 
-L.part("J-PLAYFIELD-TEENSY", "header_male", ["A5", "A6", "A7"], title="J-PLAYFIELD-TEENSY",
+L.part("J-LIGHT1-TEENSY", "header_male", ["A5", "A6", "A7"], title="J-LIGHT1-TEENSY",
        sub="to the Teensy")
-L.part("J-PLAYFIELD-PWR", "terminal_5mm", ["I20", "K20"], entry=(1, 0), title="J-PLAYFIELD-PWR",
+L.part("J-LIGHT1-PWR", "terminal_5mm", ["I20", "K20"], entry=(1, 0), title="J-LIGHT1-PWR",
        sub="5 V and GND from the power board")
 L.part("U1", "cd74hct125e", pin1="B11", along=(0, 1))
 L.part("C1", "ceramic_k15", ["B16", "C16"])
@@ -31,9 +31,9 @@ L.part("R3", "resistor", ["G19", "G15"])
 L.part("R4", "resistor", ["H4", "L4"])
 L.part("R5", "resistor", ["H9", "L9"])
 L.part("R6", "resistor", ["H17", "L17"])
-L.part("J-LD", "header_male", ["M3", "M4", "M5"], title="J-LD", sub="chain D")
-L.part("J-LE", "header_male", ["M8", "M9", "M10"], title="J-LE", sub="chain E")
-L.part("J-LF", "header_male", ["M16", "M17", "M18"], title="J-LF", sub="chain F")
+L.part("J-LA", "header_male", ["M3", "M4", "M5"], title="J-LA", sub="chain A")
+L.part("J-LB", "header_male", ["M8", "M9", "M10"], title="J-LB", sub="chain B")
+L.part("J-LC", "header_male", ["M16", "M17", "M18"], title="J-LC", sub="chain C")
 
 # 5 V from the terminal's upper pin across onto column 18, which carries it down to row K and up to
 # row B; 5 V along row K. The terminal's ground down column 20 to the bottom edge, along it to the
@@ -89,5 +89,5 @@ L.bare("H14", "H17")
 L.limit("C1.1", "U1.14", 10, fig="place_bypass")
 for r, pin in (("R1", "2"), ("R2", "5"), ("R3", "9")):
     L.limit(f"{r}.2", f"U1.{pin}", 10, fig="place_in")
-L.limit("C2.+", "J-PLAYFIELD-PWR.1", 20, fig="place_bulk")
+L.limit("C2.+", "J-LIGHT1-PWR.1", 20, fig="place_bulk")
 LAYOUT = L

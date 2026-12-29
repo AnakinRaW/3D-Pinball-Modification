@@ -1,5 +1,6 @@
 #include "game-keys.h"
 #include "game/game.h"
+#include "game/machine-parts.h"
 #include "game/rules/engine/variable-store.h"
 #include "game/rules/interpreter/game-names.h"
 #include <stdint.h>
@@ -162,6 +163,8 @@ constexpr Key CARD_LINE_KEYS[] = {
 };
 constexpr Key CARD_LINE = section("", CARD_LINE_KEYS, "A line of the rule card.");
 
+constexpr Key NEED = choice("", MachineParts::NAMES, "A part of the machine.");
+
 constexpr Key GAME_KEYS[] = {
     whole("format", Value::WHOLE, GameKeys::FORMAT, GameKeys::FORMAT,
           "The version of the format the file follows.", true),
@@ -171,6 +174,9 @@ constexpr Key GAME_KEYS[] = {
     whole("balls", Value::WHOLE_OR_NAME, 1, BALLS_MAX,
           "The balls of each player, the setting that gives them, or unlimited for a game that "
           "plays until its goal."),
+    listOf("needs", NEED,
+           "The parts of the machine the game cannot do without. The game choice marks the game on "
+           "a machine without one of them."),
     named("variables", VARIABLE, "The game's variables by their names."),
     named("champions", CHAMPION, "A title for the best value of a variable, by its name."),
     section("intro", PHASE_KEYS, "What runs before Play."),

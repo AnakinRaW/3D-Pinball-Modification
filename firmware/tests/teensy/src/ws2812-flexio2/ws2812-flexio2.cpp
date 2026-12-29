@@ -27,6 +27,7 @@
 
 #include <Arduino.h>
 #include <DMAChannel.h>
+#include "core/pins.h"
 #include "drivers/display.h"
 #include "drivers/lighting.h"
 #include "drivers/ws2812-flexio2.h"
@@ -39,16 +40,14 @@ constexpr uint8_t COLORS = 3;   // red, green, blue, as FastLED's CRGB stores th
 constexpr uint8_t SIX = 6;
 constexpr uint8_t TWO = 2;
 constexpr uint16_t MOST_LEDS = 3;
-constexpr uint8_t PINS[SIX] = {32, 6, 7, 8, 9, 10};   // pin-assignment.md: LED chain A to F
 // the LEDs of each lane, chain A with the bench's MOST_LEDS
 constexpr uint8_t SIX_OF[SIX] = {0, 1, 2, 3, 4, 5};
 constexpr uint16_t SIX_LEDS[SIX] = {3, 2, 2, 1, 1, 1};
 // two-lanes: chain F's pin first, then chain A's, two LEDs each
 constexpr uint8_t TWO_OF[TWO] = {5, 0};
 constexpr uint16_t TWO_LEDS[TWO] = {2, 2};
-constexpr uint8_t NOT_FLEXIO2 = 5;   // pin-assignment.md: Backlight
-constexpr uint8_t FULL = 255;        // a brightness that scales nothing
-constexpr uint32_t CPU_MHZ = 600;    // F_CPU_ACTUAL, the cycle counter's rate
+constexpr uint8_t FULL = 255;       // a brightness that scales nothing
+constexpr uint32_t CPU_MHZ = 600;   // F_CPU_ACTUAL, the cycle counter's rate
 constexpr uint32_t NS_PER_US = 1000;
 constexpr uint32_t US_PER_MS = 1000;
 constexpr uint32_t WATCH_US = 600;     // longer than the frame of MOST_LEDS LEDs and its latch
@@ -155,8 +154,8 @@ static bool waveBit(uint8_t l, uint32_t bit) {
 static void assign(Rig& rig, const uint8_t* chains, const uint16_t* leds, uint8_t count) {
     rig.count = count;
     for (uint8_t l = 0; l < count; ++l) {
-        rig.lanes[l] = {PINS[chains[l]], leds[l]};
-        rig.signals[l] = Ws2812Flexio2::signalOf(PINS[chains[l]]);
+        rig.lanes[l] = {pins::LED_CHAINS[chains[l]], leds[l]};
+        rig.signals[l] = Ws2812Flexio2::signalOf(pins::LED_CHAINS[chains[l]]);
         rig.rgb[l] = rig.colors[l];
     }
 }
@@ -339,10 +338,10 @@ static void testRefusals() {
     static Ws2812Flexio2 twice;
     Lane lanes[Ws2812Flexio2::MAX_LANES + 1];
     for (uint8_t l = 0; l <= Ws2812Flexio2::MAX_LANES; ++l) {
-        lanes[l] = {PINS[l % SIX], 1};
+        lanes[l] = {pins::LED_CHAINS[l % SIX], 1};
     }
-    const Lane wrong[TWO] = {{PINS[0], 1}, {NOT_FLEXIO2, 1}};
-    const Lane same[TWO] = {{PINS[0], 1}, {PINS[0], 1}};
+    const Lane wrong[TWO] = {{pins::LED_CHAINS[0], 1}, {pins::IR_CS_A, 1}};
+    const Lane same[TWO] = {{pins::LED_CHAINS[0], 1}, {pins::LED_CHAINS[0], 1}};
     const bool a = none.begin(lanes, 0);
     const bool b = tooMany.begin(lanes, Ws2812Flexio2::MAX_LANES + 1);
     const bool c = notFlexio.begin(wrong, TWO);
@@ -350,7 +349,7 @@ static void testRefusals() {
     const uint8_t dark[COLORS] = {};
     const uint8_t* rgb[TWO] = {dark, dark};
     const bool e = notFlexio.send(rgb, FULL);
-    const bool f = Ws2812Flexio2::signalOf(NOT_FLEXIO2) != Ws2812Flexio2::NO_SIGNAL;
+    const bool f = Ws2812Flexio2::signalOf(pins::IR_CS_A) != Ws2812Flexio2::NO_SIGNAL;
     if (a || b || c || d || e || f) {
         char seen[64];
         snprintf(seen, sizeof seen, "begin %d %d %d %d, send %d, signal %d", a, b, c, d, e, f);
@@ -378,7 +377,7 @@ static void fillLong(uint32_t frame) {
 // Starts the long lane once. Reports a failure and returns false where begin() fails.
 static bool longStarted() {
     if (!longBegun) {
-        const Lane lane = {PINS[CHAIN_F], LONG_LEDS};
+        const Lane lane = {pins::LED_CHAINS[CHAIN_F], LONG_LEDS};
         longBegun = longOutput.begin(&lane, 1);
         if (!longBegun) {
             test::fail("begin() false", "begin() true");
@@ -394,10 +393,10 @@ static bool longStarted() {
 // peripheral bus as a sending display does. FlexIO3 stays disabled, so no pin moves.
 FASTRUN static Reading readLong(bool flexio3 = false, bool black = false) {
     Reading r = {0, 0, 0, UINT32_MAX, 0, UINT32_MAX, 0, false};
-    const uint32_t pin = 1u << Ws2812Flexio2::signalOf(PINS[CHAIN_F]);
+    const uint32_t pin = 1u << Ws2812Flexio2::signalOf(pins::LED_CHAINS[CHAIN_F]);
     const uint32_t bits = uint32_t(LONG_LEDS) * ws2812::BITS_PER_LED;
     const uint8_t* rgb[1] = {longColors};
-    const Lane lane = {PINS[CHAIN_F], LONG_LEDS};
+    const Lane lane = {pins::LED_CHAINS[CHAIN_F], LONG_LEDS};
     bool high = false;
     uint32_t rise = 0;
     __disable_irq();
@@ -567,7 +566,7 @@ static void testFlexio3Load() {
 // first frame's last bit to the second frame's first for longer than the LEDs' reset time.
 FASTRUN static void testLatch() {
     if (!latchBegun) {
-        const Lane lane = {PINS[CHAIN_F], LATCH_LEDS};
+        const Lane lane = {pins::LED_CHAINS[CHAIN_F], LATCH_LEDS};
         latchBegun = latchOutput.begin(&lane, 1);
         if (!latchBegun) {
             test::fail("begin() false", "begin() true");
@@ -578,7 +577,7 @@ FASTRUN static void testLatch() {
         v = FULL;
     }
     const uint8_t* rgb[1] = {latchColors};
-    const uint32_t pin = 1u << Ws2812Flexio2::signalOf(PINS[CHAIN_F]);
+    const uint32_t pin = 1u << Ws2812Flexio2::signalOf(pins::LED_CHAINS[CHAIN_F]);
     delay(SETTLE_MS);
     bool high = false;
     bool second = false;
@@ -629,7 +628,7 @@ FASTRUN static void testLatch() {
 static void testClock() {
     const uint32_t flexio3 = FLEXIO3_CTRL;
     const uint32_t divider = CCM_CS1CDR;
-    const Lane lane = {PINS[CHAIN_F], 1};
+    const Lane lane = {pins::LED_CHAINS[CHAIN_F], 1};
     delay(SETTLE_MS);
     FLEXIO3_CTRL = flexio3 | FLEXIO_CTRL_FLEXEN;
     CCM_CS1CDR = (divider & ~PODF_MASK) | PODF_SLOW;
@@ -752,8 +751,8 @@ static void testBlankRefusals() {
         return;
     }
     delay(SETTLE_MS);
-    const Lane lane = {PINS[CHAIN_F], LONG_LEDS};
-    const Lane wrong = {NOT_FLEXIO2, LONG_LEDS};
+    const Lane lane = {pins::LED_CHAINS[CHAIN_F], LONG_LEDS};
+    const Lane wrong = {pins::IR_CS_A, LONG_LEDS};
     const bool notFlexio = Ws2812Flexio2::blank(&wrong, 1);
     fillLong(0);
     const uint8_t* rgb[1] = {longColors};
@@ -778,7 +777,7 @@ static void testBlankRefusals() {
 static void testBlankLatch() {
     static Ws2812Flexio2 probe;   // never begun, it reads the busy state every output shares
     delay(SETTLE_MS);
-    const Lane lane = {PINS[CHAIN_F], LONG_LEDS};
+    const Lane lane = {pins::LED_CHAINS[CHAIN_F], LONG_LEDS};
     const uint32_t t0Us = micros();
     const bool sent = Ws2812Flexio2::blank(&lane, 1);
     while (probe.busy() && micros() - t0Us < SETTLE_MS * US_PER_MS) {

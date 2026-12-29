@@ -1098,6 +1098,12 @@ bool RuleAnalysis::sourceRange(EventId id, int32_t& low, int32_t& high) const {
     if (id < PINBALL_EVENT_TYPES) {
         low = PINBALL_SOURCES[id].low;
         high = PINBALL_SOURCES[id].high;
+        // The machine config names the bells and the targets.
+        if (id == EventId(EventType::BELL_HIT)) {
+            high = hits.bells;
+        } else if (id == EventId(EventType::TARGET_HIT)) {
+            high = hits.targets;
+        }
         return low <= high;
     }
     uint8_t n = 0;

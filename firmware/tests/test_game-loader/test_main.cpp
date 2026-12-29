@@ -29,6 +29,8 @@
 //                 the check
 //   option-mistakes  each mistake of the options, the goals and the lists of high scores is
 //                 reported with the file, the line and the column
+//   needs         the parts a game needs land in the definition, from its file and from C++, and
+//                 an unknown part is reported with its place
 //   machine-shots the machine config's shots and shot groups are read without the entries they
 //                 cannot keep, every game holds them, a game's shot overrides the keys it names,
 //                 a game's group takes the place of the machine's, and a shot the machine lacks
@@ -857,11 +859,12 @@ static void testLights() {
 }
 
 static void testCardGames() {
-    put("good", {
-                    {"game.yml", "format: 1\ntitle: Good Game\nvariables: {score: 0}\n"
-                                 "settings: {level: {label: Level, default: 2, min: 1, max: 3}}\n"},
-                    {"modes/base.yml", "priority: 0\non: {screen_tapped: score += 10}\n"},
-                });
+    put("good",
+        {
+            {"game.yml", "format: 1\ntitle: Good Game\nneeds: [bells]\nvariables: {score: 0}\n"
+                         "settings: {level: {label: Level, default: 2, min: 1, max: 3}}\n"},
+            {"modes/base.yml", "priority: 0\non: {screen_tapped: score += 10}\n"},
+        });
     put("bad", {
                    {"game.yml", "format: 1\ntitle: Bad Game\nvariables: {score: 0}\n"},
                    {"modes/base.yml", "priority: 0\nlamps: {nowhere: red}\n"},
@@ -885,9 +888,11 @@ static void testCardGames() {
                                               std::to_string(unread->mistake()->column))
                                                  .c_str());
     TEST_ASSERT_EQUAL_STRING("format missing", unread->mistake()->text);
-    // A game keeps the count of its settings while another game is bound.
+    // A game keeps the count of its settings and its needs while another game is bound.
     TEST_ASSERT_EQUAL_UINT8(1, good->settingCount());
     TEST_ASSERT_EQUAL_UINT8(0, bad->settingCount());
+    TEST_ASSERT_TRUE(good->needs().has(MachinePart::BELLS));
+    TEST_ASSERT_TRUE(bad->needs().empty());
     // A second offer reads nothing.
     const uint32_t opened = card.reads;
     TEST_ASSERT_EQUAL_PTR(good, cardGames.offer("good"));
@@ -1300,6 +1305,45 @@ static void testOptions() {
     TEST_ASSERT_EQUAL_UINT8(0, definition.optionCount);
 }
 
+static void defineNeedy(GameBuilder& game) {
+    game.needs(MachinePart::TOGGLE_SWITCH);
+}
+
+static void testNeeds() {
+    put("needy", {{"game.yml", "format: 1\ntitle: Needy\nneeds: [bells, flipper_buttons]\n"},
+                  {"modes/base.yml", "priority: 0\nruns: play\n"}});
+    TEST_ASSERT_TRUE(load("needy", true).empty());
+    TEST_ASSERT_TRUE(definition.needs.has(MachinePart::BELLS));
+    TEST_ASSERT_TRUE(definition.needs.has(MachinePart::FLIPPER_BUTTONS));
+    TEST_ASSERT_FALSE(definition.needs.has(MachinePart::TARGETS));
+    TEST_ASSERT_FALSE(definition.needs.has(MachinePart::TOGGLE_SWITCH));
+    // A machine with bells alone lacks the buttons, and one with every part lacks nothing.
+    MachineParts bells;
+    bells.add(MachinePart::BELLS);
+    bells.add(MachinePart::TARGETS, false);
+    const MachineParts lacking = definition.needs.without(bells);
+    TEST_ASSERT_TRUE(lacking.has(MachinePart::FLIPPER_BUTTONS));
+    TEST_ASSERT_FALSE(lacking.has(MachinePart::BELLS));
+    TEST_ASSERT_FALSE(lacking.empty());
+    TEST_ASSERT_TRUE(definition.needs.without(MachineParts::all()).empty());
+    static GameInterpreter needy("needy-c", "NEEDY", defineNeedy);
+    TEST_ASSERT_TRUE(needy.needs().has(MachinePart::TOGGLE_SWITCH));
+    TEST_ASSERT_FALSE(needy.needs().has(MachinePart::BELLS));
+
+    put("needs-wrong", {{"game.yml", "format: 1\ntitle: Wrong\nneeds: [bells, magnet]\n"},
+                        {"modes/base.yml", "priority: 0\nruns: play\n"}});
+    std::vector<std::string> seen = load("needs-wrong", false);
+    TEST_ASSERT_EQUAL_size_t(1, seen.size());
+    TEST_ASSERT_EQUAL_STRING("game.yml:3:16: needs \"magnet\" unknown, bells, targets, "
+                             "flipper_buttons or toggle_switch expected",
+                             seen[0].c_str());
+    put("needs-text", {{"game.yml", "format: 1\ntitle: Wrong\nneeds: bells\n"},
+                       {"modes/base.yml", "priority: 0\nruns: play\n"}});
+    seen = load("needs-text", false);
+    TEST_ASSERT_EQUAL_size_t(1, seen.size());
+    TEST_ASSERT_EQUAL_STRING("game.yml:3:1: needs: a list of parts expected", seen[0].c_str());
+}
+
 static void testOptionMistakes() {
     put("options-wrong",
         {{"game.yml", "format: 1\n"
@@ -1505,6 +1549,7 @@ int main() {
     RUN_TEST(testLargeGame);
     RUN_TEST(testOptions);
     RUN_TEST(testOptionMistakes);
+    RUN_TEST(testNeeds);
     RUN_TEST(testMachineShots);
     return UNITY_END();
 }

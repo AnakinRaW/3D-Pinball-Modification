@@ -227,11 +227,17 @@ uint8_t capBrightness() {
     return lighting.brightness();
 }
 
+// Gets the brightness the last frame left for the ambient lights, 255 where the cap held back
+// nothing.
+uint8_t ambientLimit() {
+    return lamps.ambientLimit();
+}
+
 val profile() {
     const Profile& p = lighting.profile();
     val out = val::object();
     out.set("perimeterStep", p.perimeterStep);
-    out.set("ambientMax", p.ambientMax);
+    out.set("ambientWhite", p.ambientWhite);
     out.set("playfieldMax", p.playfieldMax);
     out.set("capMa", p.capMa);
     return out;
@@ -396,6 +402,7 @@ EMSCRIPTEN_BINDINGS(simulator) {
     emscripten::function("nowMs", &nowMs);
     emscripten::function("chain", &chain);
     emscripten::function("capBrightness", &capBrightness);
+    emscripten::function("ambientLimit", &ambientLimit);
     emscripten::function("profile", &profile);
     emscripten::function("effect", &effect);
     emscripten::function("removeLayer", &removeLayer);

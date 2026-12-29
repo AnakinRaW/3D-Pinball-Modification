@@ -5,8 +5,8 @@
 //   failed  a ball held in the beam is reported failed after 5 s, and recovered once it is out
 //           (asks at the bench)
 //
-// Wiring: the small bench of the IR driver's tests. The beam's receiver sits on the pin of CS-A or
-// of CS-B with 4.7 kOhm to GND, which the Teensy's ADC reads as input 0 or 1, and its emitter
+// Wiring: the small bench of the IR driver's tests. The beam's receiver sits on pin 15 or on pin 16
+// with 4.7 kOhm to GND, which the Teensy's ADC reads as input 0 or 1, and its emitter
 // through 220 Ohm on the LED switch. Both take their supply from the Teensy's 3V3 pin alone. The
 // emitter pulses in infrared while a test runs.
 //
@@ -43,6 +43,7 @@ constexpr uint32_t BENCH_LIMIT_S = 300;
 constexpr float HUNDREDTHS = 100.0f;
 constexpr size_t TEXT = 96;
 
+// TODO(IR board): read the beam through the converters, since IrReader::TEENSY_ADC goes.
 static IrPhases smallPhases(IrReader::TEENSY_ADC);
 
 // The drivers are made once they are needed, since a driver begins once and the surveyor has to

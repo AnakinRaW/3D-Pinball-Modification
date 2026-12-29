@@ -13,6 +13,14 @@ inline uint8_t scale8(uint8_t i, fract8 scale) {
     return uint8_t((uint16_t(i) * (1 + uint16_t(scale))) >> 8);
 }
 
+/// Scales @p i like lib8tion's scale8_video: a value above 0 stays above 0 while @p scale is above
+/// 0.
+///
+/// @param i      The value to scale.
+inline uint8_t scale8_video(uint8_t i, fract8 scale) {
+    return i == 0 ? 0 : uint8_t(((uint16_t(i) * uint16_t(scale)) >> 8) + (scale != 0 ? 1 : 0));
+}
+
 /// Blends @p a and @p b like lib8tion's blend8: @p amountOfB 0 gives @p a, 255 gives @p b.
 ///
 /// @param a          The first value.
@@ -57,6 +65,12 @@ struct CRGB {
         r = scale8(r, scale);
         g = scale8(g, scale);
         b = scale8(b, scale);
+        return *this;
+    }
+    CRGB& nscale8_video(uint8_t scale) {
+        r = scale8_video(r, scale);
+        g = scale8_video(g, scale);
+        b = scale8_video(b, scale);
         return *this;
     }
 

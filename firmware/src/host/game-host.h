@@ -191,6 +191,9 @@ public:
     /// Gets the card's files, which a game's settings are read from and written to.
     const FileSystem& files() const { return machine.files; }
 
+    /// Gets the drain with its store of balls, nullptr where none is built.
+    const GameDrain* drain() const { return machine.drain; }
+
     /// Gets the phase of the game launch() chose last. It is STOPPED until the game has started.
     Phase phase() const { return current; }
 

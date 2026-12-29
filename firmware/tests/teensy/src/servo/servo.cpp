@@ -4,7 +4,7 @@
 //   quick  moves at the fastest speed turn the seesaw quickly between both end positions (asks
 //          at the bench)
 //
-// Wiring: the SER0049 on pin 0.
+// Wiring: the SER0049 on pin 1.
 
 #include <Arduino.h>
 #include "test-harness.h"

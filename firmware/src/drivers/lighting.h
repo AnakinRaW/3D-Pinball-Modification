@@ -17,7 +17,6 @@
 #include <FastLED.h>
 #pragma GCC diagnostic pop
 #include "logging/debug-log.h"
-#include "drivers/ambient-brightness.h"
 #include "drivers/current-ramp.h"
 #include "drivers/driver-base.h"
 #include "drivers/ws2812-flexio2.h"
@@ -25,9 +24,10 @@
 /// What the lighting may light and how bright, for one adapter rating.
 struct Profile {
     uint8_t perimeterStep;   // 2 lights every second perimeter LED, 1 lights every one
-    uint8_t ambientMax;      // the brightness the perimeters and the ceiling may reach
-    uint8_t playfieldMax;    // the brightness the playfield lights may reach
-    uint32_t capMa;          // the lighting's cap, in mA at 5 V
+    uint8_t ambientWhite;   // the brightness a white LED of the perimeters or the ceiling may reach
+    uint8_t playfieldMax;   // the brightness the playfield lights may reach
+    uint32_t capMa;         // the lighting's cap, in mA at 5 V
+    bool fewerLampLeds;     // true leaves some LEDs of a playfield lamp of several dark
 };
 
 class Lighting : public Driver {
@@ -37,13 +37,11 @@ public:
     /// The lighting model's n_chain_limit: one meter of the 160 LEDs/m strip.
     static constexpr uint16_t MAX_CHAIN_LEDS = 160;
 
-    /// The most brightness the ambient lights need, the lighting model's ambient_ceiling
-    static constexpr uint8_t AMBIENT_CEILING = 128;
-    /// The two profiles of design.md, Current ceiling: the playfield at full brightness and the
-    /// ambient lights at AMBIENT_CEILING. begin() lowers the ambient brightness to what the cap
-    /// leaves in FastLED's sum with every configured LED at full white.
-    static constexpr Profile PROFILE_3A = {2, AMBIENT_CEILING, 255, 2000};
-    static constexpr Profile PROFILE_6A = {1, AMBIENT_CEILING, 255, 2920};
+    /// The two profiles of design.md, Current ceiling. The larger adapter lights every perimeter
+    /// LED, so a white one may draw half of what one of the smaller adapter's may, and a strip
+    /// carries about the same current with both.
+    static constexpr Profile PROFILE_3A = {2, 255, 255, 2000, true};
+    static constexpr Profile PROFILE_6A = {1, 128, 255, 2920, false};
 
     /// What one LED of the strip draws at full value, in mW at 5 V and rounded up, from the
     /// currents measured in docs/research/Custom/sezo-ws2812b-strip.md.
@@ -57,26 +55,24 @@ public:
     /// one frame to the next the current rises by at most this part of the cap.
     static constexpr uint8_t RAMP_FRAMES = 3;   // lighting model: n_ramp
 
+    /// The error codes of failed(): the heap had no room, and the output did not start.
+    static constexpr uint32_t NO_ROOM = 1u << 0;
+    static constexpr uint32_t NO_OUTPUT = 1u << 1;
+
+    /// Gets what begin() takes from the heap for the colors of @p leds LEDs. The output's frame
+    /// comes on top, Ws2812Flexio2::roomBytes().
+    static constexpr size_t roomBytes(uint16_t leds) { return leds * sizeof(CRGB); }
+
     /// lighting.adapter_a's range, the two adapters the design derives.
     static constexpr uint8_t ADAPTER_MIN_A = 3;
     static constexpr uint8_t ADAPTER_MAX_A = 6;
 
-    /// The config's lighting.adapter_a, 3 A by default, each chain's LEDs and those of the two
-    /// perimeters and the ceiling, which the main task takes from the lamp groups of the config.
+    /// The config's lighting.adapter_a, 3 A by default, and each chain's LEDs, which the main task
+    /// takes from the lamps of the config.
     struct Settings {
         uint8_t adapterA = ADAPTER_MIN_A;
         uint16_t leds[CHAINS] = {};
-        uint16_t perimeterLeftLeds = 0;
-        uint16_t perimeterRightLeds = 0;
-        uint16_t ceilingLeds = 0;
     };
-
-    /// Gets an adapter's profile for a layout, with the ambient lights as bright as the cap
-    /// leaves them with every LED of the layout at full white.
-    ///
-    /// @param adapterA  The adapter's rating. 6 A and more selects PROFILE_6A, less PROFILE_3A.
-    /// @param layout    The LEDs of the layout.
-    static Profile profileFor(uint8_t adapterA, const ambient::Layout& layout);
 
     /// Starts sending black to MAX_CHAIN_LEDS LEDs on each of the six chains, so every LED a chain
     /// can hold turns dark, whatever the config names.
@@ -104,8 +100,16 @@ public:
     /// @return  False when the heap has no room or the output does not start.
     bool begin() override;
 
+    /// Gets the LED chains as failed once begin() has returned false.
+    Fault failed() const override { return {PartMask(code != 0 ? 1 : 0), code}; }
+
     /// Gets the profile the lighting runs with.
     const Profile& profile() const { return current; }
+
+    /// Gets what the colors of all LEDs may draw together under the profile's cap, in mW at 5 V.
+    ///
+    /// The dark draw of every LED is taken off already.
+    uint32_t colorRoomMw() const;
 
     /// Gets how many LEDs a chain holds.
     ///
@@ -158,6 +162,7 @@ private:
     uint32_t drawMwAt(uint8_t brightness) const;
 
     Settings settings;   // what configure() took
+    uint32_t code = 0;   // why the last begin() returned false
     Profile current = PROFILE_3A;
     bool allocated = false;
     uint16_t counts[CHAINS] = {};

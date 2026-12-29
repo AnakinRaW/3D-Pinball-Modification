@@ -28,7 +28,7 @@ export const TILES = [
   "Drain beam",
   "Solenoids",
   "Ball sensors",
-  "Targets",
+  "Targets & bells",
   "Separator",
   "Lights",
   "Speaker",

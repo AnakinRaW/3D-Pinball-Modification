@@ -1,5 +1,6 @@
 // The ball of virtual play on the trailer's surfaces: the plunger, the bumpers' contacts, the drain,
-// the scoop, the crocodile, the sea lion, the spinner and a long game that the machine keeps in play.
+// the scoop, the crocodile, the sea lion, the spinner, the hit targets and a long game that the machine
+// keeps in play.
 import { ROTOR_STEPS } from "../src/sim/host";
 import { readFileSync } from "node:fs";
 import { gunzipSync } from "node:zlib";
@@ -15,6 +16,12 @@ const LANES = [
   { id: "ir-top-lane-3", point: [185.3, 51.4] as [number, number] },
 ];
 
+// the left target on E-4 and the right bell on E-7, at their places in the drawing
+const TARGETS = [
+  { id: "target-left", point: [29.46, 232.4] as [number, number], source: 3 },
+  { id: "bell-right", point: [196.063, 88.37] as [number, number], source: 6 },
+];
+
 let faces: SnapshotFace[];
 // the outputs of the one machine the tests share, which every rig empties
 const out = { coils: [] as number[], lit: [] as string[], virtual: 0, lost: 0, noises: [] as string[] };
@@ -26,6 +33,7 @@ beforeAll(() => {
     { left: flipperOutline(flipperSvg, [85.046, 371.46], false), right: flipperOutline(flipperSvg, [132.029, 371.46], true) },
     LANES,
     { noise: (n) => out.noises.push(n), coil: (c) => out.coils.push(c), lit: (p) => out.lit.push(p), virtual: (_, turns) => (out.virtual += turns), lost: () => ++out.lost },
+    TARGETS,
   );
 }, 60_000);
 
@@ -105,6 +113,24 @@ describe("virtual play", { timeout: 30_000 }, () => {
       play.ball.push(-300, 300);
       run(300);
       expect(fed.some((e) => e.type === "solenoidHit" && e.source === 0)).toBe(armed);
+    }
+  });
+
+  it("closes a hit target's contact when the ball hits it, armed or not, and no other contact", () => {
+    for (const [from, to, source] of [
+      [[60, 262], [29.46, 232.4], 3],
+      [[150, 60], [196.063, 88.37], 6],
+    ] as const) {
+      for (const armed of [true, false]) {
+        const { play, run, fed } = rig(armed);
+        play.ball.place(from[0], from[1], 4.6);
+        const d = Math.hypot(to[0] - from[0], to[1] - from[1]);
+        play.ball.push(((to[0] - from[0]) / d) * 500, ((to[1] - from[1]) / d) * 500);
+        run(300);
+        const closed = fed.filter((e) => e.type === "contactClosed");
+        expect(closed.length, `${source} armed ${armed}`).toBeGreaterThan(0);
+        expect(closed.every((e) => e.source === source)).toBe(true);
+      }
     }
   });
 

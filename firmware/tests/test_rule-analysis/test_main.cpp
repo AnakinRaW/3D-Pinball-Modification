@@ -35,6 +35,8 @@
 //   watch       a watcher of the rules sees the games after a check by playing, not its runs
 //   repeat      a run gives the same outcome from its seed, alone or after other runs, and the
 //               machine's variables return to their values
+//   hit-numbers  the numbers of the bells and the targets that the machine config names decide
+//               which of their events come, in the analysis and in the runs
 //
 // Run: pio test -e computer, which runs in CI as well.
 
@@ -341,8 +343,10 @@ static Problems analyse(const char* id, const GameFiles& gameFiles) {
 }
 
 // Plays the game analyse() read last and gives the findings of the runs.
-static Findings play(uint16_t runs, uint32_t seed, RandomPlay*& out) {
+static Findings play(uint16_t runs, uint32_t seed, RandomPlay*& out,
+                     const HitNumbers& numbers = HitNumbers{}) {
     out = new (playRoom) RandomPlay(*game, machine, testClock);
+    out->hitNumbers(numbers);
     Findings report;
     TEST_ASSERT_EQUAL_UINT16(runs, out->play(runs, seed, report));
     return report;
@@ -366,6 +370,12 @@ const GameFiles SOURCE = {
     {"modes/base.yml", "priority: 0\nruns: play\non:\n  screen_tapped: score += 10\n"},
     {"modes/side.yml",
      "priority: 10\nstart_on: [top_lane_passed:9]\non:\n  screen_held: score += 1\n"},
+};
+// hit-numbers
+const GameFiles THIRD_TARGET = {
+    {"game.yml", "format: 1\ntitle: T\nvariables:\n  score: 0\n"},
+    {"modes/base.yml", "priority: 0\nruns: play\non:\n  screen_tapped: score += 10\n"},
+    {"modes/side.yml", "priority: 10\nstart_on: [target_hit:3]\non:\n  screen_held: score += 1\n"},
 };
 // condition
 const GameFiles CONDITION = {
@@ -925,6 +935,22 @@ static void testRepeat() {
     TEST_ASSERT_TRUE(card.files.count("/games/repeat/machine.yml") == 0);
 }
 
+static void testHitNumbers() {
+    constexpr char NEVER[] = "\"target_hit:3\" never comes: \"target_hit\" comes from 1 to 2";
+    expectHolds(analyse("third", THIRD_TARGET), NEVER);
+    RandomPlay* runs = nullptr;
+    play(RUNS, 1, runs);
+    TEST_ASSERT_EQUAL_UINT16(0, runs->modeRuns(1));
+    // A machine with three targets and no bell.
+    const HitNumbers three{0, 3};
+    analysis.hitNumbers(three);
+    const Problems report = analyse("third", THIRD_TARGET);
+    analysis.hitNumbers(HitNumbers{});
+    TEST_ASSERT_EQUAL(0, report.holding("never comes"));
+    play(RUNS, 1, runs, three);
+    TEST_ASSERT_TRUE(runs->modeRuns(1) > 0);
+}
+
 static void testHandlerPlace() {
     analyse("never", NEVER_STARTS);
     const EntryPlace base = RuleAnalysis::handlerPlace(*game, 0);
@@ -983,5 +1009,6 @@ int main() {
     RUN_TEST(testHandlerPlace);
     RUN_TEST(testWatch);
     RUN_TEST(testRepeat);
+    RUN_TEST(testHitNumbers);
     return UNITY_END();
 }
