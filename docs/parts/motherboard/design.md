@@ -49,7 +49,7 @@ INT from pin [27](../../pin-assignment.md "Interrupt from the port expander"), S
 
 ### Contacts
 
-The drain ball store's front foil comes in at E-1 and its back foil at E-2. Both inputs sit on the port expander board, where the store's wall foil takes its ground. The [contacts design](../contacts/design.md#drain-ball-store) describes the foils.
+The drain ball store's front foil comes in at E-2 and its back foil at E-1. Both inputs sit on the port expander board, where the store's wall foil takes its ground. The [contacts design](../contacts/design.md#drain-ball-store) describes the foils.
 
 The two bells come in at E-6 and E-7, each with a ground pin beside it. They are [hit targets](../contacts/design.md#hit-targets).
 
