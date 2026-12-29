@@ -12,9 +12,11 @@ The ball store in the [drain](../../firmware/components/drain.md#ball-store) hol
 | back | on the track floor behind the rear finger, up to the store's entry | E-2 of the port expander |
 | wall | on the track's side wall, along both places | GND on the [port expander board](../port-expander/design.md) |
 
-The rear finger's slot through the track separates the front foil from the back foil.
+The front foil ends and the back foil begins at the rear finger's hole through the track.
 
-A stored ball rests on a floor foil and leans against the wall foil. It thereby ties that floor foil to GND. The track has to hold every ball in the store against the side wall, because a ball off the wall closes nothing.
+The front finger stands 8 mm from the side wall and the rear finger 7.5 mm, measured to their centers. Both stand farther from the wall than the middle of a ball that leans against it, so they press the ball toward the wall. The front finger stands farther out than the rear one, which lets the front ball pass it more easily in a release. The front finger's hole is 2.5 mm wide. The rear finger's hole is 2.8 mm wide and leaves the finger more play. The [separator page](../../../tools/separator/separator.html) draws the drilling pattern.
+
+A stored ball rests on a floor foil and leans against the wall foil. It thereby ties that floor foil to GND. The track has to hold every ball in the store against the side wall, because a ball off the wall closes nothing. The track floor is therefore sanded with very fine sandpaper until it falls toward the wall foil. It is sanded to fall toward the exit as well, so the front ball rolls off once the front finger sinks.
 
 A ball touches the floor in a single point. It therefore never closes both floor foils at once. One ball never reads as two. Two balls that touch each other change no reading, because each of them already ties its floor foil to the wall foil at GND.
 

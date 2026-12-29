@@ -7,10 +7,11 @@
 <!--
   Lays out the ball separator in the drain's ball store: two pins, A and B, on a seesaw that the
   servo tilts. A holds the front ball back. During a release, B rises behind the front ball,
-  nudges it forward and catches the ball behind it. The page computes the pins, the stroke, the
-  pin spacing and the depths of the seesaw from the wall distance, the pins' length and their
-  diameter, draws the separator from above, across and along the track, and prints the drilling
-  pattern for a drilling jig. All lengths are in millimeters.
+  catches the ball behind it and, where the spacing allows it, nudges the front ball forward. The
+  page computes the pins, the stroke, the nudge and the depths of the seesaw from each pin's wall
+  distance, the pins' spacing, length and diameter, draws the separator from above, across and
+  along the track, and prints the drilling pattern for a drilling jig. It starts with the
+  distances of the machine's separator. All lengths are in millimeters.
 -->
 <style>
   :root{
@@ -97,10 +98,18 @@
 <header>
   <h1>Separator Geometry</h1>
   <div class="ctrlbar">
-    <label for="a">Wall distance a <b id="aVal">6.5 mm</b></label>
-    <input id="a" type="range" min="1" max="10" step="0.5" value="6.5">
+    <label for="a">Wall distance A <b id="aVal">8.0 mm</b></label>
+    <input id="a" type="range" min="1" max="10" step="0.5" value="8">
   </div>
-  <div class="pbox"><span>Pin spacing p</span><b id="pOut">9.0 mm</b></div>
+  <div class="ctrlbar">
+    <label for="b">Wall distance B <b id="bVal">7.5 mm</b></label>
+    <input id="b" type="range" min="1" max="10" step="0.5" value="7.5">
+  </div>
+  <div class="ctrlbar">
+    <label for="p">Pin spacing p <b id="pVal">9.0 mm</b></label>
+    <input id="p" type="range" min="6" max="12" step="0.1" value="9">
+  </div>
+  <div class="pbox"><span>p for the full nudge</span><b id="pOut">–</b></div>
   <div class="ctrlbar">
     <label for="fl">Pin length overall (tip to bottom) <b id="flVal">13.0 mm</b></label>
     <input id="fl" type="range" min="8" max="22" step="0.5" value="13">
@@ -177,7 +186,7 @@
       <line x1="180" y1="14" x2="180" y2="290" stroke="#8a8781" stroke-width="1" stroke-dasharray="7 5"/>
       <text id="fTrackT" x="186" y="26" font-size="11.5" fill="var(--ink-soft)">Track 4.5</text>
       <line id="fDim" x1="90" y1="292" x2="180" y2="292" stroke="#8a8781" stroke-width="1" marker-start="url(#dimArr)" marker-end="url(#dimArr)"/>
-      <text id="fDimT" x="135" y="286" font-size="12" text-anchor="middle" fill="var(--ink)">a = 6.5</text>
+      <text id="fDimT" x="135" y="286" font-size="12" stroke="var(--wood)" stroke-width="4" paint-order="stroke" text-anchor="middle" fill="var(--ink)">a = 6.5</text>
       <text id="fPinAL" x="216" y="252" font-size="12.5" font-weight="650" fill="#534ab7">A</text>
     </svg>
   </div>
@@ -212,7 +221,7 @@
       <circle id="sPiv" cx="445" cy="390" r="8" fill="#fdfcf7" stroke="#2b2a27" stroke-width="1.8"/>
       <line id="sPivL" x1="445" y1="390" x2="120" y2="390" stroke="#8a8781" stroke-width="1" stroke-dasharray="6 4"/>
       <text id="sPivT" x="116" y="386" font-size="12" fill="var(--ink)" text-anchor="end">Pivot</text>
-      <text x="16" y="286" font-size="11" fill="var(--ink-soft)">A holds · B catches ball 2 and nudges ball 1</text>
+      <text x="16" y="286" font-size="11" fill="var(--ink-soft)">A holds · B catches ball 2</text>
       <defs><marker id="sArr" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
         <path d="M2 1L8 5L2 9" fill="none" stroke="#6b6963" stroke-width="1.4" stroke-linecap="round"/></marker></defs>
       <line id="sFloorLine" x1="20" y1="460" x2="700" y2="460" stroke="#8a8781" stroke-width="2.5"/>
@@ -240,8 +249,9 @@
       <div><dt>Effective barrier</dt><dd id="dhOut">–</dd></div>
       <div><dt>Holds a ball up to</dt><dd id="vOut">–</dd></div>
     </dl>
-    <div class="grp">Release · B nudges ball 1</div>
+    <div class="grp">Release · B catches ball 2</div>
     <dl class="reads">
+      <div><dt>B's effective barrier</dt><dd id="dhBOut">–</dd></div>
       <div><dt>B reaches into ball 1</dt><dd id="ovOut">–</dd></div>
       <div><dt>Clearance from B to ball 2</dt><dd id="clOut">–</dd></div>
       <div><dt>Contact at this share of the stroke</dt><dd id="hubOut">–</dd></div>
@@ -294,7 +304,7 @@
   var r=4.5;                // the ball's radius, for a 9 mm ball
   var BOARD=3.9;            // the playfield board's thickness
   var FLOOR=31;             // the playfield's top face to the cabinet floor
-  var BORE=2.5;             // the pins' holes in the board, each lined with a wire ferrule the pin slides in
+  var BOREA=2.5, BOREB=2.8; // the pins' holes in the board, each lined with a wire ferrule the pin slides in
   var MINEFF=2.0;           // the least effective barrier A has to put in front of ball 1
   var MINLEN=6;             // the least pin length above the axle's material
   var STROKE_RESERVE=0.4;   // how far a lowered pin sinks below the board's top face
@@ -320,31 +330,35 @@
   function $(id){ return document.getElementById(id); }
 
   // update() computes in this order, since each step takes what the one before it gave:
-  // the controls, the pins from the wall distance, the front view, the spacing p, the depths of
+  // the controls, the pins from the wall distances, the front view, the nudge, the depths of
   // the seesaw (which take p and the stroke), the coordinates, the top view, the side view.
   function update(){
-    var a=parseFloat($('a').value), e=a-TRACK, ae=Math.abs(e);
-    $('aVal').textContent=fmt(a,1)+' mm';
+    var a=parseFloat($('a').value), ae=Math.abs(a-TRACK);      // pin A, and its offset from the track line
+    var b=parseFloat($('b').value), be=Math.abs(b-TRACK);      // pin B's
+    var p=parseFloat($('p').value);
+    $('aVal').textContent=fmt(a,1)+' mm'; $('bVal').textContent=fmt(b,1)+' mm';
+    $('pVal').textContent=fmt(p,1)+' mm';
     PIND=parseFloat($('pd').value); PR=PIND/2; $('pdVal').textContent=fmt(PIND,1)+' mm';
     pinTotal=parseFloat($('fl').value);
     $('flVal').textContent=fmt(pinTotal,1)+' mm';
 
-    /* ---- the pins' stand-out from the wall distance ---- */
-    var lo0=a-PR, hi0=a+PR, dLat=0;           // the pin's edges, and its nearest edge's offset from the track line
-    if(hi0<r) dLat=r-hi0; else if(lo0>r) dLat=lo0-r;
-    var sag=(dLat<r)?r-Math.sqrt(r*r-dLat*dLat):r;      // the height the offset costs the barrier
-    var hReq=MINEFF+sag;                                 // the stand-out the barrier needs
+    /* ---- the pins' stand-out from the wall distances ---- */
+    var lo0=a-PR, hi0=a+PR;                              // pin A's edges
+    var dLat=Math.max(0,ae-PR), dLatB=Math.max(0,be-PR); // each pin's nearest edge's offset from the track line
+    function sagOf(d){ return (d<r)?r-Math.sqrt(r*r-d*d):r; }   // the height the offset costs the barrier
+    var sag=sagOf(dLat), sagB=sagOf(dLatB);
+    var hReq=MINEFF+Math.max(sag,sagB);                  // the stand-out both barriers need
     pinLen=Math.max(MINLEN, Math.ceil(BOARD+hReq));      // whole millimeters above the axle's material
     hA=hB=pinLen-BOARD;                                  // the stand-out the pins get
     HUB=Math.ceil((hA+STROKE_RESERVE)/STROKE_STEP)*STROKE_STEP;
     var reachA=w(hA)+PR, reachB=w(hB)+PR;
-    var effBar=hA-sag;
+    var effBar=hA-sag, effBarB=hB-sagB;
 
     /* ---- front view ---- */
     var d=dLat;
-    var blocked = dLat < w(hA)-1e-9;
+    var blocked = dLat < w(hA)-1e-9, caught = dLatB < w(hB)-1e-9;
     var fLo=FX0+lo0*SF, fHi=FX0+hi0*SF, fTop=FG-hA*SF;
-    var bLo=FX0+(a-BORE/2)*SF, bHi=FX0+(a+BORE/2)*SF;    // the board's edges at the hole
+    var bLo=FX0+(a-BOREA/2)*SF, bHi=FX0+(a+BOREA/2)*SF;    // the board's edges at the hole
     $('fFloorL').setAttribute('width',Math.max(0,bLo-FX0));
     $('fFloorR').setAttribute('x',bHi);
     $('fFloorR').setAttribute('width',Math.max(0,370-bHi));
@@ -361,22 +375,20 @@
     $('fPinAL').setAttribute('x',Math.max(fHi,bHi)+6);
     $('fPinAL').textContent='A · '+fmt(hA,1)+' mm';
 
-    /* ---- the spacing p from the wall distance ---- */
-    // L: ball 1's center behind A. B sits where it reaches OVERLAP into ball 1's back, and at
-    // most where it starts to touch ball 2, which rests against ball 1.
-    var L=(ae<reachA)?Math.sqrt(reachA*reachA-e*e):0;
-    var pMax=(ae<reachB)?L+2*r-Math.sqrt(reachB*reachB-e*e):L+2*r;
+    /* ---- the nudge from the spacing p ---- */
+    // L: ball 1's center behind A. B nudges fully where it reaches OVERLAP into ball 1's back, and
+    // at most where it starts to touch ball 2, which rests against ball 1.
+    var L=(ae<reachA)?Math.sqrt(reachA*reachA-ae*ae):0;
+    var pMax=(be<reachB)?L+2*r-Math.sqrt(reachB*reachB-be*be):L+2*r;
     var tgt=reachB-OVERLAP;
-    var p=(ae<tgt)?L+Math.sqrt(tgt*tgt-e*e):pMax;
-    if(p>pMax) p=pMax;
-    p=Math.round(p*10)/10;
-    var d1=Math.sqrt((p-L)*(p-L)+e*e), d2=Math.sqrt((L+2*r-p)*(L+2*r-p)+e*e);
+    var pNudge=(be<tgt)?Math.min(pMax,L+Math.sqrt(tgt*tgt-be*be)):pMax;
+    var d1=Math.sqrt((p-L)*(p-L)+be*be), d2=Math.sqrt((L+2*r-p)*(L+2*r-p)+be*be);
     var overlap=reachB-d1, gapBall2=d2-reachB;
     // B's rising tip meets ball 1 at height zc; frac is that height's share of the stroke.
     var need=d1-PR;
     var zc=(need<r)?r-Math.sqrt(Math.max(0,r*r-need*need)):hB+1;
     var frac=(zc-(hB-HUB))/HUB, aRest=hA-(zc-(hB-HUB));
-    $('pOut').textContent = blocked ? fmt(p,1)+' mm' : '—';
+    $('pOut').textContent = blocked ? fmt(pNudge,1)+' mm' : '—';
 
     /* ---- depths: clevis, joints, pivot, in mm above the board's top face, negative below ---- */
     pinLenAx=pinTotal-(AX/2+AXWALL);   // tip to axle center; the axle's material stays below it
@@ -408,12 +420,12 @@
 
     /* ---- coordinates and the drilling pattern ---- */
     $('cyA').textContent=fmt(a,1);
-    $('cdA').textContent=fmt(BORE,1); $('cdB').textContent=fmt(BORE,1);
-    $('cxB').textContent=fmt(-p,1); $('cyB').textContent=fmt(a,1);
-    buildTemplate(a,p);
+    $('cdA').textContent=fmt(BOREA,1); $('cdB').textContent=fmt(BOREB,1);
+    $('cxB').textContent=fmt(-p,1); $('cyB').textContent=fmt(b,1);
+    buildTemplate(a,b,p);
 
     /* ---- top view ---- */
-    var yTrack=TYW-TRACK*ST, yPin=TYW-a*ST;
+    var yTrack=TYW-TRACK*ST, yPin=TYW-a*ST, yPinB=TYW-b*ST;
     var xB1=TXA-L*ST, xB2=TXA-(L+2*r)*ST, xPB=TXA-p*ST;
     $('tB1').setAttribute('cx',xB1); $('tB1').setAttribute('cy',yTrack); $('tB1').setAttribute('r',r*ST);
     $('tB2').setAttribute('cx',xB2); $('tB2').setAttribute('cy',yTrack); $('tB2').setAttribute('r',r*ST);
@@ -422,11 +434,11 @@
     $('tB1L').setAttribute('x',xB1); $('tB1L').setAttribute('y',yTrack+5);
     $('tB2L').setAttribute('x',xB2); $('tB2L').setAttribute('y',yTrack+5);
     $('tPA').setAttribute('cx',TXA); $('tPA').setAttribute('cy',yPin); $('tPA').setAttribute('r',PR*ST);
-    $('tPB').setAttribute('cx',xPB);  $('tPB').setAttribute('cy',yPin); $('tPB').setAttribute('r',PR*ST);
+    $('tPB').setAttribute('cx',xPB);  $('tPB').setAttribute('cy',yPinB); $('tPB').setAttribute('r',PR*ST);
     $('tPAL').setAttribute('x',TXA);  $('tPAL').setAttribute('y',yPin-25);
-    $('tPBL').setAttribute('x',xPB);  $('tPBL').setAttribute('y',yPin-25);
+    $('tPBL').setAttribute('x',xPB);  $('tPBL').setAttribute('y',yPinB-25);
     $('tTickA').setAttribute('x1',TXA); $('tTickA').setAttribute('x2',TXA); $('tTickA').setAttribute('y1',yPin);
-    $('tTickB').setAttribute('x1',xPB); $('tTickB').setAttribute('x2',xPB); $('tTickB').setAttribute('y1',yPin);
+    $('tTickB').setAttribute('x1',xPB); $('tTickB').setAttribute('x2',xPB); $('tTickB').setAttribute('y1',yPinB);
     $('tDim').setAttribute('x1',xPB); $('tDim').setAttribute('x2',TXA);
     $('tDimT').setAttribute('x',(xPB+TXA)/2);
     $('tDimT').textContent='p = '+fmt(p,1)+' mm';
@@ -521,17 +533,17 @@
       g+=vdL(210, SY(yPiv), yFloorPx, fmt(FLOOR+yPiv,2), px-16);        // foot
       $('sDims').innerHTML=g;
     })();
-    var gbLo=sPB-BORE/2*SS, gbHi=sPB+BORE/2*SS, gaLo=SXA-BORE/2*SS, gaHi=SXA+BORE/2*SS;
+    var gbLo=sPB-BOREB/2*SS, gbHi=sPB+BOREB/2*SS, gaLo=SXA-BOREA/2*SS, gaHi=SXA+BOREA/2*SS;
     $('sFloor1').setAttribute('x',20); $('sFloor1').setAttribute('width',Math.max(0,gbLo-20));
     $('sFloor2').setAttribute('x',gbHi); $('sFloor2').setAttribute('width',Math.max(0,gaLo-gbHi));
     $('sFloor3').setAttribute('x',gaHi); $('sFloor3').setAttribute('width',Math.max(0,680-gaHi));
 
     /* ---- readings ---- */
     $('mBall').textContent=fmt(2*r,1); $('mBoard').textContent=fmt(BOARD,1);
-    $('fxBore').textContent='Ø '+fmt(BORE,1); $('fxAx').textContent='Ø '+fmt(AX,1);
+    $('fxBore').textContent='A Ø '+fmt(BOREA,1)+', B Ø '+fmt(BOREB,1); $('fxAx').textContent='Ø '+fmt(AX,1);
     $('fxWt').textContent=fmt(WT,1)+' mm';
     var stA=$('stampA'), stB=$('stampB');
-    if(blocked){
+    if(blocked && caught){
       var dH=effBar, v=Math.sqrt(2*G*(dH/1000)/ROLL);   // the speed whose rolling energy lifts the ball over dH
       $('dhOut').textContent=fmt(dH,2)+' mm'; $('vOut').textContent=fmt(v,2)+' m/s';
       $('lenOut').textContent=fmt(pinTotal,1)+' mm';
@@ -542,37 +554,38 @@
       $('hAOut').textContent=fmt(hA,1)+' / '+fmt(hA-HUB,1)+' mm';
       $('hBOut').textContent=fmt(hB-HUB,1)+' / '+fmt(hB,1)+' mm';
       stA.className='stamp ok'; stA.childNodes[0].nodeValue='BLOCKS';
-      $('stampASub').textContent=(d===0)?'A covers the track line, the full '+fmt(hA,1)+' mm':'contact on the ball\'s flank, '+fmt(d,1)+' mm off the track line';
-      $('ovOut').textContent=fmt(overlap,2)+' mm';
+      $('stampASub').textContent=(d===0)?'A covers the track line, the full '+fmt(hA,1)+' mm':'contact on the ball\'s flank, '+fmt(d,1)+' mm off the track line, '+(a>TRACK?'presses it to the wall':'presses it off the wall');
+      $('dhBOut').textContent=fmt(effBarB,2)+' mm';
+      $('ovOut').textContent=overlap>0?fmt(overlap,2)+' mm':'—';
       $('clOut').textContent=fmt(gapBall2,2)+' mm';
-      $('hubOut').textContent=fmt(frac*100,0)+' % of the stroke';
-      $('aRestOut').textContent=fmt(Math.max(0,aRest),2)+' mm';
+      $('hubOut').textContent=overlap>0?fmt(frac*100,0)+' % of the stroke':'—';
+      $('aRestOut').textContent=overlap>0?fmt(Math.max(0,aRest),2)+' mm':'—';
       if(overlap>=NUDGE_OK){ stB.className='stamp ok'; stB.childNodes[0].nodeValue='NUDGE OK';
         $('stampBSub').textContent='B pushes ball 1 while A sinks'; }
       else if(overlap>0){ stB.className='stamp ok'; stB.childNodes[0].nodeValue='NUDGE WEAK';
         $('stampBSub').textContent='B reaches only '+fmt(overlap,2)+' mm into ball 1'; }
-      else { stB.className='stamp no'; stB.childNodes[0].nodeValue='NO NUDGE';
-        $('stampBSub').textContent='B misses ball 1 at this offset'; }
+      else { stB.className='stamp ok'; stB.childNodes[0].nodeValue='SLOPE ONLY';
+        $('stampBSub').textContent='B stays '+fmt(-overlap,2)+' mm off ball 1, which rolls off down the slope'; }
     } else {
-      ['dhOut','vOut','lenOut','lenAxOut','hubOut2','hAOut','hBOut','ovOut','clOut','hubOut','aRestOut',
+      ['dhOut','dhBOut','vOut','lenOut','lenAxOut','hubOut2','hAOut','hBOut','ovOut','clOut','hubOut','aRestOut',
        'fxLen','fxH','fxHub'].forEach(function(id){ $(id).textContent='—'; });
-      stA.className='stamp no'; stA.childNodes[0].nodeValue='ROLLS PAST';
-      $('stampASub').textContent='A sits too far out to meet the ball';
-      stB.className='stamp no'; stB.childNodes[0].nodeValue='NO FUNCTION';
-      $('stampBSub').textContent='without a block there is no nudge';
+      stA.className='stamp '+(blocked?'ok':'no'); stA.childNodes[0].nodeValue=blocked?'BLOCKS':'ROLLS PAST';
+      $('stampASub').textContent=blocked?'A holds ball 1':'A misses the ball at this wall distance';
+      stB.className='stamp no'; stB.childNodes[0].nodeValue=caught?'NO FUNCTION':'ROLLS PAST';
+      $('stampBSub').textContent=caught?'without A no ball waits':'B misses the ball at this wall distance';
     }
   }
 
   /* The drilling pattern for a printed drilling jig: a sketch with dimensions, not to scale.
      The wall face is the reference edge at the bottom, pin A the reference at X = 0. */
-  function buildTemplate(a,p){
+  function buildTemplate(a,b,p){
     var S=30, M=112;
     var pts=[
-      {x:-p, y:a, d:BORE, s:'B'},
-      {x:0,  y:a, d:BORE, s:'A'}
+      {x:-p, y:b, d:BOREB, s:'B'},
+      {x:0,  y:a, d:BOREA, s:'A'}
     ];
     var xmin=pts[0].x-3.2, xmax=3.2;
-    var top=a*S;
+    var top=Math.max(a,b)*S;
     var wallY=top+152;
     var PAD=26;
     var W=M+(xmax-xmin)*S+170, H=wallY+52;
@@ -581,14 +594,15 @@
     var g='';
 
     // the wall line at the bottom, hatched below it
-    var wx0=PX(xmin)-30, wx1=PX(xmax)+18;
+    var wx0=PX(xmin)-30, wx1=PX(xmax)+64;
     g+='<line x1="'+wx0+'" y1="'+wallY+'" x2="'+wx1+'" y2="'+wallY+'" stroke="#2b2a27" stroke-width="2.2"/>';
     for(var hx=wx0;hx<wx1;hx+=11)
       g+='<line x1="'+hx+'" y1="'+wallY+'" x2="'+(hx-8)+'" y2="'+(wallY+9)+'" stroke="#8a8781" stroke-width="1"/>';
     g+='<text x="'+wx0+'" y="'+(wallY+27)+'" font-size="13" font-weight="700" fill="#2b2a27">Guide wall, reference edge Y = 0</text>';
 
-    // the center line of the row of holes
-    g+='<line x1="'+(PX(xmin)-14)+'" y1="'+PY(a)+'" x2="'+PX(xmax)+'" y2="'+PY(a)+'" stroke="#b9b4a6" stroke-width="1" stroke-dasharray="7 5"/>';
+    // each hole's center line, out to its dimension from the wall
+    g+='<line x1="'+(PX(xmin)-41)+'" y1="'+PY(b)+'" x2="'+PX(-p)+'" y2="'+PY(b)+'" stroke="#b9b4a6" stroke-width="1" stroke-dasharray="7 5"/>';
+    g+='<line x1="'+(PX(0)+80)+'" y1="'+PY(a)+'" x2="'+(PX(xmax)+41)+'" y2="'+PY(a)+'" stroke="#b9b4a6" stroke-width="1" stroke-dasharray="7 5"/>';
 
     // the holes
     pts.forEach(function(q){
@@ -616,12 +630,13 @@
       return t;
     }
 
-    // the X dimension above the holes, and the Y dimension from the wall on the left
+    // the X dimension above the holes, and each hole's Y dimension from the wall beside it
     var y1=wallY-top-42;
-    g+=dimH(PX(-p), PX(0), y1, fmt(p,1), PY(a)-24);
+    g+=dimH(PX(-p), PX(0), y1, fmt(p,1), wallY-top-24);
     g+='<text x="'+(PX(0)+14)+'" y="'+(y1-34)+'" font-size="12" fill="#6b6963">Reference: pin A (X = 0)</text>';
     var vx=PX(xmin)-34;
-    g+=dimV(wallY, PY(a), vx, fmt(a,1));
+    g+=dimV(wallY, PY(b), vx, fmt(b,1));
+    g+=dimV(wallY, PY(a), PX(xmax)+34, fmt(a,1));
     g+='<text x="'+(wx0-10)+'" y="'+(wallY+27)+'" font-size="11.5" fill="#6b6963" text-anchor="end">Y from wall</text>';
 
     var svg=$('tplSvg');
@@ -629,7 +644,7 @@
     svg.setAttribute('viewBox',''+(-PAD)+' '+(-PAD)+' '+(W+2*PAD)+' '+(H+2*PAD));
     svg.setAttribute('style','width:min(860px,86vw);height:auto;background:#fdfcf7');
     svg.innerHTML='<defs><marker id="dimArr" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M2 1L8 5L2 9" fill="none" stroke="#6b6963" stroke-width="1.5" stroke-linecap="round"/></marker></defs>'+g;
-    $('tplMeta').textContent=' · a = '+fmt(a,1)+' · p = '+fmt(p,1);
+    $('tplMeta').textContent=' · A '+fmt(a,1)+' and B '+fmt(b,1)+' from the wall · p = '+fmt(p,1);
   }
 
   $('print').addEventListener('click',function(){ $('tpl').classList.add('open'); });
@@ -701,6 +716,8 @@
   })();
 
   $('a').addEventListener('input',update);
+  $('b').addEventListener('input',update);
+  $('p').addEventListener('input',update);
   $('fl').addEventListener('input',update);
   $('pd').addEventListener('input',update);
   update();
