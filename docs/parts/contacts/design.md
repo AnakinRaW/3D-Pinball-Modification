@@ -8,8 +8,8 @@ The ball store in the [drain](../../firmware/components/drain.md#ball-store) hol
 
 | Foil | Lies | Wired to |
 |---|---|---|
-| front | on the track floor between the seesaw's two fingers, which stand 9 mm apart | E-1 of the port expander |
-| back | on the track floor behind the rear finger, up to the store's entry | E-2 of the port expander |
+| front | on the track floor between the seesaw's two fingers, which stand 9 mm apart | E-2 of the port expander |
+| back | on the track floor behind the rear finger, up to the store's entry | E-1 of the port expander |
 | wall | on the track's side wall, along both places | GND on the [port expander board](../port-expander/design.md) |
 
 The rear finger's slot through the track separates the front foil from the back foil.
@@ -63,7 +63,7 @@ A very hard hit on a bell can go uncounted, although the bell rings.
 | 2 | stock bell, paint removed with sandpaper | bell 1 on E-6, bell 2 on E-7 |
 | 2 | washer | under each bell, which it raises |
 | 1 | conductive fabric tape with conductive adhesive | glued onto the playfield around the bells, wired to the GND rail |
-| 3 | conductive foil from the spare parts of the stock machine | glued into the ball store, the front foil on E-1, the back foil on E-2, the wall foil wired to the GND rail |
+| 3 | conductive foil from the spare parts of the stock machine | glued into the ball store, the front foil on E-2, the back foil on E-1, the wall foil wired to the GND rail |
 | shared | Microchip MCP23008-E/P | U1, listed and counted in the [port expander](../port-expander/design.md#part-list) |
 
 ## Appendix: derivations

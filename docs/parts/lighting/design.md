@@ -62,7 +62,7 @@ The perimeter segments lie in the transparent trenches along the side panels, li
 
 The strip's currents are [measured](../../research/Custom/sezo-ws2812b-strip.md). The colors were measured on a piece of two LEDs cut from it, the dark draw on the whole strip. At full brightness one LED draws 5.55 mA for red, 6.15 mA for green and 6.1 mA for blue, 17.8 mA for white. Its controller draws 0.42 mA even while the LED is dark. All LEDs of the layout together draw 0.1 A that way.
 
-This machine is designed for power supplies which deliver 3 to 6 A. The [power design](../power/design.md#adapter) reserves 0.91 A for the permanent consumers, the Teensy with its SD card, the audio, the display, the IR board and the servo at rest. Without the solenoids, that leaves at least 2.09 A for the lighting.
+This machine is designed for power supplies which deliver 3 to 6 A. The [power design](../power/design.md#adapter) reserves 0.92 A for the permanent consumers, the Teensy with its SD card, the audio, the display, the IR board and the servo at rest. Without the solenoids, that leaves at least 2.08 A for the lighting.
 
 The adapter's rating is set in the [machine config](../../firmware/components/config.md). The [lighting driver](../../firmware/drivers/lighting.md) picks the matching profile from that setting at start-up. The 3 A profile is the default and the fallback after any error.
 

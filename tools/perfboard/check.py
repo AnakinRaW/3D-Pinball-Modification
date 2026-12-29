@@ -279,6 +279,13 @@ def check(L):
                                                                 and faces_up):
             E.append(f"{p.ref} sits on the bottom, which only a sensor may, or a 90 degree "
                      f"header opposite the sensors")
+    # a side-looking sensor has one lead left of its lens, so its two holes set the way it looks
+    for p in L.parts:
+        if p.kind == "side_led":
+            looks = 1 if (p.spec["left"] == p.spec["pins"][0]) == bool(p.opt.get("under")) else -1
+            if p.opt.get("facing", 1) != looks:
+                E.append(f"{p.ref} looks the other way with its leads in these holes: facing its "
+                         f"lens with the leads down, {p.spec['left']} is on the left")
     for p in L.parts:
         if p.kind == "to220" and p.opt.get("tab", 1) != 1:
             E.append(f"{p.ref} has its tab right of the way from pin 1 to pin 3, which only its "

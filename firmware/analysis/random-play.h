@@ -155,6 +155,7 @@ private:
     void ran(uint16_t handler) override;
     // GameDrain
     uint8_t stored() const override { return store; }
+    bool ballAt(Place place) const override { return store > (place == Place::FRONT ? 0 : 1); }
     bool release() override;
     bool releasing() const override { return releaseRuns; }
     // GameScoop

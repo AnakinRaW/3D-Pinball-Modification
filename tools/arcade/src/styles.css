@@ -4412,11 +4412,23 @@ button.link-pill:hover:not(:disabled) {
   color: var(--muted);
   border: 1px solid var(--line);
 }
-.gauge-sensor {
+.gauge-store {
+  display: flex;
+  justify-content: center;
+  gap: 8px;
+}
+.gauge-store .gauge-badge.on {
+  background: var(--accent);
+  color: var(--on-accent);
+  box-shadow: 0 0 8px var(--accent);
+}
+.gauge-sensor,
+.gauge-store .gauge-badge {
   position: relative;
   overflow: hidden;
 }
-.gauge-sensor .flash {
+.gauge-sensor .flash,
+.gauge-store .flash {
   position: absolute;
   inset: 0;
   background: #fff;

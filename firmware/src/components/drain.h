@@ -15,10 +15,10 @@
 
 class Drain : public Component, public GameDrain {
 public:
-    /// The contact driver's source of the front foil on E-1, under the ball waiting at the front.
-    static constexpr uint8_t FRONT_SOURCE = 0;   // contacts design: E-1's source
-    /// The contact driver's source of the back foil on E-2, under a second ball in the store.
-    static constexpr uint8_t BACK_SOURCE = 1;   // contacts design: E-2's source
+    /// The contact driver's source of the back foil on E-1, under a second ball in the store.
+    static constexpr uint8_t BACK_SOURCE = 0;   // contacts design: E-1's source
+    /// The contact driver's source of the front foil on E-2, under the ball waiting at the front.
+    static constexpr uint8_t FRONT_SOURCE = 1;   // contacts design: E-2's source
     /// The time past the servo's travel for a released ball to reach the exit's channel.
     static constexpr uint32_t ROLL_MS = 2000;   // drain.md: the ball's roll to exit
     /// The drain lamp's name in the machine config.
@@ -51,6 +51,9 @@ public:
 
     /// Gets how many balls lie on the front and the back foil at this moment.
     uint8_t stored() const override;
+
+    /// Gets whether a ball lies on the foil of a place in the store at this moment.
+    bool ballAt(Place place) const override;
 
     /// Moves the separator to its end position, which lets the front ball into the plunger lane.
     ///

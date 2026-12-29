@@ -90,7 +90,7 @@ for _n, _e in ((1, "E-6"), (2, "E-7")):
                    src="port-expander/design.md, the driver switches every input's pull-up on"),
               reads(f"U1 at {_e}", src="DS20001919F, Table 1-1: GP5 and GP6 are U1's inputs"))
 
-for _slot, _e, _gp in (("front", "E-1", "GP0"), ("back", "E-2", "GP1")):
+for _slot, _e, _gp in (("front", "E-2", "GP1"), ("back", "E-1", "GP0")):
     MODEL.net(f"Ball store {_slot}",
               contact(f"a ball between the {_slot} floor foil and the wall foil at GND",
                       src="design.md, the wall foil takes its ground from the Teensy motherboard"),

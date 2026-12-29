@@ -150,9 +150,9 @@ def contacts_chip(b):
                          (7, "J-PE-BELLS", 3), (8, "J-PE-SPARE", 1)):
         b.net(f"E-{n}", f"U1.{9 + n}", f"{conn}.{pin}", color="green", label=f"E-{n}")
     b.contact("J-PE-STORE.2", "J-PE-STORE.1",
-              what="a stored ball between the front and the wall foil")
-    b.contact("J-PE-STORE.3", "J-PE-STORE.1",
               what="a stored ball between the back and the wall foil")
+    b.contact("J-PE-STORE.3", "J-PE-STORE.1",
+              what="a stored ball between the front and the wall foil")
     b.contact("J-PE-SWITCH.1", "J-PE-SWITCH.2", what="the toggle switch in position 1")
     b.contact("J-PE-BELLS.1", "J-PE-BELLS.2", what="the ball between bell 1 and the bell foil")
     b.contact("J-PE-BELLS.3", "J-PE-BELLS.4", what="the ball between bell 2 and the bell foil")

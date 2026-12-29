@@ -2,7 +2,7 @@
 // firmware/src/drivers/ir-sensing.h reads the sensors as the firmware does, and the program sends
 // their values over USB, where firmware/tools/ir-view.py draws them.
 //
-// Wiring: the IR board with its isolator board, the sensors on J-S1 and J-S2, which converter U1
+// Wiring: the IR board with its isolator board, the sensors on J-IR-GREEN and J-IR-FREE1, which U1
 // reads on CH0 and CH1 as channels 0 and 1. The isolator keeps the board's rail away from the
 // Teensy's pins. A build with IR_SMALL_BENCH reads the sensors on pins 15 and 16 with the Teensy's
 // ADC instead. Those sensors and their emitters take their supply from the Teensy's 3V3 pin
@@ -44,7 +44,7 @@ constexpr IrReader READER = IrReader::TEENSY_ADC;
 #else
 constexpr IrReader READER = IrReader::MCP3008;
 #endif
-constexpr uint8_t CHANNELS[] = {0, 1};   // the bench's sensors, J-S1 and J-S2 or pins 15 and 16
+constexpr uint8_t CHANNELS[] = {0, 1};   // the bench's sensors, on pins 15 and 16
 constexpr uint8_t COUNT = sizeof CHANNELS;
 constexpr uint8_t DRAIN =
     1;   // the channel that takes the drain's rule, as the machine's beam does

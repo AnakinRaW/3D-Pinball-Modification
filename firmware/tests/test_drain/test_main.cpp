@@ -6,7 +6,7 @@
 //
 //   at-start        the balls in the store at the first update() raise no BALL_STORED
 //   stored          each ball that closes a foil gives BALL_STORED with the balls stored, two
-//                   balls at once give two, and stored() reads the foils
+//                   balls at once give two, and stored() and ballAt() read the foils
 //   release         release() moves the separator out and refuses while it runs or the store is
 //                   empty, and the exit's ball gives BALL_RELEASED and moves it back
 //   release-failed  without the exit's ball the release ends after the travel and the roll with
@@ -32,8 +32,8 @@ constexpr uint32_t READ_US = 570;     // port-expander design: one read on the b
 constexpr uint32_t US_PER_MS = 1000;
 constexpr uint32_t PASS_US = 1000;      // the time a pass of the main loop takes, an estimate
 constexpr uint32_t STEP_US = 1000000;   // between two tests, longer than every span they take
-constexpr uint8_t E1 = 0x01;            // the front foil
-constexpr uint8_t E2 = 0x02;            // the back foil
+constexpr uint8_t BACK = 0x01;          // the back foil's pin, E-1
+constexpr uint8_t FRONT = 0x02;         // the front foil's pin, E-2
 constexpr uint8_t E4_SOURCE = 3;        // a hit target's contact
 constexpr uint8_t BEAM = 15;            // the drain's IR channel
 constexpr uint8_t EXIT = 6;             // the exit's IR channel
@@ -148,13 +148,14 @@ static Drain counted(uint32_t timeUs, uint8_t levels) {
 // update() itself make no event.
 static void testAtStart() {
     GPT2_CNT = T0_US;
-    const uint8_t atStart[READ_BYTES] = {0, EVERY_PIN & ~E1, EVERY_PIN & ~E1};
+    const uint8_t atStart[READ_BYTES] = {0, EVERY_PIN & ~FRONT, EVERY_PIN & ~FRONT};
     bus.waitIn = atStart;
     TEST_ASSERT_TRUE(contacts.begin());
     bus.waitIn = nullptr;
     Drain drain(servo, contacts, irSensing, lamps);
     Made made;
-    TEST_ASSERT_TRUE(hand(drain, {T0_US, DriverEventType::CONTACT_CLOSED, 0, 0}, made));
+    TEST_ASSERT_TRUE(
+        hand(drain, {T0_US, DriverEventType::CONTACT_CLOSED, Drain::FRONT_SOURCE, 0}, made));
     TEST_ASSERT_EQUAL_UINT8(0, made.count);
     TEST_ASSERT_EQUAL_UINT8(0, pass(drain, T0_US + PASS_US).count);
     TEST_ASSERT_EQUAL_UINT8(1, drain.stored());
@@ -167,30 +168,33 @@ static void testStored() {
     TEST_ASSERT_EQUAL_UINT8(0, drain.stored());
     // A ball reaches the front foil, then one the back foil.
     t += STEP_US;
-    set(t, EVERY_PIN & ~E1);
+    set(t, EVERY_PIN & ~FRONT);
     Made made = pass(drain, t + PASS_US);
     TEST_ASSERT_EQUAL_UINT8(1, made.count);
     TEST_ASSERT_TRUE(made.events[0].type == EventType::BALL_STORED);
     TEST_ASSERT_EQUAL_UINT32(1, made.events[0].payload);
     TEST_ASSERT_EQUAL_UINT32(t, made.events[0].time);
+    TEST_ASSERT_TRUE(drain.ballAt(Drain::Place::FRONT));
+    TEST_ASSERT_FALSE(drain.ballAt(Drain::Place::BACK));
     t += STEP_US;
-    set(t, EVERY_PIN & ~(E1 | E2));
+    set(t, EVERY_PIN & ~(FRONT | BACK));
     made = pass(drain, t + PASS_US);
     TEST_ASSERT_EQUAL_UINT8(1, made.count);
     TEST_ASSERT_TRUE(made.events[0].type == EventType::BALL_STORED);
     TEST_ASSERT_EQUAL_UINT32(2, made.events[0].payload);
     TEST_ASSERT_EQUAL_UINT8(2, drain.stored());
+    TEST_ASSERT_TRUE(drain.ballAt(Drain::Place::BACK));
     // A ball that rocks off the back foil and back gives no further event.
     t += STEP_US;
-    set(t, EVERY_PIN & ~E1);
-    set(t + STEP_US / 2, EVERY_PIN & ~(E1 | E2));
+    set(t, EVERY_PIN & ~FRONT);
+    set(t + STEP_US / 2, EVERY_PIN & ~(FRONT | BACK));
     TEST_ASSERT_EQUAL_UINT8(0, pass(drain, t + STEP_US).count);
 
     // Two balls that close both foils in one read give two events.
     t += 2 * STEP_US;
     Drain empty = counted(t, EVERY_PIN);
     t += STEP_US;
-    set(t, EVERY_PIN & ~(E1 | E2));
+    set(t, EVERY_PIN & ~(FRONT | BACK));
     made = pass(empty, t + PASS_US);
     TEST_ASSERT_EQUAL_UINT8(2, made.count);
     TEST_ASSERT_TRUE(made.events[1].type == EventType::BALL_STORED);
@@ -205,7 +209,7 @@ static void testRelease() {
     TEST_ASSERT_FALSE(empty.releasing());
 
     t += STEP_US;
-    Drain drain = counted(t, EVERY_PIN & ~(E1 | E2));
+    Drain drain = counted(t, EVERY_PIN & ~(FRONT | BACK));
     t += 2 * PASS_US;
     GPT2_CNT = t;
     const uint32_t movesBefore = servo.moves;
@@ -217,7 +221,7 @@ static void testRelease() {
 
     // The back ball rolls onto the front foil, and the exit sees the released ball.
     t += servo.travelMs() * US_PER_MS;
-    set(t, EVERY_PIN & ~E1);
+    set(t, EVERY_PIN & ~FRONT);
     TEST_ASSERT_EQUAL_UINT8(0, pass(drain, t + PASS_US).count);
     t += 2 * PASS_US;
     Made made;
@@ -248,7 +252,7 @@ static void testRelease() {
     TEST_ASSERT_TRUE(hand(drain, {t + 2 * PASS_US, DriverEventType::BALL_DETECTED, EXIT, 0}, made));
     TEST_ASSERT_EQUAL_UINT32(0, made.events[0].payload);
     t += STEP_US;
-    set(t, EVERY_PIN & ~E1);
+    set(t, EVERY_PIN & ~FRONT);
     made = pass(drain, t + PASS_US);
     TEST_ASSERT_EQUAL_UINT8(1, made.count);
     TEST_ASSERT_EQUAL_UINT32(1, made.events[0].payload);
@@ -256,7 +260,7 @@ static void testRelease() {
 
 static void testReleaseFailed() {
     uint32_t t = T0_US + 20 * STEP_US;
-    Drain drain = counted(t, EVERY_PIN & ~E1);
+    Drain drain = counted(t, EVERY_PIN & ~FRONT);
     t += 2 * PASS_US;
     GPT2_CNT = t;
     TEST_ASSERT_TRUE(drain.release());

@@ -14,10 +14,10 @@ EM = "Emitter"
 RX = "Receiver"
 BALL = "Ball"
 
-# -- the emitter, on channel 16 of the IR board -------------------------------
+# -- the emitter, behind the IR board's J-IR-BEAM -------------------------------
 with MODEL.block("EMITTER", section=EM):
     # The IR board's rail feeds the emitter's anode, and its LED switch pulls the cathode low
-    # through R16 while a phase is lit.
+    # through R10 while a phase is lit.
     MODEL.uses("v_out_min", of="ir-reflective")
     MODEL.uses("v_ds_irl", of="ir-reflective")
     ds("vf_max", 1.6, "V", sheet=EMITTER, src=f"{AM}, page 2, Electrical / Optical Characteristics, "
@@ -109,7 +109,7 @@ with MODEL.block("LIT", section=RX):
 
 # -- the channel's reading -----------------------------------------------------
 with MODEL.block("READING", section=RX):
-    # The receiver's emitter drives the channel node, which R32 pulls down to ground.
+    # The receiver's emitter drives the channel node, which R26 pulls down to ground.
     MODEL.uses("r_pd", of="ir-reflective")
     MODEL.uses("step_max", of="ir-reflective")
     fig("r_pd_lo", "kΩ", "r_pd * (1 - kit_tol)", moves="+r_pd -kit_tol")
@@ -148,7 +148,7 @@ _I("the forward voltage taken at 20 mA bounds it at the emitter's least current"
 _I("the emitter's current stays inside its derating at the ambient the build assumes",
    "i_f_max <= i_f_derated")
 _I("the emitter dissipates less than it allows", "p_led_max < p_d_led")
-_I("R16 stays inside its rating with the whole rail across it", "p_r_e_max <= p_kit")
+_I("R10 stays inside its rating with the whole rail across it", "p_r_e_max <= p_kit")
 _I("the receiver is at least as sensitive at the emitter's peak as where its current is given",
    "s_940 >= s_950")
 _I("the clear beam moves the reading by more than the least ball signal the IR channels accept",
@@ -169,7 +169,7 @@ MODEL.curve("Figure 7, relative spectral sensitivity past its peak",
 # schematic.py declares the carrier board pin by pin. It reaches the Teensy only through the IR
 # board's converters.
 MODEL.schematic("schematic.py")
-MODEL.names("R16", "R32", why="the IR board's emitter resistor and pull-down of channel 16, "
+MODEL.names("R10", "R26", why="the IR board's emitter resistor and pull-down of the beam's channel, "
             "which the ir-reflective part list holds")
 
 MODEL.draws(pool="device monitor")
