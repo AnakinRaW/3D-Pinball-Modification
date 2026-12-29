@@ -140,9 +140,10 @@ public:
     /// stays out of LVGL. It becomes SCREEN_TAPPED when it leaves the screen within TAP_MS and
     /// within Touch::SLOP_PX of where it came down. It becomes SCREEN_HELD on TOUCH_HELD.
     ///
-    /// A touch that comes down in the right EDGE_PX beside every object of the host's layer waits
-    /// until it shows what it is. Moved Touch::SLOP_PX or more to the left, it is the host's swipe,
-    /// which reaches neither LVGL nor the game. Otherwise it goes on as a touch anywhere else.
+    /// A touch that comes down in the right EDGE_PX beside every object of the host's layer, or on
+    /// one that leaves the edge to the swipe, waits until it shows what it is. Moved Touch::SLOP_PX
+    /// or more to the left, it is the host's swipe, which reaches neither LVGL nor the game.
+    /// Otherwise it goes on as a touch anywhere else.
     ///
     /// A flipper button's press and its release go to the controls as FlipperFocus::press() hands
     /// them on, and reach the game as FLIPPER_PRESSED and FLIPPER_RELEASED where no control takes
@@ -264,6 +265,10 @@ private:
     ///           left the screen.
     Edge edge(uint16_t& x);
 
+    /// Lets the host's swipe start at the right edge over @p obj, an object of the host's layer
+    /// that otherwise keeps every touch.
+    static void leaveEdge(lv_obj_t* obj);
+
     /// Gets the host's layer, the parent of the host's objects, in front of LVGL's popups and of
     /// everything the game shows.
     lv_obj_t* hostLayer() { return host; }
@@ -314,6 +319,10 @@ private:
     /// Gets the object of the host's layer under a point that takes touches, nullptr where there
     /// is none.
     lv_obj_t* hostAt(TouchPoint at) const;
+
+    /// Gets whether a touch at the right edge may become the host's swipe, which it may where no
+    /// object of the host's layer keeps it.
+    bool edgeFree(TouchPoint at) const;
 
     /// Hands LVGL the finger at a point.
     void press(TouchPoint at, bool down);

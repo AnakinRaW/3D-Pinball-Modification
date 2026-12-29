@@ -1,16 +1,17 @@
 # The page of BallsView over a game that waits for its balls. Each ball the drain has to hold has a
 # place, place_one and place_two, and the steel ball in it shows once the drain holds that ball. The
 # second place shows only for a game that needs two. {stored} is the count of the balls in the drain
-# and {wanted} the count the game needs.
+# and {wanted} the count the game needs. The widget confirm holds the line that names the gestures
+# past the page, and a press of both flipper buttons presses it.
 page:
   - sunburst_background: {dim: false}
-  - lettering: {text: BALL MISSING, font: display, size: 30, outline: 2, h_align: center, margin: [0, 44, 0, 0]}
+  - lettering: {text: BALL MISSING, font: display, size: 30, outline: 2, h_align: center, margin: [0, 28, 0, 0]}
   - stack:
       name: places
       flow: row
       gap: 24
       h_align: center
-      margin: [0, 104, 0, 0]
+      margin: [0, 78, 0, 0]
       children:
         - rect:
             name: place_one
@@ -34,5 +35,15 @@ page:
             border_color: gold
             children:
               - rect: {name: ball_two, width: 34, height: 34, radius: 17, color: cream, gradient: gray, h_align: center, v_align: center}
-  - label: {text: PUT EVERY BALL INTO THE DRAIN, font: display, size: 14, h_align: center, margin: [0, 170, 0, 0]}
-  - label: {text: "{stored} of {wanted} in the drain", font: text, size: 14, color: muted, h_align: center, margin: [0, 198, 0, 0]}
+  - label: {text: PUT EVERY BALL INTO THE DRAIN, font: display, size: 14, h_align: center, margin: [0, 140, 0, 0]}
+  - label: {text: "{stored} of {wanted} in the drain", font: text, size: 14, color: muted, h_align: center, margin: [0, 164, 0, 0]}
+  - rect:
+      name: confirm
+      width: 308
+      height: 24
+      radius: 12
+      opacity: 0
+      h_align: center
+      margin: [0, 192, 0, 0]
+      children:
+        - label: {text: "All in? Double tap or both flippers twice.", font: text, size: 14, color: gold, h_align: center, v_align: center}

@@ -867,7 +867,7 @@ void shakePage(lv_obj_t* parent) {
 }
 
 void ballsPage(lv_obj_t* parent) {
-    missingBalls.build(parent);
+    missingBalls.build(parent, nullptr, nullptr);
     missingBalls.show(1, 2);
     noteBuilt("balls-view", missingBalls.built());
     gameRuns(parent);

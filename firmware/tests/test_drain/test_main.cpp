@@ -17,6 +17,11 @@
 //                   separator moved by something else starts the count anew
 //   known           known() counts the balls in the store, on the playfield and on their way back,
 //                   and never more than the machine holds
+//   confirm         the player's word fills the count up, takes the balls outside the store into it
+//                   and raises no event
+//   reset           the end of a game ends a release and closes the store, and a ball that only the
+//                   player's word gave or whose release failed leaves the count, unless the foils
+//                   show it
 //   release         release() moves the separator out and refuses while it runs or the store is
 //                   empty, and the exit's ball gives BALL_RELEASED and moves it back
 //   release-jiggle  a release whose ball does not reach the exit turns the separator back and forth
@@ -38,6 +43,7 @@
 
 #include "core/pins.h"
 #include "components/drain.h"
+#include "host/drain-access.h"
 #include "logging/warning-list.h"
 #include <string.h>
 #include <unity.h>
@@ -721,6 +727,116 @@ static void testKnown() {
     TEST_ASSERT_EQUAL_UINT8(1, one.known());
 }
 
+static void testConfirm() {
+    // The foils show neither ball, and one more has just drained.
+    uint32_t t = T0_US + 250 * STEP_US;
+    Drain drain = counted(t, EVERY_PIN);
+    Made made;
+    t += STEP_US;
+    TEST_ASSERT_TRUE(hand(drain, {t, DriverEventType::BALL_DRAINED, 0, 0}, made));
+    DrainAccess::confirm(drain, 1);
+    TEST_ASSERT_EQUAL_UINT8(1, drain.stored());
+    TEST_ASSERT_EQUAL_UINT8(1, drain.known());
+    // The drained ball is the confirmed one, so neither its time nor its foil adds a ball.
+    t += Drain::STORE_MS * US_PER_MS;
+    TEST_ASSERT_EQUAL_UINT8(0, pass(drain, t).count);
+    set(t + PASS_US, EVERY_PIN & ~FRONT);
+    TEST_ASSERT_EQUAL_UINT8(0, pass(drain, t + 2 * PASS_US).count);
+    TEST_ASSERT_EQUAL_UINT8(1, drain.stored());
+    // A ball the drain let out counts as back, and a confirmed ball can be released.
+    for (uint8_t i = 0; i < 2; ++i) {
+        t += STEP_US;
+        GPT2_CNT = t;
+        TEST_ASSERT_TRUE(drain.release());
+        t += STEP_US;
+        TEST_ASSERT_TRUE(hand(drain, {t, DriverEventType::BALL_DETECTED, EXIT, 0}, made));
+        TEST_ASSERT_TRUE(made.events[0].type == EventType::BALL_RELEASED);
+        TEST_ASSERT_EQUAL_UINT8(0, drain.stored());
+        t += STEP_US;
+        pass(drain, t);
+        DrainAccess::confirm(drain, 1);
+        TEST_ASSERT_EQUAL_UINT8(1, drain.stored());
+        TEST_ASSERT_EQUAL_UINT8(1, drain.known());
+    }
+    // The count passes the machine's balls never, and a smaller number takes none away.
+    DrainAccess::confirm(drain, Drain::BALLS + 1);
+    TEST_ASSERT_EQUAL_UINT8(Drain::BALLS, drain.stored());
+    DrainAccess::confirm(drain, 1);
+    TEST_ASSERT_EQUAL_UINT8(Drain::BALLS, drain.stored());
+}
+
+static void testReset() {
+    const Drain::Settings settings;
+    uint32_t t = T0_US + 280 * STEP_US;
+    // The foils show one ball, and the player's word adds the second.
+    {
+        Drain drain = counted(t, EVERY_PIN & ~FRONT);
+        DrainAccess::confirm(drain, 2);
+        TEST_ASSERT_EQUAL_UINT8(2, drain.stored());
+        const uint32_t movesBefore = servo.moves;
+        DrainAccess::reset(drain);
+        TEST_ASSERT_EQUAL_UINT8(1, drain.stored());
+        TEST_ASSERT_EQUAL_UINT8(1, drain.known());
+        TEST_ASSERT_EQUAL_UINT32(movesBefore, servo.moves);
+        // A foil that shows the confirmed ball once proves it for good.
+        DrainAccess::confirm(drain, 2);
+        set(t + STEP_US, EVERY_PIN & ~(FRONT | BACK));
+        TEST_ASSERT_EQUAL_UINT8(0, pass(drain, t + STEP_US + PASS_US).count);
+        set(t + 2 * STEP_US, EVERY_PIN);
+        pass(drain, t + 2 * STEP_US + PASS_US);
+        DrainAccess::reset(drain);
+        TEST_ASSERT_EQUAL_UINT8(2, drain.stored());
+    }
+    // A confirmed ball that never comes leaves the count, with the release running and failed, and
+    // so does a counted one after a failure. The separator goes back.
+    for (const bool confirmed : {true, false}) {
+        for (const bool failed : {false, true}) {
+            t += 60 * STEP_US;
+            Drain drain = counted(t, confirmed ? EVERY_PIN : EVERY_PIN & ~FRONT);
+            if (confirmed) {
+                DrainAccess::confirm(drain, 1);
+            }
+            t += STEP_US;
+            set(t, EVERY_PIN);
+            pass(drain, t + PASS_US);
+            t += STEP_US;
+            GPT2_CNT = t;
+            TEST_ASSERT_TRUE(drain.release());
+            if (failed) {
+                t = runOut(drain, t, settings);
+                TEST_ASSERT_EQUAL_UINT8(1, pass(drain, t).count);
+            }
+            t += PASS_US;
+            GPT2_CNT = t;
+            DrainAccess::reset(drain);
+            TEST_ASSERT_EQUAL_UINT8(confirmed || failed ? 0 : 1, drain.stored());
+            TEST_ASSERT_TRUE(servo.position() == START);
+            TEST_ASSERT_TRUE(drain.releasing());
+            t += travelUs(servo.configured().speedDegS);
+            TEST_ASSERT_EQUAL_UINT8(0, pass(drain, t).count);
+            TEST_ASSERT_FALSE(drain.releasing());
+            // No failure follows into the next game.
+            t += 20 * STEP_US;
+            TEST_ASSERT_EQUAL_UINT8(0, pass(drain, t).count);
+        }
+    }
+    // A ball that rolls out while the separator goes back counts as released.
+    t += 60 * STEP_US;
+    Drain drain = counted(t, EVERY_PIN & ~FRONT);
+    t += STEP_US;
+    GPT2_CNT = t;
+    TEST_ASSERT_TRUE(drain.release());
+    DrainAccess::reset(drain);
+    Made made;
+    TEST_ASSERT_TRUE(hand(drain, {t + PASS_US, DriverEventType::BALL_DETECTED, EXIT, 0}, made));
+    TEST_ASSERT_EQUAL_UINT8(1, made.count);
+    TEST_ASSERT_TRUE(made.events[0].type == EventType::BALL_RELEASED);
+    TEST_ASSERT_EQUAL_UINT8(0, drain.stored());
+    TEST_ASSERT_EQUAL_UINT8(1, drain.known());
+    t += STEP_US;
+    pass(drain, t);
+}
+
 static void testOtherEvents() {
     constexpr uint32_t T_US = T0_US + 120 * STEP_US;
     Drain drain = counted(T_US, EVERY_PIN);
@@ -789,6 +905,8 @@ int main() {
     RUN_TEST(testRollIn);
     RUN_TEST(testCountHolds);
     RUN_TEST(testKnown);
+    RUN_TEST(testConfirm);
+    RUN_TEST(testReset);
     RUN_TEST(testReleaseFailed);
     RUN_TEST(testReleaseConfig);
     RUN_TEST(testExitFaults);

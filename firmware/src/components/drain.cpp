@@ -56,6 +56,7 @@ bool Drain::translate(const DriverEvent& in, PinballEvents& out) {
         ++loose;
         // A ball the foils still show has not left, whatever the channel reports.
         counted = counted > shown() ? uint8_t(counted - 1) : counted;
+        assumed = assumed < counted ? assumed : counted;
         return true;
     }
     complete(in.time);
@@ -74,6 +75,7 @@ bool Drain::update(uint32_t now, PinballEvents& out) {
     // The first pass of the main loop comes after the start, so the foils read the balls at rest.
     if (!counting) {
         counted = shown();
+        assumed = 0;
         owed = 0;
         counting = true;
     }
@@ -101,6 +103,9 @@ bool Drain::count(uint32_t time, PinballEvents& out) {
     if (counted >= BALLS) {
         owed = 0;
     }
+    // Every ball the foils show is proven, so only the rest can be a mere assumption.
+    const uint8_t unproven = counted > balls ? uint8_t(counted - balls) : 0;
+    assumed = assumed < unproven ? assumed : unproven;
     if (made == 0 && owed > 0 && elapsedUs(drainedUs, STORE_MS * US_PER_MS)) {
         logWarning(WHO, "the foils never showed a drained ball, which counts as stored");
         ++counted;
@@ -155,6 +160,32 @@ uint8_t Drain::known() const {
     return balls < BALLS ? balls : BALLS;
 }
 
+void Drain::confirm(uint8_t balls) {
+    const uint8_t most = balls < BALLS ? balls : BALLS;
+    const uint8_t before = stored();
+    if (most > before) {
+        assumed = uint8_t(assumed + most - before);
+    }
+    counted = before > most ? before : most;
+    counting = true;
+    // The balls that were out or on their way are among the counted ones now.
+    owed = 0;
+    loose = 0;
+}
+
+void Drain::reset() {
+    // A ball that no turn and no shake let out may never have been there.
+    const uint8_t doubtful = phase == Phase::OPEN && assumed == 0 ? 1 : assumed;
+    const uint8_t balls = shown();
+    const uint8_t unproven = counted > balls ? uint8_t(counted - balls) : 0;
+    counted = uint8_t(counted - (doubtful < unproven ? doubtful : unproven));
+    assumed = 0;
+    // An open separator would let the balls of the next game roll straight through.
+    if (phase != Phase::IDLE && phase != Phase::CLOSING) {
+        close(nowUs());
+    }
+}
+
 bool Drain::release() {
     if (releasing() || stored() == 0) {
         DEBUG_LOG("drain release refused: %s",
@@ -193,16 +224,21 @@ void Drain::turn(uint32_t now) {
     spanUs = (servo.travelMs(settings.turnSpeedDegS) + delayMs) * US_PER_MS;
 }
 
-void Drain::complete(uint32_t time) {
-    if (counted > 0) {
-        --counted;
-    }
-    ++loose;
-    released = true;
+void Drain::close(uint32_t time) {
     const uint32_t speedDegS = servo.configured().speedDegS;
     servo.moveTo(ServoDriver::Position::START, speedDegS);
     phase = Phase::CLOSING;
     sinceUs = time;
     spanUs = servo.travelMs(speedDegS) * US_PER_MS;
+}
+
+void Drain::complete(uint32_t time) {
+    if (counted > 0) {
+        --counted;
+    }
+    assumed = assumed < counted ? assumed : counted;
+    ++loose;
+    released = true;
+    close(time);
     events[0] = {time, EventType::BALL_RELEASED, 0, counted};
 }

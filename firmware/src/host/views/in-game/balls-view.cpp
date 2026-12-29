@@ -1,4 +1,5 @@
 #include "balls-view.h"
+#include "components/flipper-focus.h"
 #include "host/views/view-files.h"
 #include <initializer_list>
 #include <string.h>
@@ -27,8 +28,10 @@ BallsView::~BallsView() {
     }
 }
 
-void BallsView::build(lv_obj_t* parent) {
-    lv_obj_t* root = create(parent, true, nullptr, nullptr);
+void BallsView::build(lv_obj_t* parent, Pressed pressed, void* context) {
+    lv_obj_t* root = create(parent, true, pressed, context);
+    clickedOnce = false;
+    paused = false;
     // The subjects stay for the view's life, since a page that still closes may follow them.
     for (lv_subject_t** count : {&storedCount, &wantedCount}) {
         if (*count == nullptr) {
@@ -44,6 +47,42 @@ void BallsView::build(lv_obj_t* parent) {
     keep(slide);
     slide.build(root, *layout, *this);
     Presses::noteMissed(slide, *layout);
+    lv_obj_add_event_cb(root, clicked, LV_EVENT_SHORT_CLICKED, this);
+    // The flipper buttons press a control and no page, so the line that names the gestures takes
+    // their press and hands it on to the page, together with every tap on it.
+    lv_obj_t* line = slide.object("confirm");
+    if (line != nullptr) {
+        lv_obj_set_clickable(line, true);
+        lv_obj_set_event_bubble(line, true);
+        FlipperFocus::offer(line, true);
+    }
+}
+
+void BallsView::pause(bool pausing) {
+    if (!isOpen() || pausing == paused) {
+        return;
+    }
+    paused = pausing;
+    clickedOnce = false;
+    lv_obj_t* line = slide.object("confirm");
+    if (paused) {
+        FlipperFocus::withdraw(line);
+    } else if (line != nullptr) {
+        FlipperFocus::offer(line, true);
+    }
+}
+
+void BallsView::clicked(lv_event_t* e) {
+    BallsView* self = static_cast<BallsView*>(lv_event_get_user_data(e));
+    if (self->paused) {
+        return;
+    }
+    const bool second = self->clickedOnce && lv_tick_elaps(self->clickMs) <= TWICE_MS;
+    self->clickMs = lv_tick_get();
+    self->clickedOnce = !second;
+    if (second) {
+        self->report(CONFIRM, 0);
+    }
 }
 
 lv_subject_t* BallsView::value(const char* name) {

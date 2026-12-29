@@ -33,10 +33,12 @@ A ball closes `front` or `back` by tying its floor foil to the wall foil at GND.
 
 A resting ball does not close its contact reliably, since the slightest vibration can open it for a moment. A closed contact therefore proves a ball, and an open one proves nothing. The break beam sees every ball that comes in, and `exit` sees every ball that goes out.
 
-`stored()` is therefore a count, which moves in three cases:
+`stored()` is therefore a count, which moves in these cases:
 
 - It rises once `front` and `back` together show more balls than it holds.
 - It rises 3 s after a drain whose ball the contacts have not shown, since the ball has nowhere to go but the store. The 3 s are an estimate.
+- It rises to the number of balls the player confirms before a game.
+- It falls at the end of a game by each ball that may not be there, so the next game asks for it again. Such a ball was only confirmed by the player, or its release failed. A ball the contacts show stays counted.
 - It falls with every released ball. A ball that passes `exit` without a release lowers it as well, unless the contacts still show every counted ball.
 
 At power-up the count starts with the balls the contacts show. It starts anew after the operator test, which moves the separator without a release.
@@ -51,7 +53,7 @@ A ball at rest on the slight slope sometimes stays where it lies when the front 
 2. Without a report it turns between its two positions a few times, ends in the end position and waits again. This repeats for a set number of rounds.
 3. Without a report after the last round the release ends with `RELEASE_FAILED`. The separator stays at its end position, and the host asks the player to shake the machine. The ball stays counted until it leaves.
 
-A report from `exit` gives `BALL_RELEASED` at any step, also after `RELEASE_FAILED`, and sends the separator back. The next release can start once it has arrived. The section `drain` of the [machine config](config.md) sets the wait, the rounds and the turns.
+A report from `exit` gives `BALL_RELEASED` at any step, also after `RELEASE_FAILED`, and sends the separator back. The end of the game sends it back as well and ends the release. The next release can start once it has arrived. The section `drain` of the [machine config](config.md) sets the wait, the rounds and the turns.
 
 The slot between the seesaw's two fingers has room for one ball. The front ball therefore blocks the ball behind it, and the turns let no second ball out.
 

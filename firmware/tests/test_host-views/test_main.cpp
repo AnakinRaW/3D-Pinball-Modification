@@ -69,6 +69,8 @@
 //                    shows while the card is written
 //   balls            the page that asks for balls shows a place for each and a ball in every one
 //                    taken
+//   balls confirm    a double tap on that page and two presses of both flipper buttons confirm the
+//                    balls, a single one does not
 //   shake            the page that asks for a shake trembles, rolls its ball and takes the touch
 //   toast            a toast drops in, reports a tap, and shrinks away after its time
 //   choose name      the names report their index, Other name and Skip report
@@ -2029,7 +2031,7 @@ void testStatus() {
 void testBalls() {
     Rig rig;
     BallsView v;
-    v.build(rig.parent);
+    v.build(rig.parent, pressed, nullptr);
     v.show(0, 2);
     run();
     TEST_ASSERT_TRUE(lv_obj_is_clickable(v.root()));
@@ -2285,6 +2287,51 @@ void testFlipperGames() {
     flipperBoth();
     TEST_ASSERT_EQUAL_INT32(GamesView::PLAY, last.action);
     TEST_ASSERT_EQUAL_INT32(2, last.value);
+}
+
+// balls confirm: a double tap anywhere on the page that asks for balls and two presses of both
+// flipper buttons confirm the balls, and nothing less does.
+void testBallsConfirm() {
+    Rig rig;
+    BallsView v;
+    v.build(rig.parent, pressed, nullptr);
+    v.show(0, 2);
+    run();
+    lv_obj_t* line = v.built().object("confirm");
+    TEST_ASSERT_NOT_NULL(line);
+    flipperStart();
+    presses = 0;
+    // Two taps too far apart in time are two single taps.
+    tapAt(W / 4, H / 4);
+    run(BallsView::TWICE_MS);
+    tapAt(W / 4, H / 4);
+    TEST_ASSERT_EQUAL_UINT32(0, presses);
+    // The second tap may land elsewhere, also on the line that names the gestures.
+    run(BallsView::TWICE_MS);
+    tapAt(W / 4, H / 4);
+    tap(line);
+    TEST_ASSERT_EQUAL_UINT32(1, presses);
+    TEST_ASSERT_EQUAL_INT32(BallsView::CONFIRM, last.action);
+    // A third tap starts anew.
+    tapAt(W / 4, H / 4);
+    TEST_ASSERT_EQUAL_UINT32(1, presses);
+    // Single flippers only show the ring, and both together count from the second press on, with
+    // and without the ring.
+    run(BallsView::TWICE_MS);
+    flipperTap(FlipperFocus::LEFT);
+    flipperTap(FlipperFocus::LEFT);
+    TEST_ASSERT_EQUAL_UINT32(1, presses);
+    for (uint32_t confirmed = 2; confirmed < 4; ++confirmed) {
+        flipperBoth();
+        run(BallsView::TWICE_MS);
+        flipperBoth();
+        TEST_ASSERT_EQUAL_UINT32(confirmed - 1, presses);
+        flipperBoth();
+        TEST_ASSERT_EQUAL_UINT32(confirmed, presses);
+        flippers.touched();
+        flippers.settle();
+    }
+    TEST_ASSERT_EQUAL_INT32(BallsView::CONFIRM, last.action);
 }
 
 // flipper-keys: the flipper buttons reach every key of the keyboard, and a press of both types the
@@ -2918,6 +2965,7 @@ int main() {
     RUN_TEST(testWarnings);
     RUN_TEST(testStatus);
     RUN_TEST(testBalls);
+    RUN_TEST(testBallsConfirm);
     RUN_TEST(testShake);
     RUN_TEST(testToast);
     RUN_TEST(testChooseName);

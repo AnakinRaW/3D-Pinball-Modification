@@ -49,6 +49,11 @@
 //   missing-balls  a game waits between its intro and its Play for the balls it needs and those the
 //                drain knows of, the page counts them once the intro is over, the scoop kicks out
 //                a ball that rests in it, and a machine whose contacts failed waits for none
+//   confirm-balls  a double tap or two presses of both flipper buttons on that page count the
+//                missing balls as stored and let the game begin, and a single one does not. The
+//                next game asks again
+//   menu-over-pages  the menu opens over the page that asks for balls and the one that asks for a
+//                shake, a tap beside it closes it, and the game ends from there
 //   shake        a release that failed covers the running game with the page that asks for a shake
 //                until the ball is released, the menu opens over it, and the next game starts
 //                without it
@@ -1618,6 +1623,17 @@ static void testChoiceLights() {
     lv_obj_clean(ScreenAccess::hostLayer(screen));
 }
 
+// Swipes the host's menu open from the right edge.
+static void swipeMenu(GameHost& host, HostScreens& screens) {
+    // Past half the drawer's width.
+    const int32_t drawer = viewFiles().find("edge-menu-view")->named("drawer")->width;
+    touchAt(host, screens, DriverEventType::TOUCH_DOWN, W - 2, H / 2);
+    for (uint16_t x = W - 2; x > W - drawer; x = uint16_t(x - SWIPE_STEP_PX)) {
+        touchAt(host, screens, DriverEventType::TOUCH_MOVED, x, H / 2);
+    }
+    touchAt(host, screens, DriverEventType::TOUCH_UP, uint16_t(W - drawer), H / 2);
+}
+
 static void testMenuTap() {
     Game* const games[] = {&gameA};
     CardFault inserted;
@@ -1627,13 +1643,7 @@ static void testMenuTap() {
     host.begin(games, 1, false, false);
     screens.begin();
     passUntil(host, screens, HostScreens::Stage::PLAYING);
-    // A swipe from the right edge past half the drawer's width.
-    const int32_t drawer = viewFiles().find("edge-menu-view")->named("drawer")->width;
-    touchAt(host, screens, DriverEventType::TOUCH_DOWN, W - 2, H / 2);
-    for (uint16_t x = W - 2; x > W - drawer; x = uint16_t(x - SWIPE_STEP_PX)) {
-        touchAt(host, screens, DriverEventType::TOUCH_MOVED, x, H / 2);
-    }
-    touchAt(host, screens, DriverEventType::TOUCH_UP, uint16_t(W - drawer), H / 2);
+    swipeMenu(host, screens);
     for (int i = 0; i < 4; ++i) {
         pass(host);
         screens.update();
@@ -1675,12 +1685,23 @@ static void happen(GameHost& host, HostScreens& screens, DriverEventType type) {
 struct StandInDrain : GameDrain {
     uint8_t held = 0;
     uint8_t knows = 0;
+    uint8_t confirmed = 0;   // the balls held that only confirm() gave
 
     uint8_t stored() const override { return held; }
     uint8_t known() const override { return knows > held ? knows : held; }
     bool ballAt(Place place) const override { return held > (place == Place::FRONT ? 0 : 1); }
     bool release() override { return false; }
     bool releasing() const override { return false; }
+    void confirm(uint8_t balls) override {
+        confirmed = uint8_t(balls - held);
+        held = balls;
+        knows = balls;
+    }
+    void reset() override {
+        held = uint8_t(held - confirmed);
+        knows = uint8_t(knows - confirmed);
+        confirmed = 0;
+    }
 };
 
 // A scoop whose ball has rested for the time the test sets.
@@ -1779,6 +1800,150 @@ static void testMissingBalls() {
     machine.scoop = nullptr;
     gameA.reset();
     calls.clear();
+}
+
+// Hands the host a flipper button's press or release and runs a pass.
+static void flip(GameHost& host, HostScreens& screens, uint8_t button, bool down) {
+    host.dispatch(driverEvent(DriverEventType::FLIPPER_BUTTON, button, down ? 1 : 0));
+    pass(host);
+    screens.update();
+}
+
+static void testConfirmBalls() {
+    Game* const games[] = {&gameA};
+    CardFault inserted;
+    StandInDrain drain;
+    machine.drain = &drain;
+    GameHost host(machine, {});
+    TEST_ASSERT_TRUE(host.add(screen));
+    HostScreens screens(host, screen, files, inserted, config, sounds, touch, backlight);
+    host.begin(games, 1, false, false);
+    screens.begin();
+    gameA.needed = 2;
+    // No game waits yet, so there is nothing to confirm.
+    host.confirmBalls();
+    TEST_ASSERT_EQUAL_UINT8(0, drain.held);
+    const auto tapPage = [&] {
+        touchAt(host, screens, DriverEventType::TOUCH_DOWN, TAP_X, H / 2);
+        touchAt(host, screens, DriverEventType::TOUCH_UP, TAP_X, H / 2);
+    };
+    for (const bool byFlippers : {false, true}) {
+        gameA.finished = false;
+        if (byFlippers) {
+            // The next game asks for the balls again.
+            host.launch(gameA);
+            TEST_ASSERT_EQUAL_UINT8(0, drain.held);
+        }
+        passUntil(host, screens, HostScreens::Stage::PLAYING);
+        gameA.finished = true;
+        // LVGL lays the page out with its next frame, and a touch finds it only then.
+        for (uint32_t i = 0; i < MOST_PASSES; ++i) {
+            pass(host);
+            screens.update();
+        }
+        TEST_ASSERT_TRUE(screens.asksForBalls());
+        // One tap and one press of both leave the game waiting.
+        if (byFlippers) {
+            flip(host, screens, 0, true);
+            flip(host, screens, 1, true);
+            flip(host, screens, 0, false);
+            flip(host, screens, 1, false);
+        } else {
+            tapPage();
+        }
+        TEST_ASSERT_TRUE(screens.asksForBalls());
+        TEST_ASSERT_EQUAL_UINT8(0, drain.held);
+        if (byFlippers) {
+            flip(host, screens, 0, true);
+            flip(host, screens, 1, true);
+            flip(host, screens, 0, false);
+        } else {
+            tapPage();
+        }
+        gameA.finished = false;
+        TEST_ASSERT_EQUAL_UINT8(2, drain.held);
+        TEST_ASSERT_TRUE(host.phase() == GameHost::Phase::PLAY);
+        if (byFlippers) {
+            flip(host, screens, 1, false);
+        }
+        TEST_ASSERT_FALSE(screens.asksForBalls());
+    }
+    host.stop();
+    machine.drain = nullptr;
+    gameA.reset();
+    calls.clear();
+    lv_obj_clean(ScreenAccess::hostLayer(screen));
+}
+
+static void testMenuOverPages() {
+    Game* const games[] = {&gameA};
+    CardFault inserted;
+    constexpr DriverEventType FAILED = DriverEventType::BALL_DRAINED;
+    FakeComponent failed("failed", FAILED, 1, 0, EventType::RELEASE_FAILED);
+    StandInDrain drain;
+    machine.drain = &drain;
+    GameHost host(machine, {});
+    TEST_ASSERT_TRUE(host.add(screen));
+    TEST_ASSERT_TRUE(host.add(failed));
+    HostScreens screens(host, screen, files, inserted, config, sounds, touch, backlight);
+    host.begin(games, 1, false, false);
+    screens.begin();
+    const auto wait = [&] {
+        for (uint32_t i = 0; i < MOST_PASSES; ++i) {
+            pass(host);
+            screens.update();
+        }
+    };
+    const auto both = [&] {
+        for (const bool down : {true, false}) {
+            flip(host, screens, 0, down);
+            flip(host, screens, 1, down);
+        }
+    };
+    gameA.needed = 1;
+    for (const bool shaking : {false, true}) {
+        if (shaking) {
+            screens.play(0);
+        }
+        passUntil(host, screens, HostScreens::Stage::PLAYING);
+        gameA.finished = !shaking;
+        wait();
+        if (shaking) {
+            happen(host, screens, FAILED);
+            wait();
+        }
+        TEST_ASSERT_EQUAL(shaking, screens.asksForShake());
+        TEST_ASSERT_EQUAL(!shaking, screens.asksForBalls());
+        swipeMenu(host, screens);
+        wait();
+        TEST_ASSERT_TRUE(screens.menuOpen());
+        // A tap beside the menu closes it, and the page stays.
+        touchAt(host, screens, DriverEventType::TOUCH_DOWN, TAP_X, H / 2);
+        touchAt(host, screens, DriverEventType::TOUCH_UP, TAP_X, H / 2);
+        TEST_ASSERT_FALSE(screens.menuOpen());
+        wait();
+        TEST_ASSERT_EQUAL(shaking, screens.asksForShake());
+        TEST_ASSERT_EQUAL(!shaking, screens.asksForBalls());
+        // The open menu takes the flipper buttons, so two presses of both confirm no ball.
+        swipeMenu(host, screens);
+        wait();
+        both();
+        both();
+        TEST_ASSERT_EQUAL_UINT8(0, drain.held);
+        // The menu ends the game from the page.
+        screens.askToEnd();
+        TEST_ASSERT_TRUE(screens.stage() == HostScreens::Stage::ENDING);
+        screens.answer(true);
+        passUntil(host, screens, HostScreens::Stage::CHOICE);
+        TEST_ASSERT_FALSE(screens.asksForShake() || screens.asksForBalls());
+        // The second game begins without a wait.
+        gameA.finished = false;
+        gameA.needed = 0;
+    }
+    machine.drain = nullptr;
+    gameA.reset();
+    calls.clear();
+    lv_obj_clean(ScreenAccess::hostLayer(screen));
 }
 
 static void testShake() {
@@ -2677,6 +2842,8 @@ struct StoreDrain : GameDrain {
     bool ballAt(Place place) const override { return place == Place::FRONT ? front : back; }
     bool release() override { return false; }
     bool releasing() const override { return false; }
+    void confirm(uint8_t) override {}
+    void reset() override {}
 };
 
 // Gets whether the bulb that stands before a label glows.
@@ -3318,6 +3485,8 @@ int main() {
     RUN_TEST(testChoiceLights);
     RUN_TEST(testEnd);
     RUN_TEST(testMissingBalls);
+    RUN_TEST(testConfirmBalls);
+    RUN_TEST(testMenuOverPages);
     RUN_TEST(testShake);
     RUN_TEST(testMenuTap);
     RUN_TEST(testLevels);

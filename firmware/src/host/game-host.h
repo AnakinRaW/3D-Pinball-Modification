@@ -224,6 +224,12 @@ public:
     /// Gets how many balls the drain's store holds, 0 in a machine without a drain.
     uint8_t ballsStored() const;
 
+    /// Takes the player's word that the store holds every ball the waiting game needs.
+    ///
+    /// The drain counts them as stored from then on, and the next update() begins Play. It does
+    /// nothing while waitsForBalls() gives false.
+    void confirmBalls();
+
     /// Runs the host's lights along a turn of the game choice, as HostLights::turn() does.
     ///
     /// @param forward  True for a turn to the next game.

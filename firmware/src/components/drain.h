@@ -130,6 +130,19 @@ private:
         CLOSING,    // the separator returns to its start position
     };
 
+    /// Counts the store as holding at least @p balls, at most BALLS, with no ball outside it.
+    ///
+    /// A count that already holds more stays. It makes no BALL_STORED.
+    void confirm(uint8_t balls) override;
+
+    /// Sends the separator back to its start position from a release that runs or has failed, and
+    /// takes the doubtful balls off the count.
+    ///
+    /// Doubtful are the balls that only confirm() counted and the ball whose release failed, as
+    /// far as the foils show fewer balls than counted. A ball the exit still reports on the
+    /// separator's way back makes its BALL_RELEASED.
+    void reset() override;
+
     /// Gets how many balls the foils prove at this moment.
     uint8_t shown() const;
 
@@ -152,6 +165,9 @@ private:
     /// Starts the round's next move, and the wait with its last.
     void turn(uint32_t now);
 
+    /// Sends the separator back to its start position at @p time.
+    void close(uint32_t time);
+
     /// Takes the released ball off the count, sends the separator back and fills events[0]
     /// with BALL_RELEASED at @p time.
     void complete(uint32_t time);
@@ -169,6 +185,7 @@ private:
     bool released = false;    // the last release has completed
     uint8_t loose = 0;        // the balls released onto the playfield, less those drained
     uint8_t counted = 0;      // the balls counted into the store, less those released
+    uint8_t assumed = 0;      // the counted balls that rest on the player's word alone
     bool counting = false;    // an update() has counted the store
     uint8_t owed = 0;         // the drained balls not counted into the store yet
     uint32_t drainedUs = 0;   // the time of the last drain

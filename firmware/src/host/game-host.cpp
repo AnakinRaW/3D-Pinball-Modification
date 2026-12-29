@@ -10,6 +10,7 @@
 #include "drivers/display.h"
 #include "game/game-drain.h"
 #include "game/game-scoop.h"
+#include "host/drain-access.h"
 #include "host/file-system-access.h"
 #include "host/film-coils.h"
 #include "host/host-lights.h"
@@ -227,6 +228,17 @@ uint8_t GameHost::ballsStored() const {
     return machine.drain != nullptr ? machine.drain->stored() : 0;
 }
 
+void GameHost::confirmBalls() {
+    if (!waitsForBalls()) {
+        DEBUG_LOG("GameHost::confirmBalls: no game waits for a ball\n");
+        return;
+    }
+    logInfo("host", "the player confirms %u balls in the drain, which has counted %u",
+            unsigned(ballsDue), unsigned(ballsStored()));
+    // The game takes its balls from the drain's count, so the drain has to count them as well.
+    DrainAccess::confirm(*machine.drain, ballsDue);
+}
+
 uint8_t GameHost::missingBalls() {
     // Without its contacts the store shows no ball at rest, so waiting for one could never end.
     if (machine.drain == nullptr || failed.anyFailed(Device::CONTACTS)) {
@@ -330,6 +342,9 @@ void GameHost::clearMachine() {
     ScreenAccess::reset(machine.screen);
     SoundsAccess::reset(machine.sounds);
     machine.seaLion.reset();
+    if (machine.drain != nullptr) {
+        DrainAccess::reset(*machine.drain);
+    }
     // No game wants the ball that stayed in the store.
     ballStays = false;
     ballsDue = 0;

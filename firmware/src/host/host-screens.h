@@ -383,6 +383,10 @@ private:
     /// other overlay.
     void askForBalls();
 
+    /// Lays a page over the running game and below every other overlay, from which the menu opens
+    /// and closes as over the game.
+    void coverGame(lv_obj_t* page);
+
     /// Shows a toast for every device that failed or works again since the last pass.
     void noteFaults();
 
@@ -425,6 +429,9 @@ private:
     static void leftScores(bool again, void* context);
 
     static void gamesPressed(uint8_t action, int32_t value, void* context);
+
+    /// Takes the player's word on the page that asks for the missing balls.
+    static void ballsPressed(uint8_t action, int32_t value, void* context);
 
     /// Runs the host's lights along the turn of the game choice that brought @p shown into the
     /// middle: up for the next card, down for the card before.

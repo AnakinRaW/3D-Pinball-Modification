@@ -34,4 +34,13 @@ public:
 
 protected:
     ~GameDrain() = default;
+
+private:
+    friend class DrainAccess;
+
+    /// Counts the store as holding at least @p balls, with no ball outside it.
+    virtual void confirm(uint8_t balls) = 0;
+
+    /// Ends a release and takes the balls off the count that may not be in the store.
+    virtual void reset() = 0;
 };

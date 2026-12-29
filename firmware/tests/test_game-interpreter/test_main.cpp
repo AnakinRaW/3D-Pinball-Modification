@@ -1851,6 +1851,8 @@ struct StandInDrain : GameDrain {
         return true;
     }
     bool releasing() const override { return busy; }
+    void confirm(uint8_t balls) override { held = balls; }
+    void reset() override {}
 };
 
 // A scoop that holds a ball while the test says so.

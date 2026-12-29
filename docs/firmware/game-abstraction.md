@@ -53,7 +53,7 @@ A game runs through phases. The host moves it from one phase to the next once th
 | Play | plays through `event()` and `update()` | `play()` | `done()` returning true, for instance once its last ball drains. The host then calls `end()` |
 | Post-game | shows its score | `end()` | `done()` returning true, with every name entry of the [high scores](#what-the-host-expects-of-a-game) done. The host then stops the game and shows its high scores |
 
-Play begins only once the store of the [drain](components/drain.md) holds the balls that `ballsNeeded()` gives and every ball the drain has released since power-up. A ball still out would otherwise end the new game's ball with its drain. The host counts from the start of the Intro on and kicks out a ball resting in the scoop. Once the Intro is over, a page asks the player for the balls still missing. A ball that was outside the store at power-up is unknown to the drain. With failed contacts Play begins at once.
+Play begins only once the store of the [drain](components/drain.md) holds the balls that `ballsNeeded()` gives and every ball the drain has released since power-up. A ball still out would otherwise end the new game's ball with its drain. The host counts from the start of the Intro on and kicks out a ball resting in the scoop. Once the Intro is over, a page asks the player for the balls still missing. The player can confirm that every ball is in, for a store whose contacts miss a ball. A ball that was outside the store at power-up is unknown to the drain. With failed contacts Play begins at once.
 
 ## What the host expects of a game
 

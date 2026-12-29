@@ -590,8 +590,18 @@ void HostScreens::askForShake() {
         return;
     }
     shake.build(ScreenAccess::hostLayer(screen));
+    coverGame(shake.root());
+}
+
+void HostScreens::coverGame(lv_obj_t* page) {
     // The menu, the status bulb and the toasts stay in sight and in reach.
-    lv_obj_move_background(shake.root());
+    lv_obj_move_background(page);
+    ScreenAccess::leaveEdge(page);
+    // The page keeps the tap beside the open menu that would otherwise reach the game.
+    lv_obj_add_event_cb(
+        page,
+        [](lv_event_t* e) { static_cast<HostScreens*>(lv_event_get_user_data(e))->menu.close(); },
+        LV_EVENT_SHORT_CLICKED, this);
 }
 
 void HostScreens::askForBalls() {
@@ -600,10 +610,12 @@ void HostScreens::askForBalls() {
         return;
     }
     if (!missing.isOpen()) {
-        missing.build(ScreenAccess::hostLayer(screen));
-        lv_obj_move_background(missing.root());
+        missing.build(ScreenAccess::hostLayer(screen), ballsPressed, this);
+        coverGame(missing.root());
     }
     missing.show(host.ballsStored(), host.ballsWanted());
+    // Over the page the open menu takes the flipper buttons, and a tap beside it closes it.
+    missing.pause(menu.isOpen());
 }
 
 void HostScreens::noteFaults() {
@@ -960,6 +972,13 @@ uint8_t HostScreens::cardOf(const Game* game) const {
         }
     }
     return 0;
+}
+
+void HostScreens::ballsPressed(uint8_t action, int32_t value, void* context) {
+    (void)value;
+    if (action == BallsView::CONFIRM) {
+        static_cast<HostScreens*>(context)->host.confirmBalls();
+    }
 }
 
 void HostScreens::noticePressed(uint8_t action, int32_t value, void* context) {
