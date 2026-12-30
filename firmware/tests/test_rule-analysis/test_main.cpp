@@ -54,11 +54,11 @@
 #include "game/rules/loader/game-loader.h"
 #include "host/file-system-access.h"
 #include "host/views/view-files.h"
-#include "logging/logger.h"
+#include "tests/support/machine-log.h"
+#include "tests/support/memory-card.h"
 #include <algorithm>
 #include <map>
 #include <new>
-#include <set>
 #include <string>
 #include <unity.h>
 #include <vector>
@@ -66,109 +66,6 @@
 constexpr uint32_t US_PER_MS = 1000;
 constexpr uint16_t LAMP_LEDS = 1;
 constexpr uint16_t RUNS = 20;
-
-// A card in memory. Each file is a string, each slot names its file.
-struct FakeCard : CardFiles {
-    std::map<std::string, std::string> files;
-    std::string slotPath[SLOTS];
-
-    bool mount() override { return true; }
-    bool remount() override { return true; }
-    uint32_t failedTransfers() const override { return 0; }
-    uint32_t errorCode() const override { return 0; }
-    bool open(uint8_t slot, const char* path, bool writes) override {
-        if (files.count(path) == 0 && !writes) {
-            return false;
-        }
-        slotPath[slot] = path;
-        files[path];
-        return true;
-    }
-    void close(uint8_t) override {}
-    uint32_t size(uint8_t slot) override { return uint32_t(files[slotPath[slot]].size()); }
-    bool read(uint8_t slot, uint32_t at, uint8_t* to, size_t n, size_t& got) override {
-        const std::string& f = files[slotPath[slot]];
-        got = at >= f.size() ? 0 : std::min(n, f.size() - at);
-        f.copy(reinterpret_cast<char*>(to), got, at);
-        return true;
-    }
-    bool write(uint8_t slot, uint32_t at, const uint8_t* data, size_t n) override {
-        std::string& f = files[slotPath[slot]];
-        if (f.size() < at + n) {
-            f.resize(at + n);
-        }
-        f.replace(at, n, reinterpret_cast<const char*>(data), n);
-        return true;
-    }
-    bool cut(uint8_t slot, uint32_t size) override {
-        files[slotPath[slot]].resize(size);
-        return true;
-    }
-    bool commit(uint8_t) override { return true; }
-    bool list(const char* path, uint32_t first, uint8_t* to, size_t n, size_t& got) override {
-        std::string dir = path;
-        if (dir.back() != '/') {
-            dir += '/';
-        }
-        std::vector<std::string> lines;
-        std::set<std::string> dirs;
-        for (const auto& [name, content] : files) {
-            if (name.rfind(dir, 0) != 0) {
-                continue;
-            }
-            const std::string rest = name.substr(dir.size());
-            const size_t slash = rest.find('/');
-            if (slash == std::string::npos) {
-                lines.push_back("F " + std::to_string(content.size()) + " " + rest + "\n");
-            } else if (dirs.insert(rest.substr(0, slash)).second) {
-                lines.push_back("D 0 " + rest.substr(0, slash) + "\n");
-            }
-        }
-        got = 0;
-        if (lines.empty()) {
-            return false;
-        }
-        for (size_t i = first; i < lines.size(); ++i) {
-            if (got + lines[i].size() > n) {
-                break;
-            }
-            lines[i].copy(reinterpret_cast<char*>(to) + got, lines[i].size());
-            got += lines[i].size();
-        }
-        return true;
-    }
-};
-
-// The service with the storage task played by the test.
-struct TestService : StorageService {
-    explicit TestService(FakeCard& card) : StorageService(card) {}
-    ~TestService() = default;
-
-    // A request that waits is served at once.
-    void pause() override { serveNext(); }
-
-    void serveAll() {
-        while (serveNext()) {
-        }
-    }
-};
-
-// A log file whose writes end at once.
-struct LogFile : AppendFile {
-    std::string content;
-    AppendStatus state = AppendStatus::IDLE;
-
-    void write(uint32_t at, const uint8_t* data, size_t n) override {
-        content.resize(at);
-        content.append(reinterpret_cast<const char*>(data), n);
-        state = AppendStatus::SUCCEEDED;
-    }
-    void rewrite(const uint8_t* data, size_t n) override {
-        content.clear();
-        write(0, data, n);
-    }
-    AppendStatus status() const override { return state; }
-};
 
 // Writes a problem as "file:line:column: text [entry], also file:line:column", the entry and the
 // second place only where it has them.
@@ -239,7 +136,7 @@ struct TestClock : PlayClock {
     }
 };
 
-static FakeCard card;
+static DirectoryCard card;
 static TestService service(card);
 static FileSystem files(service);
 static Display display;
@@ -252,10 +149,6 @@ static Lamps lamps(lighting);
 static RotatingSeaLion seaLion;
 static GameLights lights(lamps);
 static Machine machine{screen, sounds, lamps, player, files, seaLion, viewFiles(), &lights};
-static LogFile logA;
-static LogFile logB;
-static uint8_t logBuffer[16384];
-static Logger logger(logA, logB, logBuffer, sizeof(logBuffer));
 static TestClock testClock(service);
 
 const uint16_t LED_TOP_LANE[] = {0};

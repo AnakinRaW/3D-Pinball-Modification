@@ -45,9 +45,10 @@
 #include "host/video-player-access.h"
 #include "io/psram.h"
 #include <initializer_list>
-#include "logging/logger.h"
 #include "logging/warning-list.h"
-#include <map>
+#include "tests/support/machine-log.h"
+#include "tests/support/memory-card.h"
+#include "tests/support/picture-file.h"
 #include <memory>
 #include <vector>
 #include <string>
@@ -57,52 +58,11 @@ constexpr uint16_t W = Display::WIDTH;
 constexpr uint16_t H = Display::HEIGHT;
 constexpr uint32_t REFRESH_MS = 40;   // longer than LVGL's refresh period
 constexpr char GAME[] = "a";
-constexpr uint8_t MAGIC = 0x19;   // LV_IMAGE_HEADER_MAGIC
 constexpr uint32_t FULL_BYTES = uint32_t(W) * H * 2;
 constexpr size_t HEADER_BYTES = 12;   // LVGL's image header
 
-// A card in memory. Each file is a string, each slot names the file it holds.
-struct FakeCard : CardFiles {
-    std::map<std::string, std::string> files;
-    std::string slotPath[SLOTS];
-
-    bool mount() override { return true; }
-    bool remount() override { return true; }
-    uint32_t failedTransfers() const override { return 0; }
-    uint32_t errorCode() const override { return 0; }
-    bool open(uint8_t slot, const char* path, bool) override {
-        if (files.count(path) == 0) {
-            return false;
-        }
-        slotPath[slot] = path;
-        return true;
-    }
-    void close(uint8_t) override {}
-    uint32_t size(uint8_t slot) override { return uint32_t(files[slotPath[slot]].size()); }
-    bool read(uint8_t slot, uint32_t at, uint8_t* to, size_t n, size_t& got) override {
-        const std::string& f = files[slotPath[slot]];
-        got = at >= f.size() ? 0 : std::min(n, f.size() - at);
-        f.copy(reinterpret_cast<char*>(to), got, at);
-        return true;
-    }
-    bool write(uint8_t, uint32_t, const uint8_t*, size_t) override { return false; }
-    bool cut(uint8_t, uint32_t) override { return false; }
-    bool commit(uint8_t) override { return false; }
-};
-
-// The service with the storage task played by the test.
-struct TestService : StorageService {
-    explicit TestService(FakeCard& card) : StorageService(card) {}
-    ~TestService() = default;
-
-    void serveAll() {
-        while (serveNext()) {
-        }
-    }
-};
-
-static FakeCard card;
-static TestService service(card);
+static ReadOnlyCard card;
+static NoWaitService service(card);
 static FileSystem files(service);
 static Display display;
 static Screen screen(display);
@@ -115,68 +75,6 @@ using Taken = ScreenAccess::Gesture;
 
 // What the host's edge() gives.
 using EdgeSeen = ScreenAccess::Edge;
-
-static void put16(std::string& s, uint16_t v) {
-    s.push_back(char(v & 0xFF));
-    s.push_back(char(v >> 8));
-}
-
-// A log file whose writes end at once.
-struct LogFile : AppendFile {
-    std::string content;
-    AppendStatus state = AppendStatus::IDLE;
-
-    void write(uint32_t at, const uint8_t* data, size_t n) override {
-        content.resize(at);
-        content.append(reinterpret_cast<const char*>(data), n);
-        state = AppendStatus::SUCCEEDED;
-    }
-
-    void rewrite(const uint8_t* data, size_t n) override {
-        content.clear();
-        write(0, data, n);
-    }
-
-    AppendStatus status() const override { return state; }
-};
-
-// The firmware's log, begun once, which logWarning() writes to.
-static LogFile logA;
-static LogFile logB;
-static uint8_t logBuffer[16384];
-static Logger logger(logA, logB, logBuffer, sizeof(logBuffer));
-
-// Gets whether the log holds a line.
-static bool logged(const char* line) {
-    logger.flush();
-    logger.update();
-    logger.update();
-    return logA.content.find(line) != std::string::npos;
-}
-
-// Gets a picture file of one color, opaque or with an opacity byte for each pixel.
-static std::string pictureFile(uint16_t width, uint16_t height, uint16_t color, bool opaque) {
-    std::string f;
-    f.push_back(char(MAGIC));
-    f.push_back(char(opaque ? LV_COLOR_FORMAT_RGB565_SWAPPED : LV_COLOR_FORMAT_RGB565A8));
-    put16(f, 0);
-    put16(f, width);
-    put16(f, height);
-    put16(f, uint16_t(width * 2));
-    put16(f, 0);
-    for (uint32_t i = 0; i < uint32_t(width) * height; ++i) {
-        if (opaque) {
-            f.push_back(char(color >> 8));
-            f.push_back(char(color & 0xFF));
-        } else {
-            put16(f, color);
-        }
-    }
-    if (!opaque) {
-        f.append(size_t(width) * height, char(0xFF));
-    }
-    return f;
-}
 
 // Lets the storage task and the main loop run until every read has landed.
 static void settle() {

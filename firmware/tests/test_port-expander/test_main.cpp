@@ -35,7 +35,7 @@
 
 #include "core/pins.h"
 #include "io/port-expander.h"
-#include "logging/logger.h"
+#include "tests/support/machine-log.h"
 #include <string>
 #include <unity.h>
 
@@ -89,38 +89,10 @@ struct Listener {
     }
 };
 
-// A log file whose writes end at once.
-struct LogFile : AppendFile {
-    std::string content;
-    AppendStatus state = AppendStatus::IDLE;
-
-    void write(uint32_t at, const uint8_t* data, size_t n) override {
-        content.resize(at);
-        content.append(reinterpret_cast<const char*>(data), n);
-        state = AppendStatus::SUCCEEDED;
-    }
-
-    void rewrite(const uint8_t* data, size_t n) override {
-        content.clear();
-        write(0, data, n);
-    }
-
-    AppendStatus status() const override { return state; }
-};
-
-static LogFile logFirst;
-static LogFile logSecond;
-static uint8_t logBuffer[4096];
-static Logger logger(logFirst, logSecond, logBuffer, sizeof logBuffer);
-
 // Gets whether the log holds a line of the level given with text, once the logger has written what
 // it holds.
 static bool logged(const char* level, const char* who, const char* text) {
-    logger.flush();
-    logger.update();
-    logger.update();
-    const std::string line = std::string(" ") + level + " " + who + " " + text + "\n";
-    return logFirst.content.find(line) != std::string::npos;
+    return logged(std::string(" ") + level + " " + who + " " + text + "\n");
 }
 
 static bool warned(const char* who, const char* text) {

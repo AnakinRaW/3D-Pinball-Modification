@@ -27,23 +27,16 @@
 //
 // Run: pio test -e computer, which runs in CI as well.
 
-#include "drivers/storage-service.h"
-#include <algorithm>
-#include <map>
-#include <set>
+#include "tests/support/memory-card.h"
 #include <string>
 #include <unity.h>
-#include <vector>
 
 constexpr uint32_t CODE = 0x2A;   // the error code the fake card reports
 
-// A card in memory. Each file is a string. Each slot names the file it holds.
-struct FakeCard : CardFiles {
-    std::map<std::string, std::string> files;
-    std::string slotPath[SLOTS];
+// A card in memory that counts its transfers and fails those a test wants to fail.
+struct FakeCard : DirectoryCard {
     bool slotOpen[SLOTS] = {};
     bool slotWrites[SLOTS] = {};
-    bool present = true;     // a card answers
     bool sameCard = true;    // the card that answers is the one mount() found
     uint32_t failNext = 0;   // transfers that fail from now on
     uint32_t failedCount = 0;
@@ -51,6 +44,7 @@ struct FakeCard : CardFiles {
     uint32_t remounts = 0;
     uint32_t opens = 0;
     uint32_t closes = 0;
+    uint32_t moves = 0;
 
     // Counts a transfer and gets whether it worked.
     bool transfer() {
@@ -81,13 +75,9 @@ struct FakeCard : CardFiles {
             return false;
         }
         opens = opens + 1;
-        if (files.count(path) == 0) {
-            if (!writes) {
-                return false;
-            }
-            files[path] = "";
+        if (!DirectoryCard::open(slot, path, writes)) {
+            return false;
         }
-        slotPath[slot] = path;
         slotOpen[slot] = true;
         slotWrites[slot] = writes;
         return true;
@@ -97,131 +87,61 @@ struct FakeCard : CardFiles {
         closes = closes + 1;
         slotOpen[slot] = false;
     }
-    uint32_t size(uint8_t slot) override { return uint32_t(files[slotPath[slot]].size()); }
     bool read(uint8_t slot, uint32_t at, uint8_t* to, size_t n, size_t& got) override {
-        if (!transfer()) {
-            return false;
-        }
-        const std::string& f = files[slotPath[slot]];
-        got = at >= f.size() ? 0 : std::min(n, f.size() - at);
-        f.copy(reinterpret_cast<char*>(to), got, at);
-        return true;
+        return transfer() && DirectoryCard::read(slot, at, to, n, got);
     }
     bool write(uint8_t slot, uint32_t at, const uint8_t* data, size_t n) override {
         TEST_ASSERT_TRUE(slotWrites[slot]);
-        if (!transfer()) {
-            return false;
-        }
-        std::string& f = files[slotPath[slot]];
-        if (f.size() < at + n) {
-            f.resize(at + n);
-        }
-        f.replace(at, n, reinterpret_cast<const char*>(data), n);
-        return true;
+        return transfer() && DirectoryCard::write(slot, at, data, n);
     }
     bool cut(uint8_t slot, uint32_t bytes) override {
-        files[slotPath[slot]].resize(bytes);
+        DirectoryCard::cut(slot, bytes);
         return transfer();
     }
     bool commit(uint8_t) override { return transfer(); }
-    // Lists the files and the directories right below a path, a directory being every path above
-    // a file, each line as the storage driver writes it.
     bool list(const char* path, uint32_t first, uint8_t* to, size_t n, size_t& got) override {
         got = 0;
-        if (!transfer()) {
-            return false;
-        }
-        std::string dir = path;
-        if (dir.back() != '/') {
-            dir += '/';
-        }
-        std::vector<std::string> lines;
-        std::set<std::string> dirs;
-        for (const auto& [name, content] : files) {
-            if (name.rfind(dir, 0) != 0) {
-                continue;
-            }
-            const std::string rest = name.substr(dir.size());
-            const size_t slash = rest.find('/');
-            if (slash == std::string::npos) {
-                lines.push_back("F " + std::to_string(content.size()) + " " + rest + "\n");
-            } else if (dirs.insert(rest.substr(0, slash)).second) {
-                lines.push_back("D 0 " + rest.substr(0, slash) + "\n");
-            }
-        }
-        if (lines.empty() && dir != "/") {
-            return false;
-        }
-        for (size_t i = first; i < lines.size() && got + lines[i].size() <= n; ++i) {
-            lines[i].copy(reinterpret_cast<char*>(to) + got, lines[i].size());
-            got += lines[i].size();
-        }
-        return true;
+        return transfer() && DirectoryCard::list(path, first, to, n, got);
     }
     bool move(const char* from, const char* to) override {
         for (uint8_t i = 0; i < SLOTS; ++i) {
             // A renamed file must not be open.
             TEST_ASSERT_FALSE(slotOpen[i] && (slotPath[i] == from || slotPath[i] == to));
         }
-        if (!transfer() || files.count(from) == 0) {
+        if (!transfer() || !DirectoryCard::move(from, to)) {
             return false;
         }
-        files[to] = files[from];
-        files.erase(from);
         moves = moves + 1;
         return true;
     }
-    // Removes a file, or a directory no file lies below.
     bool remove(const char* path) override {
         for (uint8_t i = 0; i < SLOTS; ++i) {
             // A removed file must not be open.
             TEST_ASSERT_FALSE(slotOpen[i] && slotPath[i] == path);
         }
-        if (!transfer()) {
-            return false;
-        }
-        if (files.erase(path) > 0) {
-            return true;
-        }
-        const std::string dir = std::string(path) + "/";
-        for (const auto& entry : files) {
-            if (entry.first.rfind(dir, 0) == 0) {
-                return false;
-            }
-        }
-        return false;
+        return transfer() && DirectoryCard::remove(path);
     }
-    uint32_t moves = 0;
 };
 
-// The service with the storage task played by the test: a caller that waits serves the next
-// request, as the storage task would meanwhile.
-struct TestService : StorageService {
-    explicit TestService(FakeCard& card) : StorageService(card) {}
-    ~TestService() = default;
+// The service with the storage task played by the test, which sets what a caller may do.
+struct FakeService : TestService {
+    explicit FakeService(CardFiles& card) : TestService(card) {}
 
     bool mayStart = true;
     bool mayWait = true;
     uint32_t wakes = 0;
 
-    // Serves every waiting request.
-    void serveAll() {
-        while (serveNext()) {
-        }
-    }
-
 private:
     bool callerMayStart() const override { return mayStart; }
     bool callerMayWait() const override { return mayWait; }
     void wake() override { wakes = wakes + 1; }
-    void pause() override { serveNext(); }
 };
 
 void setUp() {}
 void tearDown() {}
 
 // Writes text into a file through the service and serves the write.
-static void put(TestService& s, const char* path, const std::string& text) {
+static void put(FakeService& s, const char* path, const std::string& text) {
     FileRequest r;
     s.openWriter(path).rewrite(text.data(), text.size(), r);
     s.serveAll();
@@ -231,7 +151,7 @@ static void put(TestService& s, const char* path, const std::string& text) {
 static void testServiceOrder() {
     FakeCard card;
     card.files["/a"] = "abcdefgh";
-    TestService s(card);
+    FakeService s(card);
     TEST_ASSERT_TRUE(s.mount());
     const FileReader f = s.open("/a");
     char into[6][1];
@@ -260,7 +180,7 @@ static void testServiceOrder() {
 static void testBusy() {
     FakeCard card;
     card.files["/a"] = "abc";
-    TestService s(card);
+    FakeService s(card);
     s.mount();
     char into[3];
     FileRequest r;
@@ -279,7 +199,7 @@ static void testBusy() {
 
 static void testLongPath() {
     FakeCard card;
-    TestService s(card);
+    FakeService s(card);
     s.mount();
     const std::string longPath = "/" + std::string(FILE_PATH_BYTES, 'x');
     const FileWriter tooLong = s.openWriter(longPath.c_str());
@@ -303,7 +223,7 @@ static void testLongPath() {
 static void testReadEnds() {
     FakeCard card;
     card.files["/a"] = "abcde";
-    TestService s(card);
+    FakeService s(card);
     s.mount();
     char into[8] = {};
     FileRequest r;
@@ -329,7 +249,7 @@ static void testReadEnds() {
 static void testPastEnd() {
     FakeCard card;
     card.files["/a"] = "abc";
-    TestService s(card);
+    FakeService s(card);
     s.mount();
     FileRequest r;
     const FileWriter f = s.openWriter("/a");
@@ -349,7 +269,7 @@ static void testPastEnd() {
 
 static void testOpenFiles() {
     FakeCard card;
-    TestService s(card);
+    FakeService s(card);
     s.mount();
     std::string paths[CardFiles::SLOTS + 1];
     for (uint8_t i = 0; i <= CardFiles::SLOTS; ++i) {
@@ -388,7 +308,7 @@ static void testOpenFiles() {
 static void testCardErrors() {
     FakeCard card;
     card.files["/a"] = "abc";
-    TestService s(card);
+    FakeService s(card);
     s.mount();
     char into[3];
     FileRequest r;
@@ -433,7 +353,7 @@ static void testCardErrors() {
     // A card that does not come back counts as failed after its first error.
     FakeCard pulled;
     pulled.files["/a"] = "abc";
-    TestService t(pulled);
+    FakeService t(pulled);
     t.mount();
     pulled.present = false;
     t.open("/a").read(0, into, 3, r);
@@ -444,7 +364,7 @@ static void testCardErrors() {
 static void testRecover() {
     FakeCard card;
     card.files["/a"] = "abc";
-    TestService s(card);
+    FakeService s(card);
     TEST_ASSERT_TRUE(s.recover() == false);   // never mounted, nothing to take back
     s.mount();
     TEST_ASSERT_TRUE(s.recover());   // the card works, nothing to do
@@ -471,7 +391,7 @@ static void testRecover() {
     // A card that mount() did not find is never taken up later.
     FakeCard missing;
     missing.present = false;
-    TestService t(missing);
+    FakeService t(missing);
     TEST_ASSERT_FALSE(t.mount());
     missing.present = true;
     TEST_ASSERT_FALSE(t.recover());
@@ -481,7 +401,7 @@ static void testRecover() {
 static void testRefused() {
     FakeCard card;
     card.files["/a"] = "abc";
-    TestService s(card);
+    FakeService s(card);
     s.mount();
     char into[3];
     FileRequest r;
@@ -498,7 +418,7 @@ static void testRefused() {
     TEST_ASSERT_TRUE(r.status() == FileStatus::SUCCEEDED);
     // Before mount() every request fails.
     FakeCard other;
-    TestService t(other);
+    FakeService t(other);
     t.open("/a").read(0, into, 3, r);
     TEST_ASSERT_TRUE(r.status() == FileStatus::FAILED);
 }
@@ -506,7 +426,7 @@ static void testRefused() {
 static void testWaitEnds() {
     FakeCard card;
     card.files["/a"] = "abc";
-    TestService s(card);
+    FakeService s(card);
     s.mount();
     char into[3];
     FileRequest idle;
@@ -546,7 +466,7 @@ static void testCachePath() {
 
 static void testCardFile() {
     FakeCard card;
-    TestService s(card);
+    FakeService s(card);
     s.mount();
     CardFile file(s.openWriter("/log"));
     AppendFile& f = file;
@@ -577,7 +497,7 @@ static void testCardFile() {
 
 static void testList() {
     FakeCard card;
-    TestService s(card);
+    FakeService s(card);
     s.mount();
     card.files["/config.yml"] = "a: 1";
     card.files["/games/star/game.yml"] = "format: 1";
@@ -604,7 +524,7 @@ static void testList() {
 
 static void testMove() {
     FakeCard card;
-    TestService s(card);
+    FakeService s(card);
     s.mount();
     card.files["/config.yml"] = "old";
     char into[8];
@@ -636,7 +556,7 @@ static void testMove() {
 
 static void testRemove() {
     FakeCard card;
-    TestService s(card);
+    FakeService s(card);
     s.mount();
     card.files["/log-b.txt"] = "x";
     card.files["/games/star/game.yml"] = "format: 1";

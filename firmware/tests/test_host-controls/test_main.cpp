@@ -48,40 +48,17 @@
 
 #include "components/controls.h"
 #include "components/score-text.h"
+#include "tests/support/lvgl-screen.h"
 #include <Arduino.h>
 #include <string.h>
 #include <unity.h>
 
 constexpr int32_t W = 320;
 constexpr int32_t H = 240;
-constexpr uint32_t STEP_MS = 5;   // one pass of LVGL's timers
-constexpr uint32_t BUFFER_ROWS = 10;
 constexpr int32_t WIDTH = 120;
 
-struct Pointer {
-    bool down = false;
-    int32_t x = 0;
-    int32_t y = 0;
-};
-static Pointer pointer;
-static lv_indev_t* indev = nullptr;
-static uint8_t buffer[W * BUFFER_ROWS * 2];
 static uint32_t clicks = 0;
 static uint32_t changes = 0;
-
-static uint32_t tick() {
-    return fakeMillis;
-}
-
-static void flush(lv_display_t* d, const lv_area_t*, uint8_t*) {
-    lv_display_flush_ready(d);
-}
-
-static void read(lv_indev_t*, lv_indev_data_t* data) {
-    data->point.x = pointer.x;
-    data->point.y = pointer.y;
-    data->state = pointer.down ? LV_INDEV_STATE_PRESSED : LV_INDEV_STATE_RELEASED;
-}
 
 static void counted(lv_event_t* e) {
     if (lv_event_get_code(e) == LV_EVENT_CLICKED) {
@@ -91,26 +68,12 @@ static void counted(lv_event_t* e) {
     }
 }
 
-// Lays the objects out, so their coordinates hold.
-static void settle() {
-    fakeMillis += STEP_MS;
-    lv_timer_handler();
-    lv_obj_update_layout(lv_screen_active());
-}
-
 // Presses the pointer at the middle of an object and lets it go.
 static void tap(lv_obj_t* o) {
     settle();
     lv_area_t a;
     lv_obj_get_coords(o, &a);
-    pointer = {true, (a.x1 + a.x2) / 2, (a.y1 + a.y2) / 2};
-    lv_indev_read(indev);
-    pointer.down = false;
-    lv_indev_read(indev);
-}
-
-static uint32_t hex(lv_color_t c) {
-    return lv_color_to_u32(c) & 0xFFFFFF;
+    tap((a.x1 + a.x2) / 2, (a.y1 + a.y2) / 2);
 }
 
 // A clean full-screen parent.
@@ -128,18 +91,8 @@ struct Rig {
 };
 
 void setUp() {
-    if (indev == nullptr) {
-        lv_init();
-        lv_tick_set_cb(tick);
-        lv_display_t* d = lv_display_create(W, H);
-        lv_display_set_buffers(d, buffer, nullptr, sizeof buffer, LV_DISPLAY_RENDER_MODE_PARTIAL);
-        lv_display_set_flush_cb(d, flush);
-        indev = lv_indev_create();
-        lv_indev_set_type(indev, LV_INDEV_TYPE_POINTER);
-        lv_indev_set_read_cb(indev, read);
-        lv_timer_set_period(lv_indev_get_read_timer(indev), UINT32_MAX);
-    }
-    pointer = {};
+    startDisplay();
+    startPointer();
 }
 
 void tearDown() {}

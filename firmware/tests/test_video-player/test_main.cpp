@@ -33,8 +33,10 @@
 #include "host/sounds-access.h"
 #include "host/video-player-access.h"
 #include "io/psram.h"
-#include "logging/logger.h"
-#include <map>
+#include "tests/support/machine-log.h"
+#include "tests/support/memory-card.h"
+#include "tests/support/picture-file.h"
+#include "tests/support/wav-file.h"
 #include <memory>
 #include <string>
 #include <unity.h>
@@ -46,65 +48,31 @@ constexpr uint32_t FULL_BYTES = uint32_t(W) * H * 2;
 constexpr uint32_t FRAME_US = 40000;
 constexpr uint32_t PASS_US = 5000;   // a pass of the main loop in the tests
 constexpr uint32_t FRAME_SAMPLES = 1764;
-constexpr uint32_t RATE_HZ = 44100;
 constexpr uint32_t N = SOUND_BLOCK_SAMPLES;
 constexpr uint16_t FIRST_COLOR = 0x1000;
 constexpr char GAME[] = "a";
-constexpr uint8_t MAGIC = 0x19;   // LV_IMAGE_HEADER_MAGIC
 constexpr Layer LOW_LAYER = {1, 10};
 constexpr Layer HIGH_LAYER = {2, 50};
 constexpr Layer HIGH_LATER = {3, 50};
 constexpr Layer MUSIC_LAYER = {9, 5};
 constexpr int16_t MUSIC_SAMPLE = 1000;   // every sample of the music, the videos' sounds are silent
 
-// A card in memory that notes every read. Each file is a string, each slot names its file.
-struct FakeCard : CardFiles {
+// A card in memory that notes every read.
+struct FakeCard : ReadOnlyCard {
     struct ReadAt {
         std::string path;
         uint32_t at;
     };
-    std::map<std::string, std::string> files;
-    std::string slotPath[SLOTS];
     std::vector<ReadAt> reads;
 
-    bool mount() override { return true; }
-    bool remount() override { return true; }
-    uint32_t failedTransfers() const override { return 0; }
-    uint32_t errorCode() const override { return 0; }
-    bool open(uint8_t slot, const char* path, bool) override {
-        if (files.count(path) == 0) {
-            return false;
-        }
-        slotPath[slot] = path;
-        return true;
-    }
-    void close(uint8_t) override {}
-    uint32_t size(uint8_t slot) override { return uint32_t(files[slotPath[slot]].size()); }
     bool read(uint8_t slot, uint32_t at, uint8_t* to, size_t n, size_t& got) override {
-        const std::string& f = files[slotPath[slot]];
         reads.push_back({slotPath[slot], at});
-        got = at >= f.size() ? 0 : std::min(n, f.size() - at);
-        f.copy(reinterpret_cast<char*>(to), got, at);
-        return true;
-    }
-    bool write(uint8_t, uint32_t, const uint8_t*, size_t) override { return false; }
-    bool cut(uint8_t, uint32_t) override { return false; }
-    bool commit(uint8_t) override { return false; }
-};
-
-// The service with the storage task played by the test.
-struct TestService : StorageService {
-    explicit TestService(FakeCard& card) : StorageService(card) {}
-    ~TestService() = default;
-
-    void serveAll() {
-        while (serveNext()) {
-        }
+        return ReadOnlyCard::read(slot, at, to, n, got);
     }
 };
 
 static FakeCard card;
-static TestService service(card);
+static NoWaitService service(card);
 static FileSystem files(service);
 static Display display;
 static Screen screen(display);
@@ -113,50 +81,6 @@ static Sounds sounds(audio, files);
 static VideoPlayer player(screen, files, sounds);
 static bool cardHeld = false;            // the storage task serves no request while it is set
 static std::vector<PinballEvent> made;   // what the video player's update() handed out
-
-static void put16(std::string& s, uint16_t v) {
-    s.push_back(char(v & 0xFF));
-    s.push_back(char(v >> 8));
-}
-
-static void put32(std::string& s, uint32_t v) {
-    put16(s, uint16_t(v & 0xFFFF));
-    put16(s, uint16_t(v >> 16));
-}
-
-// Gets a video file whose frame k is one color, FIRST_COLOR + k, high byte first.
-// A log file whose writes end at once.
-struct LogFile : AppendFile {
-    std::string content;
-    AppendStatus state = AppendStatus::IDLE;
-
-    void write(uint32_t at, const uint8_t* data, size_t n) override {
-        content.resize(at);
-        content.append(reinterpret_cast<const char*>(data), n);
-        state = AppendStatus::SUCCEEDED;
-    }
-
-    void rewrite(const uint8_t* data, size_t n) override {
-        content.clear();
-        write(0, data, n);
-    }
-
-    AppendStatus status() const override { return state; }
-};
-
-// The firmware's log, begun once, which logWarning() writes to.
-static LogFile logA;
-static LogFile logB;
-static uint8_t logBuffer[16384];
-static Logger logger(logA, logB, logBuffer, sizeof(logBuffer));
-
-// Gets whether the log holds a line.
-static bool logged(const char* line) {
-    logger.flush();
-    logger.update();
-    logger.update();
-    return logA.content.find(line) != std::string::npos;
-}
 
 static std::string movie(uint32_t frames, uint16_t width = W, uint16_t height = H) {
     std::string f;
@@ -171,38 +95,9 @@ static std::string movie(uint32_t frames, uint16_t width = W, uint16_t height = 
     return f;
 }
 
-// Gets a WAV file whose every sample is @p sample.
-static std::string wav(uint32_t samples, int16_t sample = 0) {
-    std::string body = "WAVEfmt ";
-    put32(body, 16);
-    put16(body, 1);
-    put16(body, 1);
-    put32(body, RATE_HZ);
-    put32(body, RATE_HZ * 2);
-    put16(body, 2);
-    put16(body, 16);
-    body += "data";
-    put32(body, samples * 2);
-    for (uint32_t i = 0; i < samples; ++i) {
-        put16(body, uint16_t(sample));
-    }
-    std::string file = "RIFF";
-    put32(file, uint32_t(body.size()));
-    return file + body;
-}
-
-// Gets a full-screen picture file.
-static std::string pictureFile() {
-    std::string f;
-    f.push_back(char(MAGIC));
-    f.push_back(char(LV_COLOR_FORMAT_RGB565_SWAPPED));
-    put16(f, 0);
-    put16(f, W);
-    put16(f, H);
-    put16(f, uint16_t(W * 2));
-    put16(f, 0);
-    f.append(FULL_BYTES, '\0');
-    return f;
+// Gets a WAV file of silence.
+static std::string silence(uint32_t samples) {
+    return wav(std::vector<int16_t>(samples));
 }
 
 // Runs one pass of the main loop @p us after the last one: the storage task serves the card, the
@@ -286,10 +181,11 @@ void setUp() {
         card.files["/games/a/video/m.rgb"] = movie(30);
         card.files["/games/a/video/ten.rgb"] = movie(10);
         card.files["/games/a/video/small.rgb"] = movie(10, 64, 48);
-        card.files["/games/a/audio/m.wav"] = wav(60 * FRAME_SAMPLES);
-        card.files["/games/a/audio/ten.wav"] = wav(20 * FRAME_SAMPLES);
-        card.files["/games/a/audio/music.wav"] = wav(600 * FRAME_SAMPLES, MUSIC_SAMPLE);
-        card.files["/games/a/full.img"] = pictureFile();
+        card.files["/games/a/audio/m.wav"] = silence(60 * FRAME_SAMPLES);
+        card.files["/games/a/audio/ten.wav"] = silence(20 * FRAME_SAMPLES);
+        card.files["/games/a/audio/music.wav"] =
+            wav(std::vector<int16_t>(600 * FRAME_SAMPLES, MUSIC_SAMPLE));
+        card.files["/games/a/full.img"] = pictureFile(W, H, 0, true);
     }
     cardHeld = false;
     VideoPlayerAccess::reset(player);
@@ -549,7 +445,7 @@ static void testPlayed() {
 
 static void testShortSound() {
     // The sound of ten lasts 20 frames, so a video of 30 frames with it outlasts its sound.
-    card.files["/games/a/audio/long.wav"] = wav(10 * FRAME_SAMPLES);
+    card.files["/games/a/audio/long.wav"] = silence(10 * FRAME_SAMPLES);
     card.files["/games/a/video/long.rgb"] = movie(20);
     lv_obj_t* v = viewportOn(screen.slide(LOW_LAYER));
     TEST_ASSERT_TRUE(player.play(v, "long", false, true));
@@ -557,7 +453,7 @@ static void testShortSound() {
     TEST_ASSERT_TRUE(SoundsAccess::videoSounding(sounds));
     for (int i = 0; i < 200 && SoundsAccess::videoSounding(sounds); ++i) {
         blocks(1);
-        pass(N * 1000000ull / RATE_HZ);
+        pass(N * 1000000ull / WAV_RATE_HZ);
     }
     TEST_ASSERT_FALSE(SoundsAccess::videoSounding(sounds));
     const int atEnd = shownAt();
@@ -643,7 +539,7 @@ static void testBadFiles() {
 
 static void testLateEnd() {
     // The sound lasts exactly as long as the video.
-    card.files["/games/a/audio/even.wav"] = wav(20 * FRAME_SAMPLES);
+    card.files["/games/a/audio/even.wav"] = silence(20 * FRAME_SAMPLES);
     card.files["/games/a/video/even.rgb"] = movie(20);
     lv_obj_t* v = viewportOn(screen.slide(LOW_LAYER));
     TEST_ASSERT_TRUE(player.play(v, "even", false, true));
@@ -655,7 +551,7 @@ static void testLateEnd() {
         for (const DriverEvent& e : audio.block()) {
             waiting.push_back(e);
         }
-        pass(N * 1000000ull / RATE_HZ);
+        pass(N * 1000000ull / WAV_RATE_HZ);
     }
     TEST_ASSERT_FALSE(waiting.empty());
     TEST_ASSERT_TRUE(SoundsAccess::videoSounding(sounds));

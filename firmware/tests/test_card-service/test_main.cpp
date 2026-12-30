@@ -39,111 +39,34 @@
 #include "core/version.h"
 #include "io/command-input.h"
 #include "logging/warning-list.h"
+#include "tests/support/memory-card.h"
 #include <Arduino.h>
 #include <algorithm>
-#include <map>
 #include <set>
 #include <string>
 #include <unity.h>
-#include <vector>
 
 constexpr uint32_t US_PER_MS = 1000;
 constexpr uint32_t PASSES = 64;   // more passes than any step of a test needs
 
-// The fake card keeps its files in memory. Each file is a string. Each slot names the file it
-// holds. A directory is every path above a file.
-struct FakeCard : CardFiles {
-    std::map<std::string, std::string> files;
-    std::string slotPath[SLOTS];
+// A card in memory whose writes fail while a test wants it, and which holds empty directories too.
+struct FakeCard : DirectoryCard {
     bool failWrites = false;
-    bool present = true;
-    size_t largestRead = 0;   // the most bytes one read asked for
+    size_t largestRead = 0;            // the most bytes one read asked for
+    std::set<std::string> emptyDirs;   // directories that hold no file
 
-    bool mount() override { return present; }
-    bool remount() override { return present; }
-    uint32_t failedTransfers() const override { return 0; }
-    uint32_t errorCode() const override { return 0; }
-    bool open(uint8_t slot, const char* path, bool writes) override {
-        if (files.count(path) == 0) {
-            if (!writes) {
-                return false;
-            }
-            files[path] = "";
-        }
-        slotPath[slot] = path;
-        return true;
-    }
-    void close(uint8_t) override {}
-    uint32_t size(uint8_t slot) override { return uint32_t(files[slotPath[slot]].size()); }
     bool read(uint8_t slot, uint32_t at, uint8_t* to, size_t n, size_t& got) override {
         largestRead = std::max(largestRead, n);
-        const std::string& f = files[slotPath[slot]];
-        got = at >= f.size() ? 0 : std::min(n, f.size() - at);
-        f.copy(reinterpret_cast<char*>(to), got, at);
-        return true;
+        return DirectoryCard::read(slot, at, to, n, got);
     }
+
     bool write(uint8_t slot, uint32_t at, const uint8_t* data, size_t n) override {
-        if (failWrites) {
-            return false;
-        }
-        std::string& f = files[slotPath[slot]];
-        if (f.size() < at + n) {
-            f.resize(at + n);
-        }
-        f.replace(at, n, reinterpret_cast<const char*>(data), n);
-        return true;
-    }
-    bool cut(uint8_t slot, uint32_t bytes) override {
-        files[slotPath[slot]].resize(bytes);
-        return true;
-    }
-    bool commit(uint8_t) override { return true; }
-
-    bool list(const char* path, uint32_t first, uint8_t* to, size_t n, size_t& got) override {
-        std::string dir = path;
-        if (dir.back() != '/') {
-            dir += '/';
-        }
-        std::vector<std::string> lines;
-        std::set<std::string> dirs;
-        for (const auto& [name, content] : files) {
-            if (name.rfind(dir, 0) != 0) {
-                continue;
-            }
-            const std::string rest = name.substr(dir.size());
-            const size_t slash = rest.find('/');
-            if (slash == std::string::npos) {
-                lines.push_back("F " + std::to_string(content.size()) + " " + rest + "\n");
-            } else if (dirs.insert(rest.substr(0, slash)).second) {
-                lines.push_back("D 0 " + rest.substr(0, slash) + "\n");
-            }
-        }
-        got = 0;
-        if (lines.empty() && dir != "/") {
-            return false;
-        }
-        for (size_t i = first; i < lines.size(); ++i) {
-            if (got + lines[i].size() > n) {
-                break;
-            }
-            lines[i].copy(reinterpret_cast<char*>(to) + got, lines[i].size());
-            got += lines[i].size();
-        }
-        return true;
-    }
-
-    bool move(const char* from, const char* to) override {
-        if (files.count(from) == 0) {
-            return false;
-        }
-        files[to] = files[from];
-        files.erase(from);
-        return true;
+        return !failWrites && DirectoryCard::write(slot, at, data, n);
     }
 
     // Removes a file, or a directory no file lies below.
     bool remove(const char* path) override {
-        if (files.erase(path) > 0) {
+        if (DirectoryCard::remove(path)) {
             return true;
         }
         const std::string dir = std::string(path) + "/";
@@ -153,18 +76,6 @@ struct FakeCard : CardFiles {
             }
         }
         return emptyDirs.erase(path) > 0;
-    }
-
-    std::set<std::string> emptyDirs;   // directories that hold no file
-};
-
-struct TestService : StorageService {
-    explicit TestService(FakeCard& card) : StorageService(card) {}
-    ~TestService() = default;
-
-    void serveAll() {
-        while (serveNext()) {
-        }
     }
 };
 
@@ -233,7 +144,7 @@ static std::string chunk(const std::string& bytes) {
 // A card with its files, the computer, and the service between them.
 struct Rig {
     FakeCard card;
-    TestService storage{card};
+    NoWaitService storage{card};
     FakeLink link;
     io::CommandInput input{link};
     CardService service;
@@ -303,7 +214,7 @@ static void testHello() {
     TEST_ASSERT_EQUAL_STRING(ready.c_str(), rig.answers().c_str());
     FakeCard none;
     none.present = false;
-    TestService storage(none);
+    NoWaitService storage(none);
     TEST_ASSERT_FALSE(storage.mount());
     FakeLink link;
     io::CommandInput input(link);

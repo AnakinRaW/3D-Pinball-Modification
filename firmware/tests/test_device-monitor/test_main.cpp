@@ -13,7 +13,7 @@
 // Run: pio test -e computer, which runs in CI as well.
 
 #include "core/device-monitor.h"
-#include "logging/logger.h"
+#include "tests/support/machine-log.h"
 #include <string>
 #include <unity.h>
 
@@ -31,25 +31,6 @@ public:
     Fault failed() const override { return answer; }
 
     Fault answer = {};
-};
-
-// A log file whose writes end at once.
-struct LogFile : AppendFile {
-    std::string content;
-    AppendStatus state = AppendStatus::IDLE;
-
-    void write(uint32_t at, const uint8_t* data, size_t n) override {
-        content.resize(at);
-        content.append(reinterpret_cast<const char*>(data), n);
-        state = AppendStatus::SUCCEEDED;
-    }
-
-    void rewrite(const uint8_t* data, size_t n) override {
-        content.clear();
-        write(0, data, n);
-    }
-
-    AppendStatus status() const override { return state; }
 };
 
 // a device monitor on a queue and a driver tick that only this test uses
@@ -73,10 +54,6 @@ struct Rig {
 };
 
 static void testLogLine() {
-    static LogFile first;
-    static LogFile second;
-    static uint8_t buffer[1024];
-    static Logger logger(first, second, buffer, sizeof buffer);
     logger.begin(LogFileStart{}, LogFileStart{});
     const DriverEvent failed = {0, DriverEventType::DEVICE_FAILED, faultSource(Device::SD_CARD, 0),
                                 FIRST_CODE};
@@ -86,10 +63,7 @@ static void testLogLine() {
     TEST_ASSERT_TRUE(logFault(failed));
     TEST_ASSERT_TRUE(logFault(recovered));
     TEST_ASSERT_FALSE(logFault(touch));
-    logger.flush();
-    logger.update();
-    logger.update();
-    const std::string& log = first.content;
+    const std::string& log = logText();
     TEST_ASSERT_TRUE(log.find(" W monitor SD card part 0 failed, error code 7\n") !=
                      std::string::npos);
     TEST_ASSERT_TRUE(log.find(" I monitor solenoids part 3 works again\n") != std::string::npos);

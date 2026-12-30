@@ -21,73 +21,24 @@
 
 #include "drivers/sound-channel.h"
 #include "drivers/sound-mixer.h"
+#include "tests/support/memory-card.h"
+#include "tests/support/wav-file.h"
 #include <cmath>
 #include <fstream>
 #include <iterator>
-#include <map>
 #include <string>
 #include <unity.h>
 #include <vector>
 
 constexpr uint32_t N = SOUND_BLOCK_SAMPLES;
-constexpr uint32_t RATE_HZ = 44100;
 constexpr int16_t FULL = 32767;
 constexpr uint32_t BLOCKS_PER_100_MS = 35;   // 100 ms of blocks of 128 samples at 44.1 kHz, up
-
-// A card in memory. Each file is a string, each slot names the file it holds.
-struct FakeCard : CardFiles {
-    std::map<std::string, std::string> files;
-    std::string slotPath[SLOTS];
-    uint32_t failNext = 0;   // reads that fail from now on
-
-    bool mount() override { return true; }
-    bool remount() override { return true; }
-    uint32_t failedTransfers() const override { return 0; }
-    uint32_t errorCode() const override { return 0; }
-    bool open(uint8_t slot, const char* path, bool) override {
-        if (files.count(path) == 0) {
-            return false;
-        }
-        slotPath[slot] = path;
-        return true;
-    }
-    void close(uint8_t) override {}
-    uint32_t size(uint8_t slot) override { return uint32_t(files[slotPath[slot]].size()); }
-    bool read(uint8_t slot, uint32_t at, uint8_t* to, size_t n, size_t& got) override {
-        if (failNext > 0) {
-            failNext = failNext - 1;
-            return false;
-        }
-        const std::string& f = files[slotPath[slot]];
-        got = at >= f.size() ? 0 : std::min(n, f.size() - at);
-        f.copy(reinterpret_cast<char*>(to), got, at);
-        return true;
-    }
-    bool write(uint8_t, uint32_t, const uint8_t*, size_t) override { return false; }
-    bool cut(uint8_t, uint32_t) override { return false; }
-    bool commit(uint8_t) override { return false; }
-};
-
-// The service with the storage task played by the test.
-struct TestService : StorageService {
-    explicit TestService(FakeCard& card) : StorageService(card) {}
-    ~TestService() = default;
-
-    // A request that waits, such as one whose channel goes out of scope while it reads, is served
-    // meanwhile, as the storage task would serve it.
-    void pause() override { serveNext(); }
-
-    void serveAll() {
-        while (serveNext()) {
-        }
-    }
-};
 
 static std::vector<uint8_t> ring(SoundChannel::RING_BYTES);
 
 // A card, the service on it and one channel.
 struct Rig {
-    FakeCard card;
+    FailingCard card;
     TestService service{card};
     SoundChannel channel{ring.data()};
     SoundEnd ended{};   // the end the last block reported, number 0 for none
@@ -103,55 +54,12 @@ struct Rig {
     }
 };
 
-static void put16(std::string& s, uint16_t v) {
-    s.push_back(char(v & 0xFF));
-    s.push_back(char(v >> 8));
-}
-
-static void put32(std::string& s, uint32_t v) {
-    put16(s, uint16_t(v & 0xFFFF));
-    put16(s, uint16_t(v >> 16));
-}
-
-// Gets a WAV file with its samples, the chunks before the data chunk and the bytes behind it.
-static std::string wav(const std::vector<int16_t>& samples, const std::string& before = "",
-                       const std::string& behind = "", uint16_t channels = 1,
-                       uint32_t rateHz = RATE_HZ) {
-    std::string body = "WAVEfmt ";
-    put32(body, 16);
-    put16(body, 1);
-    put16(body, channels);
-    put32(body, rateHz);
-    put32(body, rateHz * 2 * channels);
-    put16(body, uint16_t(2 * channels));
-    put16(body, 16);
-    body += before;
-    body += "data";
-    put32(body, uint32_t(samples.size() * 2));
-    for (int16_t s : samples) {
-        put16(body, uint16_t(s));
-    }
-    body += behind;
-    std::string file = "RIFF";
-    put32(file, uint32_t(body.size()));
-    return file + body;
-}
-
 // Gets a chunk of an id with bytes of a size, padded to an even size.
 static std::string chunk(const char* id, uint32_t bytes) {
     std::string c = id;
     put32(c, bytes);
     c += std::string(bytes + (bytes & 1), 'x');
     return c;
-}
-
-// Gets samples that count up by one from a first one.
-static std::vector<int16_t> ramp(size_t n, int16_t first = 1) {
-    std::vector<int16_t> s(n);
-    for (size_t i = 0; i < n; ++i) {
-        s[i] = int16_t(first + int(i));
-    }
-    return s;
 }
 
 // Plays blocks until the sound has ended or most blocks have played, and gets the samples of the

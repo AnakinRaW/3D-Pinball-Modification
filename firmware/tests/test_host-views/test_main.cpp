@@ -96,7 +96,6 @@
 
 #include <Arduino.h>
 #include <algorithm>
-#include <map>
 #include <stdio.h>
 #include <string.h>
 #include <string>
@@ -140,23 +139,14 @@
 #include "host/views/test/solenoids-test-view.h"
 #include "host/views/test/card-test-view.h"
 #include "host/views/test/test-menu-view.h"
+#include "tests/support/lvgl-screen.h"
+#include "tests/support/memory-card.h"
 
 constexpr int32_t W = 320;
 constexpr int32_t H = 240;
-constexpr uint32_t STEP_MS = 5;            // one pass of LVGL's timers
 constexpr uint32_t SHAKE_WATCH_MS = 600;   // longer than the shake page's ball rolls once
-constexpr uint32_t BUFFER_ROWS = 10;
 constexpr uint32_t REFRESH_MS =
     40;   // longer than LVGL's refresh period, which its animations step at
-
-struct Pointer {
-    bool down = false;
-    int32_t x = 0;
-    int32_t y = 0;
-};
-static Pointer pointer;
-static lv_indev_t* indev = nullptr;
-static uint8_t buffer[W * BUFFER_ROWS * 2];
 
 // the presses a view reported, the last one first
 struct Press {
@@ -171,42 +161,16 @@ static void pressed(uint8_t action, int32_t value, void*) {
     ++presses;
 }
 
-static uint32_t tick() {
-    return fakeMillis;
-}
-
-static void flush(lv_display_t* d, const lv_area_t*, uint8_t*) {
-    lv_display_flush_ready(d);
-}
-
-static void read(lv_indev_t*, lv_indev_data_t* data) {
-    data->point.x = pointer.x;
-    data->point.y = pointer.y;
-    data->state = pointer.down ? LV_INDEV_STATE_PRESSED : LV_INDEV_STATE_RELEASED;
-}
-
-// Runs LVGL's timers for ms and lays the objects out, so their coordinates hold.
-static void run(uint32_t ms = STEP_MS) {
-    for (uint32_t t = 0; t < ms; t += STEP_MS) {
-        fakeMillis += STEP_MS;
-        lv_timer_handler();
-    }
-    lv_obj_update_layout(lv_screen_active());
-}
-
 // Presses the pointer at a point and lets it go.
 static void tapAt(int32_t x, int32_t y) {
-    run();
-    pointer = {true, x, y};
-    lv_indev_read(indev);
-    pointer.down = false;
-    lv_indev_read(indev);
-    run();
+    settle();
+    tap(x, y);
+    settle();
 }
 
 // Presses the pointer at the middle of an object and lets it go.
 static void tap(lv_obj_t* o) {
-    run();
+    settle();
     lv_area_t a;
     lv_obj_get_coords(o, &a);
     tapAt((a.x1 + a.x2) / 2, (a.y1 + a.y2) / 2);
@@ -233,10 +197,6 @@ static void tapText(lv_obj_t* root, const char* text) {
     tap(l);
 }
 
-static uint32_t hex(lv_color_t c) {
-    return lv_color_to_u32(c) & 0xFFFFFF;
-}
-
 // A clean full-screen parent.
 struct Rig {
     lv_obj_t* parent = nullptr;
@@ -252,18 +212,8 @@ struct Rig {
 };
 
 void setUp() {
-    if (indev == nullptr) {
-        lv_init();
-        lv_tick_set_cb(tick);
-        lv_display_t* d = lv_display_create(W, H);
-        lv_display_set_buffers(d, buffer, nullptr, sizeof buffer, LV_DISPLAY_RENDER_MODE_PARTIAL);
-        lv_display_set_flush_cb(d, flush);
-        indev = lv_indev_create();
-        lv_indev_set_type(indev, LV_INDEV_TYPE_POINTER);
-        lv_indev_set_read_cb(indev, read);
-        lv_timer_set_period(lv_indev_get_read_timer(indev), UINT32_MAX);
-    }
-    pointer = {};
+    startDisplay();
+    startPointer();
 }
 
 void tearDown() {}
@@ -322,7 +272,7 @@ void testNotice() {
     n.count = 2;
     n.secondary = "DETAILS";
     v.build(rig.parent, n, pressed, nullptr);
-    run();
+    settle();
     TEST_ASSERT_TRUE(v.isOpen());
     TEST_ASSERT_NOT_NULL(find(v.root(), "2 FAULTS AT START"));
     TEST_ASSERT_NOT_NULL(find(v.root(), "Beam blocked"));
@@ -339,7 +289,7 @@ void testNotice() {
     n.width = NoticeView::DIALOG_PX;
     n.secondary = nullptr;
     v.build(rig.parent, n, pressed, nullptr);
-    run();
+    settle();
     lv_obj_t* backdrop = lv_obj_get_child(v.root(), 0);
     TEST_ASSERT_EQUAL_HEX32(controls::color::NIGHT,
                             hex(lv_obj_get_style_bg_color(backdrop, LV_PART_MAIN)));
@@ -370,7 +320,7 @@ void testNoticeObjects() {
     n.count = 1;
     n.width = NoticeView::DIALOG_PX;
     v.build(rig.parent, n, pressed, nullptr);
-    run();
+    settle();
     lv_obj_t* card = v.built().object("card");
     TEST_ASSERT_NOT_NULL(card);
     TEST_ASSERT_EQUAL_INT32(NoticeView::DIALOG_PX, lv_obj_get_width(card));
@@ -398,7 +348,7 @@ void testNoticeScrolls() {
     n.count = NoticeView::LINES_MAX;
     n.secondary = "DETAILS";
     v.build(rig.parent, n, pressed, nullptr);
-    run();
+    settle();
     lv_obj_t* list = v.built().object("list");
     TEST_ASSERT_TRUE(lv_obj_is_scrollable(list));
     TEST_ASSERT_GREATER_THAN_INT32(0, lv_obj_get_scroll_bottom(list));
@@ -453,7 +403,7 @@ void testStarved() {
     }
     TEST_ASSERT_EQUAL_UINT16(before + 1, Presses::starved());
     v.build(rig.parent, n, pressed, nullptr);
-    run();
+    settle();
     TEST_ASSERT_EQUAL_UINT16(before + 1, Presses::starved());
     TEST_ASSERT_NOT_NULL(v.built().object("card"));
     // a control that finds no room for its callbacks stays unbound
@@ -724,23 +674,14 @@ void testTemplates() {
 
 // The fake card keeps its files in memory, each a string, and reads them. A directory is there
 // while a file lies below it. It keeps every path it was asked to open and to list.
-struct FakeCard : CardFiles {
-    std::map<std::string, std::string> files;
-    std::string slotPath[SLOTS];
+
+struct FakeCard : ReadOnlyCard {
     std::vector<std::string> opened;
     std::vector<std::string> listed;
 
-    bool mount() override { return true; }
-    bool remount() override { return true; }
-    uint32_t failedTransfers() const override { return 0; }
-    uint32_t errorCode() const override { return 0; }
     bool open(uint8_t slot, const char* path, bool writes) override {
         opened.push_back(path);
-        if (writes || files.count(path) == 0) {
-            return false;
-        }
-        slotPath[slot] = path;
-        return true;
+        return !writes && ReadOnlyCard::open(slot, path, writes);
     }
     bool list(const char* path, uint32_t, uint8_t*, size_t, size_t& got) override {
         listed.push_back(path);
@@ -753,24 +694,6 @@ struct FakeCard : CardFiles {
         }
         return false;
     }
-    void close(uint8_t) override {}
-    uint32_t size(uint8_t slot) override { return uint32_t(files[slotPath[slot]].size()); }
-    bool read(uint8_t slot, uint32_t at, uint8_t* to, size_t n, size_t& got) override {
-        const std::string& f = files[slotPath[slot]];
-        got = at >= f.size() ? 0 : std::min(n, f.size() - at);
-        f.copy(reinterpret_cast<char*>(to), got, at);
-        return true;
-    }
-    bool write(uint8_t, uint32_t, const uint8_t*, size_t) override { return false; }
-    bool cut(uint8_t, uint32_t) override { return false; }
-    bool commit(uint8_t) override { return false; }
-};
-
-// The service with the storage task played by the test: a caller that waits serves the next
-// request, as the storage task would meanwhile.
-struct TestService : StorageService {
-    explicit TestService(FakeCard& card) : StorageService(card) {}
-    void pause() override { serveNext(); }
 };
 
 // card layouts: a layout file on the card takes the place of the one the firmware carries, and one
@@ -1098,7 +1021,7 @@ void testLaunchCard() {
     c.caption = "HIGH SCORE";
     c.best = "1,352,330";
     v.build(rig.parent, c);
-    run();
+    settle();
     TEST_ASSERT_NOT_NULL(find(v.root(), "NOW PLAYING"));
     TEST_ASSERT_NOT_NULL(find(v.root(), "1,352,330"));
     TEST_ASSERT_NULL(v.built().object("modes"));
@@ -1118,7 +1041,7 @@ void testCurtain() {
     Rig rig;
     CurtainView v;
     v.build(rig.parent);
-    run();
+    settle();
     TEST_ASSERT_FALSE(v.isClosed());
     TEST_ASSERT_TRUE(lv_obj_is_hidden(v.root()));
     lv_obj_t* left = lv_obj_get_child(v.root(), 0);
@@ -1127,7 +1050,7 @@ void testCurtain() {
     v.close("CLASSIC");
     TEST_ASSERT_FALSE(lv_obj_is_hidden(v.root()));
     TEST_ASSERT_TRUE(v.closeMs() > 0);
-    run(v.closeMs() + STEP_MS);
+    settle(v.closeMs() + STEP_MS);
     TEST_ASSERT_TRUE(v.isClosed());
     TEST_ASSERT_EQUAL_INT32(0, lv_obj_get_x(left));
     lv_obj_t* name = find(v.root(), "CLASSIC");
@@ -1135,13 +1058,13 @@ void testCurtain() {
     TEST_ASSERT_FALSE(lv_obj_is_visible(name) == false);
     v.open();
     TEST_ASSERT_TRUE(v.openMs() > 0);
-    run(v.openMs() / 2);
+    settle(v.openMs() / 2);
     TEST_ASSERT_FALSE(lv_obj_is_hidden(v.root()));
-    run(v.openMs() / 2 + STEP_MS);
+    settle(v.openMs() / 2 + STEP_MS);
     TEST_ASSERT_FALSE(v.isClosed());
     TEST_ASSERT_TRUE(lv_obj_get_x(left) < 0);
     // LVGL's animations step with its refresh, so the end of the opening comes a step later.
-    run(LV_DEF_REFR_PERIOD);
+    settle(LV_DEF_REFR_PERIOD);
     TEST_ASSERT_TRUE(lv_obj_is_hidden(v.root()));
 }
 
@@ -1175,7 +1098,7 @@ void testGameOver() {
     GameOverView v;
     const GameOverView::Player players[] = {{980120, 3}, {1288450, 2}, {212300, 0}};
     v.build(rig.parent, overOf(players, 3), pressed, nullptr);
-    run();
+    settle();
     TEST_ASSERT_NOT_NULL(find(v.root(), "WINNER"));
     // the two scores in the list are marked, with no place that would stand beside WINNER
     TEST_ASSERT_EQUAL_UINT32(2, countText(v.root(), "TOP 5"));
@@ -1217,7 +1140,7 @@ void testGameOver() {
     TEST_ASSERT_TRUE(title.y1 >= valance.y2 + TITLE_GAP_PX);
     const GameOverView::Player four[] = {{400, 0}, {300, 0}, {200, 0}, {100, 0}};
     v.build(rig.parent, overOf(four, 4), pressed, nullptr);
-    run();
+    settle();
     lv_area_t lowest;
     lv_area_t footer;
     lv_obj_get_coords(lv_obj_get_parent(find(v.root(), "100")), &lowest);
@@ -1227,14 +1150,14 @@ void testGameOver() {
 
     const GameOverView::Player best[] = {{1402760, 1}, {655300, 0}};
     v.build(rig.parent, overOf(best, 2), pressed, nullptr);
-    run();
+    settle();
     TEST_ASSERT_NOT_NULL(find(v.root(), "NEW HIGH SCORE"));
     TEST_ASSERT_EQUAL_UINT32(1, countText(v.root(), "TOP 5"));
 
     // a score of ten characters ends before the winner's TOP 5
     const GameOverView::Player wide[] = {{12345670, 2}, {980120, 0}};
     v.build(rig.parent, overOf(wide, 2), pressed, nullptr);
-    run();
+    settle();
     lv_area_t digits;
     lv_area_t top;
     lv_obj_get_coords(find(v.root(), "12,345,670"), &digits);
@@ -1243,7 +1166,7 @@ void testGameOver() {
 
     const GameOverView::Player single[] = {{744600, 4}};
     v.build(rig.parent, overOf(single, 1), pressed, nullptr);
-    run();
+    settle();
     TEST_ASSERT_NOT_NULL(find(v.root(), "YOUR SCORE"));
     TEST_ASSERT_NOT_NULL(find(v.root(), "744,600"));
     TEST_ASSERT_NOT_NULL(find(v.root(), "TOP 5"));
@@ -1256,12 +1179,12 @@ void testGameOver() {
     // a single best score shows the banner alone, and a score off the list no mark
     const GameOverView::Player singleBest[] = {{1402760, 1}};
     v.build(rig.parent, overOf(singleBest, 1), pressed, nullptr);
-    run();
+    settle();
     TEST_ASSERT_NOT_NULL(find(v.root(), "NEW HIGH SCORE"));
     TEST_ASSERT_NULL(find(v.root(), "TOP 5"));
     const GameOverView::Player singleMissed[] = {{212300, 0}};
     v.build(rig.parent, overOf(singleMissed, 1), pressed, nullptr);
-    run();
+    settle();
     TEST_ASSERT_NOT_NULL(find(v.root(), "212,300"));
     TEST_ASSERT_NULL(find(v.root(), "NEW HIGH SCORE"));
     TEST_ASSERT_NULL(find(v.root(), "TOP 5"));
@@ -1297,7 +1220,7 @@ void testGames() {
                                      brokenCard("CROC RIDE", "game.yml line 42", "Unknown"),
                                      gameCard("SPACE RUN", 845200)};
     v.build(rig.parent, games, 3, 0, true, false, pressed, nullptr);
-    run();
+    settle();
     // The ring holds five cards, and the cards' objects name the last one built into it.
     lv_obj_t* ring = v.built().object("ring");
     TEST_ASSERT_EQUAL_UINT32(5, lv_obj_get_child_count(ring));
@@ -1327,7 +1250,7 @@ void testGames() {
     TEST_ASSERT_EQUAL_INT32(GamesView::STATUS, last.action);
     // the neighbor at the right turns the ring to the game that cannot start
     tapAt(W - 10, 110);
-    run(GamesView::SLIDE_MS + REFRESH_MS);
+    settle(GamesView::SLIDE_MS + REFRESH_MS);
     TEST_ASSERT_EQUAL_INT32(GamesView::SHOWN, last.action);
     TEST_ASSERT_EQUAL_INT32(1, last.value);
     TEST_ASSERT_EQUAL_UINT8(1, v.shown());
@@ -1336,12 +1259,12 @@ void testGames() {
     TEST_ASSERT_EQUAL_UINT32(0, presses);
     // on past the last game to the first, and back by the neighbor at the left
     v.step(true);
-    run(GamesView::SLIDE_MS + REFRESH_MS);
+    settle(GamesView::SLIDE_MS + REFRESH_MS);
     v.step(true);
-    run(GamesView::SLIDE_MS + REFRESH_MS);
+    settle(GamesView::SLIDE_MS + REFRESH_MS);
     TEST_ASSERT_EQUAL_UINT8(0, v.shown());
     tapAt(10, 110);
-    run(GamesView::SLIDE_MS + REFRESH_MS);
+    settle(GamesView::SLIDE_MS + REFRESH_MS);
     TEST_ASSERT_EQUAL_UINT8(2, v.shown());
 
     // A finger dragging the ring moves it along, a short drag lets it slide back, and a drag past
@@ -1350,19 +1273,19 @@ void testGames() {
     v.drag(-20);
     TEST_ASSERT_EQUAL_INT32(-20, v.offset());
     v.letGo();
-    run(GamesView::SLIDE_MS + REFRESH_MS);
+    settle(GamesView::SLIDE_MS + REFRESH_MS);
     TEST_ASSERT_EQUAL_UINT8(before, v.shown());
     v.drag(-GamesView::SNAP_PX - 4);
     v.letGo();
-    run(GamesView::SLIDE_MS + REFRESH_MS);
+    settle(GamesView::SLIDE_MS + REFRESH_MS);
     TEST_ASSERT_EQUAL_UINT8((before + 1) % 3, v.shown());
     v.drag(GamesView::SNAP_PX + 4);
     v.letGo();
-    run(GamesView::SLIDE_MS + REFRESH_MS);
+    settle(GamesView::SLIDE_MS + REFRESH_MS);
     TEST_ASSERT_EQUAL_UINT8(before, v.shown());
     // a finger dragged across a neighbor and lifted there turns the ring once, by the drag
     presses = 0;
-    run();
+    settle();
     pointer = {true, W - 10, 110};
     lv_indev_read(indev);
     for (int32_t x = W - 10; x > W - 10 - GamesView::SNAP_PX - 20; x -= 8) {
@@ -1371,17 +1294,17 @@ void testGames() {
     }
     pointer.down = false;
     lv_indev_read(indev);
-    run(GamesView::SLIDE_MS + REFRESH_MS);
+    settle(GamesView::SLIDE_MS + REFRESH_MS);
     TEST_ASSERT_EQUAL_UINT32(1, presses);
     TEST_ASSERT_EQUAL_UINT8((before + 1) % 3, v.shown());
 
     // Without a fault the status bulb stays away, and a single game has no neighbors.
     v.build(rig.parent, games, 1, 0, false, false, pressed, nullptr);
-    run();
+    settle();
     presses = 0;
     tapAt(22, 17);
     v.step(true);
-    run(GamesView::SLIDE_MS + REFRESH_MS);
+    settle(GamesView::SLIDE_MS + REFRESH_MS);
     TEST_ASSERT_EQUAL_UINT32(0, presses);
     TEST_ASSERT_NULL(find(v.root(), "845,200"));
     TEST_ASSERT_EQUAL_UINT32(1, lv_obj_get_child_count(v.built().object("ring")));
@@ -1396,11 +1319,11 @@ void testGamesLacking() {
     GamesView v;
     GamesView::Game games[] = {gameCard("CLASSIC", 1352330), gameCard("SPACE RUN", 845200)};
     v.build(rig.parent, games, 1, 0, false, false, pressed, nullptr);
-    run();
+    settle();
     TEST_ASSERT_NULL(find(v.root(), LV_SYMBOL_WARNING));
     games[0].lacks = true;
     v.build(rig.parent, games, 1, 0, false, false, pressed, nullptr);
-    run();
+    settle();
     TEST_ASSERT_NOT_NULL(find(v.root(), "1,352,330"));
     lv_obj_t* triangle = v.builtCards().object("lacks");
     TEST_ASSERT_NOT_NULL(triangle);
@@ -1416,7 +1339,7 @@ void testGamesLacking() {
     TEST_ASSERT_EQUAL_INT32(GamesView::PLAY, last.action);
 
     v.build(rig.parent, games, 2, 0, false, false, pressed, nullptr);
-    run();
+    settle();
     presses = 0;
     pointer = {true, a.x1 + 15, a.y1 + 15};
     lv_indev_read(indev);
@@ -1426,7 +1349,7 @@ void testGamesLacking() {
     }
     pointer.down = false;
     lv_indev_read(indev);
-    run(GamesView::SLIDE_MS + REFRESH_MS);
+    settle(GamesView::SLIDE_MS + REFRESH_MS);
     TEST_ASSERT_EQUAL_UINT32(1, presses);
     TEST_ASSERT_EQUAL_INT32(GamesView::SHOWN, last.action);
     TEST_ASSERT_EQUAL_UINT8(1, v.shown());
@@ -1444,9 +1367,9 @@ void testGamesPreview() {
                                      gameCard("SPACE RUN", 845200)};
     v.build(rig.parent, games, 3, 0, false, false, pressed, nullptr);
     presses = 0;
-    run(GamesView::PREVIEW_MS - REFRESH_MS);
+    settle(GamesView::PREVIEW_MS - REFRESH_MS);
     TEST_ASSERT_EQUAL_UINT32(0, presses);
-    run(2 * REFRESH_MS);
+    settle(2 * REFRESH_MS);
     TEST_ASSERT_EQUAL_UINT32(1, presses);
     TEST_ASSERT_EQUAL_INT32(GamesView::PREVIEW, last.action);
     TEST_ASSERT_EQUAL_INT32(0, last.value);
@@ -1460,24 +1383,24 @@ void testGamesPreview() {
     v.drag(-20);
     TEST_ASSERT_NULL(v.preview());
     v.letGo();
-    run(GamesView::SLIDE_MS + GamesView::PREVIEW_MS + 2 * REFRESH_MS);
+    settle(GamesView::SLIDE_MS + GamesView::PREVIEW_MS + 2 * REFRESH_MS);
     TEST_ASSERT_EQUAL_PTR(cover, v.preview());
     TEST_ASSERT_EQUAL_UINT32(1, presses);
     // the game that cannot start asks for none
     v.step(true);
     TEST_ASSERT_NULL(v.preview());
-    run(GamesView::SLIDE_MS + GamesView::PREVIEW_MS + 2 * REFRESH_MS);
+    settle(GamesView::SLIDE_MS + GamesView::PREVIEW_MS + 2 * REFRESH_MS);
     TEST_ASSERT_EQUAL_INT32(GamesView::SHOWN, last.action);
     TEST_ASSERT_EQUAL_INT32(1, last.value);
     // a finger on the ring before the wait ends holds the preview until the ring stands again
     v.step(true);
-    run(GamesView::SLIDE_MS + REFRESH_MS);
+    settle(GamesView::SLIDE_MS + REFRESH_MS);
     presses = 0;
     v.drag(-20);
-    run(GamesView::PREVIEW_MS + REFRESH_MS);
+    settle(GamesView::PREVIEW_MS + REFRESH_MS);
     TEST_ASSERT_EQUAL_UINT32(0, presses);
     v.letGo();
-    run(GamesView::SLIDE_MS + GamesView::PREVIEW_MS + 2 * REFRESH_MS);
+    settle(GamesView::SLIDE_MS + GamesView::PREVIEW_MS + 2 * REFRESH_MS);
     TEST_ASSERT_EQUAL_INT32(GamesView::PREVIEW, last.action);
     TEST_ASSERT_EQUAL_INT32(2, last.value);
 }
@@ -1495,7 +1418,7 @@ void testSettings() {
     s.extras = "Background turns";
     s.games = "3 games";
     v.build(rig.parent, s, pressed, nullptr);
-    run();
+    settle();
     TEST_ASSERT_NOT_NULL(find(v.root(), "MENU"));
     TEST_ASSERT_NOT_NULL(find(v.root(), "3 games"));
     TEST_ASSERT_NOT_NULL(find(v.root(), "Background turns"));
@@ -1543,7 +1466,7 @@ void testRuleCard() {
     c.lines = lines;
     c.count = 2;
     v.build(rig.parent, c, pressed, nullptr);
-    run();
+    settle();
     TEST_ASSERT_NOT_NULL(find(v.root(), "RULES"));
     TEST_ASSERT_NOT_NULL(find(v.root(), c.heading));
     TEST_ASSERT_NOT_NULL(find(v.root(), "TOP LANES"));
@@ -1562,7 +1485,7 @@ void testRuleCard() {
     c.count = 0;
     c.inGame = true;
     v.build(rig.parent, c, pressed, nullptr);
-    run();
+    settle();
     TEST_ASSERT_NOT_NULL(v.built().object("empty"));
     TEST_ASSERT_NULL(v.built().object("back"));
     TEST_ASSERT_NULL(find(v.root(), "TOP LANES"));
@@ -1577,7 +1500,7 @@ void testGameSettings() {
     const GameListView::Game games[] = {{"Free Play", "No settings, stats only"},
                                         {"Star Hunt", "4 settings"}};
     list.build(rig.parent, games, 2, pressed, nullptr);
-    run();
+    settle();
     TEST_ASSERT_NOT_NULL(find(list.root(), "GAME SETTINGS"));
     TEST_ASSERT_NOT_NULL(find(list.root(), "No settings, stats only"));
     tapText(list.root(), "Star Hunt");
@@ -1592,7 +1515,7 @@ void testGameSettings() {
     GameSettingsView v;
     const GameSettingsView::Setting rows[] = {{"Balls", "3"}, {"Difficulty", "normal"}};
     v.build(rig.parent, "STAR HUNT", rows, 2, GameSettingsView::Stats{}, false, pressed, nullptr);
-    run();
+    settle();
     TEST_ASSERT_NOT_NULL(find(v.root(), "STAR HUNT"));
     TEST_ASSERT_NOT_NULL(find(v.root(), "normal"));
     TEST_ASSERT_FALSE(v.statsShown());
@@ -1627,7 +1550,7 @@ void testGameStats() {
     stats.values = values;
     stats.valueCount = 1;
     v.build(rig.parent, "STAR HUNT", rows, 1, stats, false, pressed, nullptr);
-    run();
+    settle();
     TEST_ASSERT_TRUE(lv_obj_is_hidden(v.built().object("stats")));
     TEST_ASSERT_TRUE(lv_obj_is_hidden(v.built().object("reset")));
     tapText(v.root(), "STATS");
@@ -1649,7 +1572,7 @@ void testGameStats() {
 
     GameSettingsView::Stats none;
     v.build(rig.parent, "FREE PLAY", nullptr, 0, none, false, pressed, nullptr);
-    run();
+    settle();
     TEST_ASSERT_TRUE(v.statsShown());
     TEST_ASSERT_NULL(v.built().object("tab_settings"));
     TEST_ASSERT_NOT_NULL(find(v.root(), "No high scores yet"));
@@ -1663,7 +1586,7 @@ void testExtras() {
     ExtrasView v;
     ExtrasView::State s;
     v.build(rig.parent, s, pressed, nullptr);
-    run();
+    settle();
     const struct {
         const char* title;
         ExtrasView::Action action;
@@ -1684,7 +1607,7 @@ void testExtras() {
     s.bootFilm = false;
     s.replays = false;
     v.build(rig.parent, s, pressed, nullptr);
-    run();
+    settle();
     TEST_ASSERT_FALSE(controls::isOn(lv_obj_get_parent(find(v.root(), "Boot film"))));
     TEST_ASSERT_FALSE(controls::isOn(lv_obj_get_parent(find(v.root(), "Replays"))));
     TEST_ASSERT_TRUE(controls::isOn(lv_obj_get_parent(find(v.root(), "Animated background"))));
@@ -1704,7 +1627,7 @@ void testLevels() {
     l.values[0] = 50;
     l.values[1] = 95;
     v.build(rig.parent, l, pressed, nullptr);
-    run();
+    settle();
     TEST_ASSERT_NOT_NULL(find(v.root(), "50 %"));
     TEST_ASSERT_NOT_NULL(find(v.root(), "95 %"));
     // the levels come from levels-view.yml
@@ -1738,7 +1661,7 @@ void testThreeLevels() {
     l.values[1] = 60;
     l.values[2] = 40;
     v.build(rig.parent, l, pressed, nullptr);
-    run();
+    settle();
     const char* names[] = {"PLAYFIELD", "AMBIENT", "SCREEN"};
     const LevelsView::Action actions[] = {LevelsView::FIRST, LevelsView::SECOND, LevelsView::THIRD};
     int32_t above = controls::HEADER_PX + controls::BULBS_PX;
@@ -1771,7 +1694,7 @@ void testService() {
     a.config = "/config.yml";
     a.adapterA = ServiceView::SMALL_ADAPTER_A;
     v.build(rig.parent, a, pressed, nullptr);
-    run();
+    settle();
     TEST_ASSERT_NOT_NULL(find(v.root(), "5835ccf"));
     TEST_ASSERT_NOT_NULL(find(v.root(), "/config.yml"));
     TEST_ASSERT_NOT_NULL(find(v.root(), "3 A adapter"));
@@ -1806,7 +1729,7 @@ void testService() {
     // the dialog comes from adapter-dialog.yml
     TEST_ASSERT_NOT_NULL(v.asked().object("dialog"));
     tapText(v.root(), "KEEP 3 A");
-    run();
+    settle();
     TEST_ASSERT_EQUAL_UINT32(0, presses);
     TEST_ASSERT_NULL(find(v.root(), "SWITCH TO 6 A?"));
     TEST_ASSERT_NULL(v.asked().object("dialog"));
@@ -1814,7 +1737,7 @@ void testService() {
     // confirmed, it reports the larger adapter and shows it
     tapText(v.root(), "Lights adapter");
     tapText(v.root(), "USE 6 A");
-    run();
+    settle();
     TEST_ASSERT_EQUAL_INT32(ServiceView::ADAPTER, last.action);
     TEST_ASSERT_EQUAL_INT32(ServiceView::LARGE_ADAPTER_A, last.value);
     TEST_ASSERT_NOT_NULL(find(v.root(), "6 A adapter"));
@@ -1822,14 +1745,14 @@ void testService() {
     tapText(v.root(), "Lights adapter");
     TEST_ASSERT_NOT_NULL(find(v.root(), "SWITCH TO 3 A?"));
     TEST_ASSERT_NULL(find(v.root(), "runs hot"));
-    run();
+    settle();
     lv_area_t small;
     lv_area_t large;
     lv_obj_get_coords(find(v.root(), "USE 3 A"), &small);
     lv_obj_get_coords(find(v.root(), "KEEP 6 A"), &large);
     TEST_ASSERT_TRUE(small.x1 < large.x1);
     tapText(v.root(), "USE 3 A");
-    run();
+    settle();
     TEST_ASSERT_EQUAL_INT32(ServiceView::SMALL_ADAPTER_A, last.value);
     tapText(v.root(), LV_SYMBOL_LEFT);
     TEST_ASSERT_EQUAL_INT32(ServiceView::BACK, last.action);
@@ -1847,7 +1770,7 @@ void testSensors() {
     list[1] = {"Top lane 2", SensorsView::Recorded::AGAIN};
     list[2] = {"Scoop", SensorsView::Recorded::NO};
     v.build(rig.parent, list, 10, pressed, nullptr);
-    run();
+    settle();
     TEST_ASSERT_NOT_NULL(find(v.root(), "Record it again"));
     TEST_ASSERT_NOT_NULL(find(v.root(), "Not recorded"));
     TEST_ASSERT_EQUAL_HEX32(
@@ -1871,7 +1794,7 @@ void testRecordSensor() {
     Rig rig;
     RecordSensorView v;
     v.build(rig.parent, "Top lane 2", pressed, nullptr);
-    run();
+    settle();
     TEST_ASSERT_NOT_NULL(find(v.root(), "Keep every ball off the sensors"));
     TEST_ASSERT_NOT_NULL(find(v.root(), "TOP LANE 2"));
     // the page comes from record-sensor-view.yml
@@ -1880,14 +1803,14 @@ void testRecordSensor() {
     TEST_ASSERT_EQUAL_INT32(RecordSensorView::START, last.action);
     v.setStage(Stage::MEASURING_CLEAR);
     v.setProgress(40);
-    run();
+    settle();
     // while it measures, the bar shows and Start waits
     TEST_ASSERT_FALSE(lv_obj_is_visible(lv_obj_get_parent(find(v.root(), "START"))));
     v.setStage(Stage::BALL);
-    run();
+    settle();
     TEST_ASSERT_NOT_NULL(find(v.root(), "Lay a ball on Top lane 2"));
     v.setStage(Stage::DONE, "Top lane 3 moved in the read order. Record it again.");
-    run();
+    settle();
     TEST_ASSERT_NOT_NULL(find(v.root(), "Top lane 2 is recorded"));
     TEST_ASSERT_NOT_NULL(find(v.root(), "Record it again"));
     TEST_ASSERT_FALSE(lv_obj_is_visible(lv_obj_get_parent(find(v.root(), "CANCEL"))));
@@ -1900,7 +1823,7 @@ void testCalibrateTouch() {
     Rig rig;
     CalibrateTouchView v;
     v.build(rig.parent, pressed, nullptr);
-    run();
+    settle();
     // the page comes from calibrate-touch-view.yml
     lv_obj_t* mark = v.built().object("mark");
     TEST_ASSERT_NOT_NULL(mark);
@@ -1909,12 +1832,12 @@ void testCalibrateTouch() {
     TEST_ASSERT_EQUAL_INT32(0, a.x1);
     TEST_ASSERT_EQUAL_INT32(0, a.y1);
     v.setMark(2);
-    run();
+    settle();
     lv_obj_get_coords(mark, &a);
     TEST_ASSERT_EQUAL_INT32(W - 1, a.x2);
     TEST_ASSERT_EQUAL_INT32(H - 1, a.y2);
     v.setMark(3);
-    run();
+    settle();
     lv_obj_get_coords(mark, &a);
     TEST_ASSERT_EQUAL_INT32(0, a.x1);
     TEST_ASSERT_EQUAL_INT32(H - 1, a.y2);
@@ -1932,7 +1855,7 @@ void testWarningLights() {
                                              {"Solenoids", controls::Light::WORKS},
                                              {"Ball sensors", controls::Light::FAILED}};
     v.build(rig.parent, tiles, 4, 3, pressed, nullptr);
-    run();
+    settle();
     tapText(v.root(), "Ball sensors");
     TEST_ASSERT_EQUAL_INT32(WarningLightsView::TILE, last.action);
     TEST_ASSERT_EQUAL_INT32(3, last.value);
@@ -1965,7 +1888,7 @@ void testWarningLights() {
     TEST_ASSERT_TRUE(glow("back_ball") > 0);
     // Without warnings the header holds no button for them.
     v.build(rig.parent, tiles, 4, 0, pressed, nullptr);
-    run();
+    settle();
     TEST_ASSERT_NULL(find(v.root(), LV_SYMBOL_WARNING " 0"));
     TEST_ASSERT_NULL(v.built().object("warnings"));
 }
@@ -1981,7 +1904,7 @@ void testWarnings() {
     }
     list[0].count = 2;
     v.build(rig.parent, list, 8, pressed, nullptr);
-    run();
+    settle();
     TEST_ASSERT_NOT_NULL(find(v.root(), "\xC3\x97"
                                         "2"));
     TEST_ASSERT_NOT_NULL(find(v.root(), "8"));
@@ -1992,7 +1915,7 @@ void testWarnings() {
     TEST_ASSERT_TRUE(lv_obj_is_hidden(top));
     TEST_ASSERT_FALSE(lv_obj_is_hidden(foot));
     lv_obj_scroll_to_y(entries, LV_COORD_MAX, LV_ANIM_OFF);
-    run();
+    settle();
     TEST_ASSERT_FALSE(lv_obj_is_hidden(top));
     TEST_ASSERT_TRUE(lv_obj_is_hidden(foot));
     tapText(v.root(), LV_SYMBOL_LEFT);
@@ -2008,7 +1931,7 @@ void testStatus() {
     Rig rig;
     StatusView v;
     v.build(rig.parent, pressed, nullptr);
-    run();
+    settle();
     tapAt(W - 10, 10);
     TEST_ASSERT_EQUAL_UINT32(0, presses);
     v.setFault(true);
@@ -2019,7 +1942,7 @@ void testStatus() {
     TEST_ASSERT_EQUAL_STRING(LV_SYMBOL_SD_CARD, lv_label_get_text(lv_obj_get_child(card, 0)));
     TEST_ASSERT_FALSE(lv_obj_is_visible(card));
     v.setWriting(true);
-    run();
+    settle();
     TEST_ASSERT_TRUE(lv_obj_is_visible(card));
     // a tap beside the bulb goes through to what lies beneath
     presses = 0;
@@ -2033,7 +1956,7 @@ void testBalls() {
     BallsView v;
     v.build(rig.parent, pressed, nullptr);
     v.show(0, 2);
-    run();
+    settle();
     TEST_ASSERT_TRUE(lv_obj_is_clickable(v.root()));
     lv_obj_t* placeOne = v.built().object("place_one");
     lv_obj_t* placeTwo = v.built().object("place_two");
@@ -2043,16 +1966,16 @@ void testBalls() {
     TEST_ASSERT_FALSE(lv_obj_is_visible(ballOne) || lv_obj_is_visible(ballTwo));
     TEST_ASSERT_NOT_NULL(find(v.root(), "0 of 2 in the drain"));
     v.show(1, 2);
-    run();
+    settle();
     TEST_ASSERT_TRUE(lv_obj_is_visible(ballOne));
     TEST_ASSERT_FALSE(lv_obj_is_visible(ballTwo));
     TEST_ASSERT_NOT_NULL(find(v.root(), "1 of 2 in the drain"));
     v.show(2, 2);
-    run();
+    settle();
     TEST_ASSERT_TRUE(lv_obj_is_visible(ballTwo));
     // One place alone stands in the middle.
     v.show(0, 1);
-    run();
+    settle();
     TEST_ASSERT_FALSE(lv_obj_is_visible(placeTwo));
     TEST_ASSERT_NOT_NULL(find(v.root(), "0 of 1 in the drain"));
     lv_area_t a;
@@ -2067,7 +1990,7 @@ void testShake() {
     Rig rig;
     ShakeView v;
     v.build(rig.parent);
-    run();
+    settle();
     TEST_ASSERT_TRUE(lv_obj_is_clickable(v.root()));
     TEST_ASSERT_NOT_NULL(find(v.root(), "THE BALL IS STUCK"));
     lv_obj_t* word = v.built().object("word");
@@ -2079,7 +2002,7 @@ void testShake() {
     int32_t ballLeft = W;
     int32_t ballRight = 0;
     for (uint32_t ms = 0; ms < SHAKE_WATCH_MS; ms += STEP_MS) {
-        run(STEP_MS);
+        settle(STEP_MS);
         lv_area_t a;
         lv_obj_get_coords(word, &a);
         wordLeft = LV_MIN(wordLeft, a.x1);
@@ -2102,10 +2025,10 @@ void testToast() {
     Rig rig;
     ToastView v;
     v.build(rig.parent, pressed, nullptr);
-    run();
+    settle();
     TEST_ASSERT_FALSE(v.isShowing());
     v.show(true, "BALL SENSOR FAILED", "Top lane 2");
-    run(v.built().length("drop") + STEP_MS);
+    settle(v.built().length("drop") + STEP_MS);
     TEST_ASSERT_TRUE(v.isShowing());
     lv_obj_t* toast = v.built().object("toast");
     TEST_ASSERT_EQUAL_PTR(toast, lv_obj_get_parent(find(v.root(), "BALL SENSOR FAILED")));
@@ -2113,20 +2036,20 @@ void testToast() {
                             hex(lv_obj_get_style_border_color(toast, LV_PART_MAIN)));
     tapText(v.root(), "BALL SENSOR FAILED");
     TEST_ASSERT_EQUAL_INT32(ToastView::OPEN, last.action);
-    run(v.built().length("leave_failed"));
+    settle(v.built().length("leave_failed"));
     TEST_ASSERT_FALSE(v.isShowing());
     // a toast of a device that works again takes no tap and goes sooner
     TEST_ASSERT_LESS_THAN_UINT32(v.built().length("leave_failed"), v.built().length("leave_works"));
     presses = 0;
     v.show(false, "BALL SENSOR WORKS AGAIN", "Top lane 2");
-    run(v.built().length("drop") + STEP_MS);
+    settle(v.built().length("drop") + STEP_MS);
     // the second toast replaces the first, rimmed green
     TEST_ASSERT_NULL(find(v.root(), "BALL SENSOR FAILED"));
     TEST_ASSERT_EQUAL_HEX32(controls::color::GREEN, hex(lv_obj_get_style_border_color(
                                                         v.built().object("toast"), LV_PART_MAIN)));
     tapText(v.root(), "WORKS AGAIN");
     TEST_ASSERT_EQUAL_UINT32(0, presses);
-    run(v.built().length("leave_works"));
+    settle(v.built().length("leave_works"));
     TEST_ASSERT_FALSE(v.isShowing());
 }
 
@@ -2136,7 +2059,7 @@ void testChooseName() {
     ChooseNameView v;
     const char* const names[] = {"LEA", "ANNA", "MAXI"};
     v.build(rig.parent, NameFor{1, 3, 980120, 1}, names, 3, true, pressed, nullptr);
-    run();
+    settle();
     TEST_ASSERT_NOT_NULL(find(v.root(), "980,120"));
     // A single player's box holds neither the players' bulbs nor the tag.
     TEST_ASSERT_NULL(find(v.root(), "PLAYER 1"));
@@ -2157,7 +2080,7 @@ void testChooseName() {
     // The second of three players who took a record sees the player named, the bulbs and the tag.
     v.build(rig.parent, NameFor{2, 2, 1288450, 3, "SEA LION SPINNER"}, names, 3, false, pressed,
             nullptr);
-    run();
+    settle();
     TEST_ASSERT_NOT_NULL(find(v.root(), "PLAYER 2"));
     TEST_ASSERT_NOT_NULL(v.built().object("turns"));
     TEST_ASSERT_NOT_NULL(find(v.root(), "CHAMPION"));
@@ -2169,7 +2092,7 @@ void testName() {
     Rig rig;
     NameView v;
     v.build(rig.parent, NameFor{2, 2, 1288450, 2}, pressed, nullptr);
-    run();
+    settle();
     TEST_ASSERT_NOT_NULL(find(v.root(), "0 / 10"));
     TEST_ASSERT_NOT_NULL(find(v.root(), "PLAYER 2"));
     TEST_ASSERT_NOT_NULL(v.built().object("turns"));
@@ -2205,7 +2128,7 @@ static void flipperStart() {
     TEST_ASSERT_TRUE(flippers.begin(lv_screen_active()));
     flippers.touched();
     flippers.settle();
-    run();
+    settle();
 }
 
 // A press of one flipper button that ends before its partner could join it.
@@ -2214,7 +2137,7 @@ static void flipperTap(uint8_t button) {
     TEST_ASSERT_FALSE(flippers.press(button, true, flipperUs));
     TEST_ASSERT_FALSE(flippers.press(button, false, flipperUs + 30000));
     flippers.settle();
-    run();
+    settle();
 }
 
 // A press of both flipper buttons, the second within BOTH_MS of the first.
@@ -2226,7 +2149,7 @@ static void flipperBoth() {
     TEST_ASSERT_FALSE(flippers.press(FlipperFocus::RIGHT, false, flipperUs + 2 * joinUs));
     TEST_ASSERT_FALSE(flippers.press(FlipperFocus::LEFT, false, flipperUs + 3 * joinUs));
     flippers.settle();
-    run();
+    settle();
 }
 
 // Gets the control that holds the flipper buttons' focus, or nullptr.
@@ -2258,7 +2181,7 @@ void testFlipperGames() {
     const GamesView::Game games[] = {gameCard("CLASSIC", 1352330), gameCard("CROC RIDE", 0),
                                      gameCard("SPACE RUN", 845200)};
     v.build(rig.parent, games, 3, 0, true, false, pressed, nullptr);
-    run();
+    settle();
     lv_obj_t* play = v.built().object("play");
     TEST_ASSERT_NOT_NULL(play);
     flipperStart();
@@ -2266,14 +2189,14 @@ void testFlipperGames() {
     const uint8_t right[] = {1, 2, 0, 1};
     for (uint8_t shown : right) {
         flipperTap(FlipperFocus::RIGHT);
-        run(GamesView::SLIDE_MS + REFRESH_MS);
+        settle(GamesView::SLIDE_MS + REFRESH_MS);
         TEST_ASSERT_EQUAL_PTR(play, flipperFocused(play));
         TEST_ASSERT_EQUAL_UINT8(shown, v.shown());
     }
     const uint8_t left[] = {0, 2};
     for (uint8_t shown : left) {
         flipperTap(FlipperFocus::LEFT);
-        run(GamesView::SLIDE_MS + REFRESH_MS);
+        settle(GamesView::SLIDE_MS + REFRESH_MS);
         TEST_ASSERT_EQUAL_PTR(play, flipperFocused(play));
         TEST_ASSERT_EQUAL_UINT8(shown, v.shown());
     }
@@ -2296,18 +2219,18 @@ void testBallsConfirm() {
     BallsView v;
     v.build(rig.parent, pressed, nullptr);
     v.show(0, 2);
-    run();
+    settle();
     lv_obj_t* line = v.built().object("confirm");
     TEST_ASSERT_NOT_NULL(line);
     flipperStart();
     presses = 0;
     // Two taps too far apart in time are two single taps.
     tapAt(W / 4, H / 4);
-    run(BallsView::TWICE_MS);
+    settle(BallsView::TWICE_MS);
     tapAt(W / 4, H / 4);
     TEST_ASSERT_EQUAL_UINT32(0, presses);
     // The second tap may land elsewhere, also on the line that names the gestures.
-    run(BallsView::TWICE_MS);
+    settle(BallsView::TWICE_MS);
     tapAt(W / 4, H / 4);
     tap(line);
     TEST_ASSERT_EQUAL_UINT32(1, presses);
@@ -2317,13 +2240,13 @@ void testBallsConfirm() {
     TEST_ASSERT_EQUAL_UINT32(1, presses);
     // Single flippers only show the ring, and both together count from the second press on, with
     // and without the ring.
-    run(BallsView::TWICE_MS);
+    settle(BallsView::TWICE_MS);
     flipperTap(FlipperFocus::LEFT);
     flipperTap(FlipperFocus::LEFT);
     TEST_ASSERT_EQUAL_UINT32(1, presses);
     for (uint32_t confirmed = 2; confirmed < 4; ++confirmed) {
         flipperBoth();
-        run(BallsView::TWICE_MS);
+        settle(BallsView::TWICE_MS);
         flipperBoth();
         TEST_ASSERT_EQUAL_UINT32(confirmed - 1, presses);
         flipperBoth();
@@ -2340,7 +2263,7 @@ void testFlipperKeys() {
     Rig rig;
     NameView v;
     v.build(rig.parent, NameFor{2, 2, 1288450, 2}, pressed, nullptr);
-    run();
+    settle();
     flipperStart();
     flipperTap(FlipperFocus::RIGHT);
     lv_obj_t* m = touchedAt(22 + 46 * (('M' - 'A') % 7), 73 + 47 * (('M' - 'A') / 7));
@@ -2363,7 +2286,7 @@ void testFlipperLevels() {
     l.values[0] = 50;
     l.values[1] = 95;
     v.build(rig.parent, l, pressed, nullptr);
-    run();
+    settle();
     flipperStart();
     flipperTap(FlipperFocus::RIGHT);
     lv_obj_t* plus = touchedAt(W - 30, 60 + 20 + 22);
@@ -2384,7 +2307,7 @@ void testHighScores() {
     const HighScoresView::Record records[] = {{"Sea Lion Spinner", "JULE", 23, true},
                                               {"Bumper Basher", "ANNA", 5000000000, false}};
     v.build(rig.parent, "CLASSIC", entries, 3, records, 2, nullptr, false, 15, pressed, nullptr);
-    run();
+    settle();
     TEST_ASSERT_NOT_NULL(find(v.root(), "1,288,450"));
     // the lines stand 27 px apart from 46 px, and the layout's line names the last
     lv_obj_t* third = v.built().object("line");
@@ -2447,7 +2370,7 @@ void testHighScores() {
     // the list
     v.build(rig.parent, "CLASSIC", entries, 3, nullptr, 0, "P1 TOM 212,300", false, 15, pressed,
             nullptr);
-    run();
+    settle();
     TEST_ASSERT_NOT_NULL(find(v.root(), "P1 TOM 212,300"));
     // the lines then stand 24 px apart
     lv_obj_get_coords(v.built().object("line"), &a);
@@ -2460,7 +2383,7 @@ void testHighScores() {
     // A list without an entry of this game carries no bulb on its tab.
     const HighScoresView::Entry earlier[] = {{"ANNA", 1352330, false}};
     v.build(rig.parent, "CLASSIC", earlier, 1, records, 2, nullptr, false, 15, pressed, nullptr);
-    run();
+    settle();
     TEST_ASSERT_NULL(v.built().object("new_list"));
     TEST_ASSERT_NOT_NULL(v.built().object("new_champions"));
 }
@@ -2472,13 +2395,13 @@ void testTestView() {
     Rig rig;
     SolenoidsTestView v;
     v.build(rig.parent, pressed, nullptr);
-    run();
+    settle();
     TEST_ASSERT_TRUE(v.holdsValues());
     v.setText("name.2", "Bumper 3");
     v.set("pull.2", 21);
     v.set("hits.2", 4);
     v.setText("note", "Disarm first");
-    run();
+    settle();
     TEST_ASSERT_NOT_NULL(find(v.root(), "Bumper 3"));
     TEST_ASSERT_NOT_NULL(find(v.root(), "21 ms"));
     TEST_ASSERT_NOT_NULL(find(v.root(), "4x"));
@@ -2489,7 +2412,7 @@ void testTestView() {
     lv_obj_t* banner = v.built().object("arm_left");
     TEST_ASSERT_TRUE(lv_obj_is_hidden(banner));
     v.set("arm_left", 42);
-    run();
+    settle();
     TEST_ASSERT_FALSE(lv_obj_is_hidden(banner));
     TEST_ASSERT_NOT_NULL(find(v.root(), "ARMED 42 s"));
     // a name the view does not hold, or of the other kind, is refused
@@ -2519,13 +2442,13 @@ void testTestView() {
     // the next page takes the room, and the coils' page gives its values up
     CardTestView card;
     card.build(rig.parent, pressed, nullptr);
-    run();
+    settle();
     TEST_ASSERT_FALSE(v.holdsValues());
     TEST_ASSERT_EQUAL_INT32(0, v.number("pull.2"));
     v.set("pull.2", 5);
     TEST_ASSERT_EQUAL_INT32(0, v.number("pull.2"));
     card.setText("result", "passed in 14 ms");
-    run();
+    settle();
     TEST_ASSERT_NOT_NULL(find(card.root(), "passed in 14 ms"));
 }
 
@@ -2553,7 +2476,7 @@ void testTestItems() {
         v.set("pull.2", 21);
         v.set("hits.2", 4);
         v.set("arm_left", 9);
-        run();
+        settle();
         TEST_ASSERT_NOT_NULL(find(v.root(), "4/21 9 {no}"));
         TEST_ASSERT_NOT_NULL(find(v.root(), "0/0 9 {no}"));
     }
@@ -2569,7 +2492,7 @@ void testTestMenu() {
     const char* const names[] = {"Sea lion sensor", "Drain beam", "Ball sensors"};
     v.tiles(names, 3, 0b101);
     v.build(rig.parent, pressed, nullptr);
-    run();
+    settle();
     for (const char* name : names) {
         TEST_ASSERT_NOT_NULL_MESSAGE(find(v.root(), name), name);
     }
@@ -2596,7 +2519,7 @@ void testLaunchCardSetup() {
     c.caption = "BEST TIME";
     c.best = "1:05.3";
     v.build(rig.parent, c);
-    run();
+    settle();
     lv_obj_t* modes = find(v.root(), "1000 CHALLENGE");
     TEST_ASSERT_NOT_NULL(modes);
     TEST_ASSERT_NOT_NULL(find(v.root(), "BEST TIME"));
@@ -2608,7 +2531,7 @@ void testLaunchCardSetup() {
     c.modes = "";
     c.caption = "";
     v.build(rig.parent, c);
-    run();
+    settle();
     TEST_ASSERT_NULL(v.built().object("best"));
     TEST_ASSERT_NULL(v.built().object("modes"));
 }
@@ -2626,7 +2549,7 @@ void testGameOverTimes() {
     r.times = true;
     r.list = "1000 CHALLENGE";
     v.build(rig.parent, r, pressed, nullptr);
-    run();
+    settle();
     TEST_ASSERT_NOT_NULL(find(v.root(), "NEW BEST TIME"));
     TEST_ASSERT_NULL(v.built().object("list"));
     lv_area_t first;
@@ -2642,7 +2565,7 @@ void testGameOverTimes() {
     r.players = missed;
     r.count = 1;
     v.build(rig.parent, r, pressed, nullptr);
-    run();
+    settle();
     TEST_ASSERT_NOT_NULL(find(v.root(), "NO TIME"));
     TEST_ASSERT_NOT_NULL(find(v.root(), "720"));
     TEST_ASSERT_NOT_NULL(find(v.root(), "1000 CHALLENGE"));
@@ -2654,7 +2577,7 @@ void testGameOverTimes() {
     none.kept = false;
     none.seconds = 15;
     v.build(rig.parent, none, pressed, nullptr);
-    run();
+    settle();
     TEST_ASSERT_NULL(find(v.root(), "your names"));
     TEST_ASSERT_NULL(find(v.root(), "TOP 5"));
     TEST_ASSERT_NOT_NULL(find(v.root(), "15#"));
@@ -2679,7 +2602,7 @@ void testGamesSetup() {
     games[0].setup = true;
     games[1].ranked = false;
     v.build(rig.parent, games, 2, 0, false, false, pressed, nullptr);
-    run();
+    settle();
     TEST_ASSERT_NOT_NULL(find(v.root(), "1:05.3"));
     TEST_ASSERT_NOT_NULL(find(v.root(), "1000 CHALLENGE"));
     TEST_ASSERT_NULL(find(v.root(), "845,200"));
@@ -2692,7 +2615,7 @@ void testGamesSetup() {
     TEST_ASSERT_EQUAL_INT32(0, last.value);
     games[0].custom = false;
     v.build(rig.parent, games, 2, 1, false, false, pressed, nullptr);
-    run();
+    settle();
     TEST_ASSERT_TRUE(countText(v.root(), LV_SYMBOL_SETTINGS) < gears);
     TEST_ASSERT_TRUE(lv_obj_is_hidden(v.built().object("setup")));
 }
@@ -2726,7 +2649,7 @@ void testSetup() {
     s.best = "1:05.3";
     s.about = "A sentence.";
     v.build(rig.parent, s, pressed, nullptr);
-    run();
+    settle();
     TEST_ASSERT_NOT_NULL(find(v.root(), "DIFFICULTY"));
     TEST_ASSERT_NOT_NULL(find(v.root(), "SURVIVAL"));
     TEST_ASSERT_NOT_NULL(find(v.root(), "BEST TIME"));
@@ -2759,7 +2682,7 @@ void testSetup() {
     s.kept = false;
     s.best = "NOT KEPT";
     v.build(rig.parent, s, pressed, nullptr);
-    run();
+    settle();
     TEST_ASSERT_NULL(v.built().object("reset"));
     TEST_ASSERT_EQUAL_HEX32(controls::color::MUTED, hex(lv_obj_get_style_text_color(
                                                         find(v.root(), "NOT KEPT"), LV_PART_MAIN)));
@@ -2780,7 +2703,7 @@ void testScoreLists() {
     l.times = true;
     l.stepping = true;
     v.build(rig.parent, l, pressed, nullptr);
-    run();
+    settle();
     TEST_ASSERT_NOT_NULL(find(v.root(), "CLASSIC"));
     TEST_ASSERT_NOT_NULL(find(v.root(), "1000 CHALLENGE"));
     TEST_ASSERT_NOT_NULL(find(v.root(), "1:11.8"));
@@ -2797,7 +2720,7 @@ void testScoreLists() {
     l.stepping = false;
     l.times = false;
     v.build(rig.parent, l, pressed, nullptr);
-    run();
+    settle();
     TEST_ASSERT_NOT_NULL(v.built().object("empty"));
     TEST_ASSERT_NULL(v.built().object("next"));
 }
@@ -2811,17 +2734,17 @@ void testRuleCardLists() {
     c.heading = "STAR HUNT";
     c.lists = true;
     v.build(rig.parent, c, pressed, nullptr);
-    run();
+    settle();
     tap(v.built().object("lists"));
     TEST_ASSERT_EQUAL_INT32(RuleCardView::LISTS, last.action);
     c.inGame = true;
     v.build(rig.parent, c, pressed, nullptr);
-    run();
+    settle();
     TEST_ASSERT_NULL(v.built().object("lists"));
     c.inGame = false;
     c.lists = false;
     v.build(rig.parent, c, pressed, nullptr);
-    run();
+    settle();
     TEST_ASSERT_NULL(v.built().object("lists"));
 }
 
@@ -2832,7 +2755,7 @@ void testGameSettingsDefaults() {
     GameSettingsView v;
     const GameSettingsView::Setting rows[] = {{"Balls", "3", false}, {"Difficulty", "hard", true}};
     v.build(rig.parent, "STAR HUNT", rows, 2, GameSettingsView::Stats{}, false, pressed, nullptr);
-    run();
+    settle();
     lv_obj_t* defaults = v.built().object("defaults");
     TEST_ASSERT_NOT_NULL(defaults);
     TEST_ASSERT_FALSE(lv_obj_is_hidden(defaults));
@@ -2851,13 +2774,13 @@ static void flipperHold() {
     const uint32_t holdUs = (FlipperFocus::HOLD_MS + 1) * 1000;
     TEST_ASSERT_FALSE(flippers.press(FlipperFocus::RIGHT, true, flipperUs));
     TEST_ASSERT_FALSE(flippers.press(FlipperFocus::LEFT, true, flipperUs + 1000));
-    run();
+    settle();
     flippers.update(flipperUs + holdUs);
-    run();
+    settle();
     TEST_ASSERT_FALSE(flippers.press(FlipperFocus::RIGHT, false, flipperUs + holdUs + 1000));
     TEST_ASSERT_FALSE(flippers.press(FlipperFocus::LEFT, false, flipperUs + holdUs + 2000));
     flippers.settle();
-    run();
+    settle();
 }
 
 // flipper-hold: in the game choice a hold of both flipper buttons moves the focus from the ring
@@ -2870,7 +2793,7 @@ void testFlipperHold() {
     GamesView::Game games[] = {gameCard("CLASSIC", 1352330), gameCard("SPACE RUN", 845200)};
     games[0].setup = true;
     v.build(rig.parent, games, 2, 0, false, false, pressed, nullptr);
-    run();
+    settle();
     lv_obj_t* play = v.built().object("play");
     lv_obj_t* rules = v.built().object("rules");
     flipperStart();
@@ -2893,7 +2816,7 @@ void testFlipperHold() {
     flipperHold();
     TEST_ASSERT_EQUAL_PTR(play, flipperFocused(play));
     flipperTap(FlipperFocus::RIGHT);
-    run(GamesView::SLIDE_MS + REFRESH_MS);
+    settle(GamesView::SLIDE_MS + REFRESH_MS);
     TEST_ASSERT_EQUAL_UINT8(1, v.shown());
 }
 
@@ -2903,7 +2826,7 @@ void testFlipperHoldUntaken() {
     Rig rig;
     NameView v;
     v.build(rig.parent, NameFor{1, 1, 1288450, 1}, pressed, nullptr);
-    run();
+    settle();
     flipperStart();
     // The first press shows the ring on a key.
     flipperTap(FlipperFocus::RIGHT);

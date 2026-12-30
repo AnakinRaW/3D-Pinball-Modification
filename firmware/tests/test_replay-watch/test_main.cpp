@@ -18,16 +18,14 @@
 // Run: pio test -e computer, which runs in CI as well.
 
 #include "core/clock.h"
-#include "drivers/storage-service.h"
 #include "game/game.h"
 #include "host/replay-recorder.h"
 #include "host/replay-watch.h"
 #include "io/command-input.h"
+#include "tests/support/memory-card.h"
 #include <Arduino.h>
 #include <algorithm>
 #include <cstring>
-#include <map>
-#include <set>
 #include <string>
 #include <unity.h>
 #include <vector>
@@ -37,115 +35,6 @@ constexpr uint32_t SECOND_US = 1100000;     // a little more than the appender's
 constexpr uint32_t QUARTER_US = 250000;     // the watch's period of the game's time
 constexpr size_t SMALL_QUEUE_BYTES = 256;   // a queue that a few lines fill
 constexpr char FOLDER[] = "/replays/";
-
-// The fake card keeps its files in memory. Each file is a string. Each slot names the file it
-// holds. A directory is every path above a file.
-struct FakeCard : CardFiles {
-    std::map<std::string, std::string> files;
-    std::string slotPath[SLOTS];
-    bool present = true;
-
-    bool mount() override { return present; }
-    bool remount() override { return present; }
-    uint32_t failedTransfers() const override { return 0; }
-    uint32_t errorCode() const override { return 0; }
-    bool open(uint8_t slot, const char* path, bool writes) override {
-        if (files.count(path) == 0) {
-            if (!writes) {
-                return false;
-            }
-            files[path] = "";
-        }
-        slotPath[slot] = path;
-        return true;
-    }
-    void close(uint8_t) override {}
-    uint32_t size(uint8_t slot) override { return uint32_t(files[slotPath[slot]].size()); }
-    bool read(uint8_t slot, uint32_t at, uint8_t* to, size_t n, size_t& got) override {
-        const std::string& f = files[slotPath[slot]];
-        got = at >= f.size() ? 0 : std::min(n, f.size() - at);
-        f.copy(reinterpret_cast<char*>(to), got, at);
-        return true;
-    }
-    bool write(uint8_t slot, uint32_t at, const uint8_t* data, size_t n) override {
-        std::string& f = files[slotPath[slot]];
-        if (f.size() < at + n) {
-            f.resize(at + n);
-        }
-        f.replace(at, n, reinterpret_cast<const char*>(data), n);
-        return true;
-    }
-    bool cut(uint8_t slot, uint32_t bytes) override {
-        files[slotPath[slot]].resize(bytes);
-        return true;
-    }
-    bool commit(uint8_t) override { return true; }
-
-    bool list(const char* path, uint32_t first, uint8_t* to, size_t n, size_t& got) override {
-        std::string dir = path;
-        if (dir.back() != '/') {
-            dir += '/';
-        }
-        std::vector<std::string> lines;
-        std::set<std::string> dirs;
-        for (const auto& [name, content] : files) {
-            if (name.rfind(dir, 0) != 0) {
-                continue;
-            }
-            const std::string rest = name.substr(dir.size());
-            const size_t slash = rest.find('/');
-            if (slash == std::string::npos) {
-                lines.push_back("F " + std::to_string(content.size()) + " " + rest + "\n");
-            } else if (dirs.insert(rest.substr(0, slash)).second) {
-                lines.push_back("D 0 " + rest.substr(0, slash) + "\n");
-            }
-        }
-        got = 0;
-        if (lines.empty() && dir != "/") {
-            return false;
-        }
-        for (size_t i = first; i < lines.size(); ++i) {
-            if (got + lines[i].size() > n) {
-                break;
-            }
-            lines[i].copy(reinterpret_cast<char*>(to) + got, lines[i].size());
-            got += lines[i].size();
-        }
-        return true;
-    }
-
-    bool move(const char* from, const char* to) override {
-        if (files.count(from) == 0) {
-            return false;
-        }
-        files[to] = files[from];
-        files.erase(from);
-        return true;
-    }
-
-    bool remove(const char* path) override { return files.erase(path) > 0; }
-
-    // Gets the names of the files in the replays' folder.
-    std::set<std::string> replays() const {
-        std::set<std::string> names;
-        for (const auto& entry : files) {
-            if (entry.first.rfind(FOLDER, 0) == 0) {
-                names.insert(entry.first.substr(sizeof FOLDER - 1));
-            }
-        }
-        return names;
-    }
-};
-
-struct TestService : StorageService {
-    explicit TestService(FakeCard& card) : StorageService(card) {}
-    ~TestService() = default;
-
-    void serveAll() {
-        while (serveNext()) {
-        }
-    }
-};
 
 // A game with a title and an id, which the recorder reads and nothing else.
 class TestGame : public Game {
@@ -206,8 +95,8 @@ static const ReplayRecorder::Links LINKS = {"1.0 debug abc1234", nullptr, nullpt
 
 // A card with its files, the storage task, the recorder and the watch on the port.
 struct Rig {
-    FakeCard card;
-    TestService storage{card};
+    DirectoryCard card;
+    NoWaitService storage{card};
     ReplayRecorder recorder;
     FakePort port;
     ReplayWatch watch;
