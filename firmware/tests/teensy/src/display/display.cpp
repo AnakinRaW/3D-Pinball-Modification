@@ -824,8 +824,9 @@ static uint32_t timingSamples[TIMING_SAMPLES];
 // Samples FlexIO3's pins while the first burst of a rectangle goes out. send() only raises
 // FlexIO3's interrupt, which starts the rectangle and arms the shifters' interrupt for the next
 // burst, so the samples wait for that. The interrupts stay off while the samples are taken, so no
-// refill leaves a gap between two samples.
-static uint32_t sampleFirstBurst() {
+// refill leaves a gap between two samples. The function runs from RAM1, since a wait for the flash
+// delays the first sample past the burst or leaves a gap in which WR and D0 both change.
+FASTRUN __attribute__((noinline)) static uint32_t sampleFirstBurst() {
     const uint32_t before = doneCount;
     if (!display.send(0, 0, Display::STEP_PX, Display::STEP_PX, frame, onDone)) {
         return 0;
