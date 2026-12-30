@@ -3,8 +3,8 @@
 // host's screens. SlideLayout holds the widgets with their places and their parameters, and Slide
 // builds them into any object it is handed, such as a mode's slide, the game's overlay or a host
 // view. A widget with a name is found by it, so its user changes it before a build and follows
-// its presses after one. A label shows a value in braces, such as "{score}", and follows its
-// changes.
+// its presses after one. A label shows each value its text names in braces, such as "{score}", and
+// follows its changes.
 //
 // Design: docs/firmware/game-files.md, Screen.
 #pragma once
@@ -396,10 +396,11 @@ public:
 
     /// Builds every widget of @p layout into @p parent, each as @p context's adjust() changes it.
     ///
-    /// The objects stay with @p parent, which deletes them with itself. A label whose text holds a
-    /// name in braces shows the value @p context gives for it and follows its changes. A label
-    /// takes one name in braces, written as "Score {score}". A widget with repeat builds once
-    /// for each of the items @p context counts, with its widgets.
+    /// The objects stay with @p parent, which deletes them with itself. A label whose text holds
+    /// names in braces, such as "{hits} of {target}", shows the value @p context gives for each and
+    /// follows their changes. A name without a value stays as it is written. The values have to
+    /// stand as long as the labels. A widget with repeat builds once for each of the items
+    /// @p context counts, with its widgets.
     ///
     /// The objects' places take a pointer for each widget of @p layout from LVGL's heap, which
     /// they keep until the next build or forget(). Where the heap lacks that room, nothing is

@@ -164,6 +164,8 @@ void FlipperFocus::withdraw(lv_obj_t* control) {
     }
     lv_group_remove_obj(control);
     lv_obj_remove_state(control, LV_STATE_FOCUS_KEY);
+    // offer() adds the style again, so a control offered many times holds it once.
+    lv_obj_remove_style(control, &ring, LV_STATE_FOCUS_KEY);
 }
 
 lv_event_code_t FlipperFocus::stepEvent() {

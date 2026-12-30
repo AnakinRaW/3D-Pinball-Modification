@@ -972,6 +972,25 @@ static void testSwipe() {
     TEST_ASSERT_TRUE(edgeAfter(touchAt(T::TOUCH_UP, 6100, W - 4 - slop, 20), taps, holds, x) ==
                      EdgeSeen::NONE);
     TEST_ASSERT_EQUAL_UINT32(1, hostClicks);
+    // A page that leaves the edge to the swipe lets it start and takes a tap there, on a child
+    // of the page as well.
+    lv_obj_t* child = box(menu, 0, 0, Screen::EDGE_PX, 40);
+    lv_obj_set_clickable(child, true);
+    lv_obj_set_event_bubble(child, true);
+    refresh();
+    ScreenAccess::leaveEdge(menu);
+    for (const uint16_t y : {uint16_t(20), uint16_t(100)}) {
+        hostClicks = 0;
+        TEST_ASSERT_TRUE(edgeAfter(touchAt(T::TOUCH_DOWN, 6200, W - 4, y), taps, holds, x) ==
+                         EdgeSeen::TOUCHED);
+        edgeAfter(touchAt(T::TOUCH_MOVED, 6250, W - 4 - slop, y), taps, holds, x);
+        TEST_ASSERT_TRUE(edgeAfter(touchAt(T::TOUCH_UP, 6300, W - 4 - slop, y), taps, holds, x) ==
+                         EdgeSeen::LET_GO);
+        TEST_ASSERT_EQUAL_UINT32(0, hostClicks);
+        edgeAfter(touchAt(T::TOUCH_DOWN, 6400, W - 4, y), taps, holds, x);
+        edgeAfter(touchAt(T::TOUCH_UP, 6450, W - 4, y), taps, holds, x);
+        TEST_ASSERT_EQUAL_UINT32(1, hostClicks);
+    }
     // Hidden, the host's layer lets the swipe start again.
     ScreenAccess::showHost(screen, false);
     TEST_ASSERT_TRUE(edgeAfter(touchAt(T::TOUCH_DOWN, 7000, W - 4, 20), taps, holds, x) ==

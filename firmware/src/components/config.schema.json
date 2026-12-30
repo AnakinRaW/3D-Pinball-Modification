@@ -263,24 +263,65 @@
       "properties": {
         "start_deg": {
           "type": ["integer", "null"],
-          "default": 0,
+          "default": 14,
           "minimum": 0,
           "maximum": 80,
           "description": "The servo's angle in degrees at the seesaw's start position, where it rests between moves."
         },
         "end_deg": {
           "type": ["integer", "null"],
-          "default": 40,
+          "default": 65,
           "minimum": 0,
           "maximum": 80,
           "description": "The servo's angle in degrees at the seesaw's end position."
         },
         "speed_deg_s": {
           "type": ["integer", "null"],
-          "default": 50,
+          "default": 600,
           "minimum": 10,
           "maximum": 600,
           "description": "The speed in degrees per second at which the servo moves between its two positions."
+        }
+      }
+    },
+    "drain": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "wait_ms": {
+          "type": ["integer", "null"],
+          "default": 2000,
+          "minimum": 500,
+          "maximum": 10000,
+          "description": "How long a released ball has to reach the exit before the separator jiggles or the release fails, in milliseconds."
+        },
+        "jiggle_rounds": {
+          "type": ["integer", "null"],
+          "default": 2,
+          "minimum": 0,
+          "maximum": 10,
+          "description": "How many times the separator jiggles and waits again before the machine asks for a shake."
+        },
+        "jiggle_turns": {
+          "type": ["integer", "null"],
+          "default": 3,
+          "minimum": 1,
+          "maximum": 20,
+          "description": "How many times the separator turns back and forth in one jiggle."
+        },
+        "jiggle_delay_ms": {
+          "type": ["integer", "null"],
+          "default": 100,
+          "minimum": 0,
+          "maximum": 5000,
+          "description": "How long the separator pauses in its end position between two turns back and forth, in milliseconds."
+        },
+        "jiggle_speed_deg_s": {
+          "type": ["integer", "null"],
+          "default": 600,
+          "minimum": 10,
+          "maximum": 600,
+          "description": "The speed in degrees per second at which the servo moves while it jiggles."
         }
       }
     },

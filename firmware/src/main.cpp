@@ -462,6 +462,7 @@ static void runMainTask(void*) {
     parts.add(MachinePart::TOGGLE_SWITCH, toggleSwitch.fitted());
     screens.machineHas(parts);
     servo.configure(servoSettings(config));
+    drain.configure(drainSettings(config));
     if (!servo.begin()) {
         logWarning("main", "the servo does not begin, so the drain's seesaw stays where it is");
     }

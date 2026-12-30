@@ -226,6 +226,10 @@ public:
     /// that start() or a phase change starts show their slides at once.
     void update(uint32_t now) override;
     bool done() const override { return phaseDone; }
+    /// Gets 2 for a game whose rules add a ball to one in play, and 1 for any other.
+    ///
+    /// A rule that answers ball_drained with ball.add, as a ball save does, needs no second ball.
+    uint8_t ballsNeeded() const override { return needsBoth ? MACHINE_BALLS : 1; }
 
     /// Assembles the game from its definition and checks it against the machine.
     ///
@@ -673,8 +677,8 @@ private:
     void addBall();
 
     /// Gets the balls in play from the balls the store holds.
-    static uint8_t outsideStore(uint32_t stored) {
-        return stored < MACHINE_BALLS ? uint8_t(MACHINE_BALLS - stored) : 0;
+    uint8_t outsideStore(uint32_t stored) const {
+        return stored < gameBalls ? uint8_t(gameBalls - stored) : 0;
     }
     void makeObjects(Machine& machine, FileReport& report);
     void resolveModes(Machine& machine, FileReport& report);
@@ -1005,6 +1009,8 @@ private:
     lv_subject_t* clockSubject = nullptr;   // made on a slide's first use of CLOCK_VALUE
     char clockText[CLOCK_TEXT_CHARS] = {};
     uint32_t clockTenths = UINT32_MAX;   // the time the text shows, in tenths
+    bool needsBoth = false;              // a rule adds a ball to one in play
+    uint8_t gameBalls = 0;   // the balls the game plays with, which Play found in the store
     uint8_t inPlay = 0;   // the balls the store lacks, the plunger lane's and the scoop's included
     bool flipperHeld[FLIPPERS] = {};   // the left and the right flipper button, from their events
     uint8_t draining = 0;     // the balls the drain reported that the store does not hold yet

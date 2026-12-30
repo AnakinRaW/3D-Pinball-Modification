@@ -223,9 +223,12 @@ static ServoDriver servoNearer[SERVO_PAIR_COUNT];
 // Gets whether a servo driver answers every call at once with empty data: no move, the start
 // position, no travel and no failed part.
 static bool servoEmpty(ServoDriver& servo, Verdict& v) {
-    const uint32_t us = timedUs([&] { servo.moveTo(ServoDriver::Position::END); });
+    const uint32_t us = timedUs([&] {
+        servo.moveTo(ServoDriver::Position::END);
+        servo.moveTo(ServoDriver::Position::END, ServoDriver::SPEED_MAX_DEG_S);
+    });
     if (servo.position() != ServoDriver::Position::START || servo.travelMs() != 0 ||
-        servo.failed().parts != 0) {
+        servo.travelMs(ServoDriver::SPEED_MAX_DEG_S) != 0 || servo.failed().parts != 0) {
         return v.want("empty data").saw("a position, a travel or a failed part");
     }
     return atOnce(us, "moveTo()", v);
@@ -247,6 +250,12 @@ static bool servoOutOfRange(Verdict& v) {
             return v.want("%lu ms, as at the nearer end", servoNearer[i].travelMs())
                 .saw("%u to %u deg at %lu deg/s: %lu ms", p.past.startDeg, p.past.endDeg,
                      p.past.speedDegS, servoPast[i].travelMs());
+        }
+        // A speed handed to a move counts as the nearer end in the same way.
+        if (servoNearer[i].travelMs(p.past.speedDegS) != servoNearer[i].travelMs()) {
+            return v.want("%lu ms, as at the nearer end", servoNearer[i].travelMs())
+                .saw("a move at %lu deg/s: %lu ms", p.past.speedDegS,
+                     servoNearer[i].travelMs(p.past.speedDegS));
         }
     }
     return true;

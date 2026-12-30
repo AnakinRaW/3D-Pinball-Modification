@@ -18,8 +18,8 @@
 //   large      a layout of many widgets builds every one, and the slide finds the last of them
 //   adjust     a build takes each widget as its context changes it: a skipped widget is not built,
 //              with the widgets inside it, and the layout stays as it was read
-//   values     a label shows the value its braces name and follows its changes, a percent sign
-//              in its text stays, and a name without a value shows the text
+//   values     a label shows each value its braces name and follows its changes, a percent sign
+//              in its text stays, and a name without a value stays as written
 //   pictures   an image, an animation and a video ask the context for their files, an animation
 //              shows its pictures one after another, and a missing picture keeps its place
 //   animate    an animation moves its property from the start to the target over its time
@@ -740,8 +740,8 @@ void testAdjust() {
     TEST_ASSERT_EQUAL_STRING("x", lv_label_get_text(slide.object("ghost")));
 }
 
-// values: a label shows the value its braces name and follows its changes, a percent sign in its
-// text stays, and a name without a value shows the text.
+// values: a label shows each value its braces name and follows its changes, a percent sign in its
+// text stays, and a name without a value stays as written.
 void testValues() {
     Context context;
     Rig rig;
@@ -749,14 +749,21 @@ void testValues() {
                           "  - label: {name: score, text: \"Score {score} pts\"}\n"
                           "  - label: {name: player, text: \"{player} plays\"}\n"
                           "  - label: {name: none, text: \"{nothing}\"}\n"
-                          "  - label: {name: share, text: \"100% of {score}%\"}\n"));
+                          "  - label: {name: share, text: \"100% of {score}%\"}\n"
+                          "  - label: {name: both, text: \"{player}: {score} of {score}!\"}\n"
+                          "  - label: {name: mixed, text: \"{gone} {score} {open\"}\n"));
     slide.build(rig.parent, layout, context);
     TEST_ASSERT_EQUAL_STRING("Score 12 pts", lv_label_get_text(slide.object("score")));
     TEST_ASSERT_EQUAL_STRING("ADA plays", lv_label_get_text(slide.object("player")));
     TEST_ASSERT_EQUAL_STRING("{nothing}", lv_label_get_text(slide.object("none")));
     TEST_ASSERT_EQUAL_STRING("100% of 12%", lv_label_get_text(slide.object("share")));
+    TEST_ASSERT_EQUAL_STRING("ADA: 12 of 12!", lv_label_get_text(slide.object("both")));
+    TEST_ASSERT_EQUAL_STRING("{gone} 12 {open", lv_label_get_text(slide.object("mixed")));
     lv_subject_set_int(context.score, 340);
+    TEST_ASSERT_EQUAL_STRING("ADA: 340 of 340!", lv_label_get_text(slide.object("both")));
     lv_subject_set_string(context.player, "BOB");
+    TEST_ASSERT_EQUAL_STRING("BOB: 340 of 340!", lv_label_get_text(slide.object("both")));
+    TEST_ASSERT_EQUAL_STRING("{gone} 340 {open", lv_label_get_text(slide.object("mixed")));
     TEST_ASSERT_EQUAL_STRING("Score 340 pts", lv_label_get_text(slide.object("score")));
     TEST_ASSERT_EQUAL_STRING("BOB plays", lv_label_get_text(slide.object("player")));
     TEST_ASSERT_EQUAL_STRING("100% of 340%", lv_label_get_text(slide.object("share")));

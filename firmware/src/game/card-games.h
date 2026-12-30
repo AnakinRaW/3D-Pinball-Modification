@@ -35,6 +35,7 @@ public:
     const char* title() const override { return gameTitle; }
 
     uint8_t players() const override;
+    uint8_t ballsNeeded() const override;
     uint8_t currentPlayer() const override;
     bool joinable() const override;
     bool addPlayer() override;

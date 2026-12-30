@@ -33,6 +33,13 @@ with MODEL.block("LEVELS", section=LEVELS):
 STORE = "Drain ball store"
 msr("d_fingers", 9, "mm", src="the distance between the seesaw's two fingers, measured on the "
     "stock ball separator with a ruler")
+for _key, _mm, _what in (
+        ("a_front", 8, "the front finger's center from the track's side wall"),
+        ("a_rear", 7.5, "the rear finger's center from the track's side wall"),
+        ("d_hole_front", 2.5, "the diameter of the front finger's hole through the track"),
+        ("d_hole_rear", 2.8, "the diameter of the rear finger's hole through the track")):
+    msr(_key, _mm, "mm", src=f"{_what}, measured on the built separator, to about half a "
+        "millimeter for a wall distance")
 with MODEL.block("STORE", section=STORE):
     # A stored ball closes two contacts in series, the floor foil and the wall foil, each taken
     # as the shells' measured contact.

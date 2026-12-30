@@ -68,7 +68,19 @@ FLASHMEM bool ServoDriver::begin() {
     return true;
 }
 
+/// Holds a speed inside SPEED_MIN_DEG_S to SPEED_MAX_DEG_S.
+static uint32_t heldSpeed(uint32_t speedDegS) {
+    if (speedDegS < ServoDriver::SPEED_MIN_DEG_S) {
+        return ServoDriver::SPEED_MIN_DEG_S;
+    }
+    return speedDegS > ServoDriver::SPEED_MAX_DEG_S ? ServoDriver::SPEED_MAX_DEG_S : speedDegS;
+}
+
 void ServoDriver::moveTo(Position target) {
+    moveTo(target, settings.speedDegS);
+}
+
+void ServoDriver::moveTo(Position target, uint32_t speedDegS) {
     if (!ready) {
         DEBUG_LOG("ServoDriver::moveTo: no begin() yet, the servo stays\n");
         return;
@@ -76,17 +88,20 @@ void ServoDriver::moveTo(Position target) {
     if (target != lastTarget) {
         DEBUG_LOG("servo moves to its %s position\n", target == Position::START ? "start" : "end");
     }
-    // step() walks the pulse there.
+    // step() reads the speed in one load, so it walks the pulse there at the old speed or the new.
+    stepMdeg = heldSpeed(speedDegS) * FRAME_MS;
     targetDeg = target == Position::START ? startDeg : endDeg;
     lastTarget = target;
 }
 
 uint32_t ServoDriver::travelMs() const {
+    return travelMs(settings.speedDegS);
+}
+
+uint32_t ServoDriver::travelMs(uint32_t speedDegS) const {
     const uint32_t spanDeg = startDeg > endDeg ? startDeg - endDeg : endDeg - startDeg;
-    if (stepMdeg == 0) {
-        return 0;
-    }
-    return (spanDeg * MDEG_PER_DEG + stepMdeg - 1) / stepMdeg * FRAME_MS;
+    const uint32_t frameMdeg = heldSpeed(speedDegS) * FRAME_MS;
+    return (spanDeg * MDEG_PER_DEG + frameMdeg - 1) / frameMdeg * FRAME_MS;
 }
 
 /// Limits the speed by moving the angle the pulse names a little each frame.

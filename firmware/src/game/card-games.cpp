@@ -38,6 +38,11 @@ uint8_t CardGame::players() const {
     return e != nullptr ? e->players() : 1;
 }
 
+uint8_t CardGame::ballsNeeded() const {
+    const GameInterpreter* e = engine();
+    return e != nullptr ? e->ballsNeeded() : 1;
+}
+
 uint8_t CardGame::currentPlayer() const {
     const GameInterpreter* e = engine();
     return e != nullptr ? e->currentPlayer() : 0;

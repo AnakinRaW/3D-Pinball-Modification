@@ -67,6 +67,11 @@
 //                    the edges more lies beyond
 //   status           the status bulb shows for a fault and reports a tap, and the card indicator
 //                    shows while the card is written
+//   balls            the page that asks for balls shows a place for each and a ball in every one
+//                    taken
+//   balls confirm    a double tap on that page and two presses of both flipper buttons confirm the
+//                    balls, a single one does not
+//   shake            the page that asks for a shake trembles, rolls its ball and takes the touch
 //   toast            a toast drops in, reports a tap, and shrinks away after its time
 //   choose name      the names report their index, Other name and Skip report
 //   name             the keys type a name of up to ten letters, delete takes one off, OK reports
@@ -76,6 +81,7 @@
 //   test view        a test page shows its values in labels, bulbs and widgets, an item's label its
 //                    item's value, reports its presses with the item, writes its values as a line
 //                    that another build takes back, and gives up its values to the next page
+//   test items       a label of a test page's list shows several of its item's values in one text
 //   test menu        the test's menu names a tile for each device, lights its bulbs, and only a
 //                    tile with a station reports
 //   flipper games    the flipper buttons turn the game choice's ring while the focus stays on
@@ -102,6 +108,8 @@
 #include "components/slide-reader.h"
 #include "components/yaml-tree.h"
 #include "drivers/storage-service.h"
+#include "host/views/in-game/balls-view.h"
+#include "host/views/in-game/shake-view.h"
 #include "host/views/in-game/status-view.h"
 #include "host/views/in-game/toast-view.h"
 #include "host/views/games-view.h"
@@ -135,7 +143,8 @@
 
 constexpr int32_t W = 320;
 constexpr int32_t H = 240;
-constexpr uint32_t STEP_MS = 5;   // one pass of LVGL's timers
+constexpr uint32_t STEP_MS = 5;            // one pass of LVGL's timers
+constexpr uint32_t SHAKE_WATCH_MS = 600;   // longer than the shake page's ball rolls once
 constexpr uint32_t BUFFER_ROWS = 10;
 constexpr uint32_t REFRESH_MS =
     40;   // longer than LVGL's refresh period, which its animations step at
@@ -2018,6 +2027,76 @@ void testStatus() {
     TEST_ASSERT_EQUAL_UINT32(0, presses);
 }
 
+// balls: a place stands for each ball wanted, and a ball fills each one taken.
+void testBalls() {
+    Rig rig;
+    BallsView v;
+    v.build(rig.parent, pressed, nullptr);
+    v.show(0, 2);
+    run();
+    TEST_ASSERT_TRUE(lv_obj_is_clickable(v.root()));
+    lv_obj_t* placeOne = v.built().object("place_one");
+    lv_obj_t* placeTwo = v.built().object("place_two");
+    lv_obj_t* ballOne = v.built().object("ball_one");
+    lv_obj_t* ballTwo = v.built().object("ball_two");
+    TEST_ASSERT_TRUE(lv_obj_is_visible(placeOne) && lv_obj_is_visible(placeTwo));
+    TEST_ASSERT_FALSE(lv_obj_is_visible(ballOne) || lv_obj_is_visible(ballTwo));
+    TEST_ASSERT_NOT_NULL(find(v.root(), "0 of 2 in the drain"));
+    v.show(1, 2);
+    run();
+    TEST_ASSERT_TRUE(lv_obj_is_visible(ballOne));
+    TEST_ASSERT_FALSE(lv_obj_is_visible(ballTwo));
+    TEST_ASSERT_NOT_NULL(find(v.root(), "1 of 2 in the drain"));
+    v.show(2, 2);
+    run();
+    TEST_ASSERT_TRUE(lv_obj_is_visible(ballTwo));
+    // One place alone stands in the middle.
+    v.show(0, 1);
+    run();
+    TEST_ASSERT_FALSE(lv_obj_is_visible(placeTwo));
+    TEST_ASSERT_NOT_NULL(find(v.root(), "0 of 1 in the drain"));
+    lv_area_t a;
+    lv_obj_get_coords(placeOne, &a);
+    TEST_ASSERT_INT32_WITHIN(1, W / 2, (a.x1 + a.x2 + 1) / 2);
+    v.close();
+    TEST_ASSERT_FALSE(v.isOpen());
+}
+
+// shake: the word trembles, the ball rolls between its posts, and the page takes every touch.
+void testShake() {
+    Rig rig;
+    ShakeView v;
+    v.build(rig.parent);
+    run();
+    TEST_ASSERT_TRUE(lv_obj_is_clickable(v.root()));
+    TEST_ASSERT_NOT_NULL(find(v.root(), "THE BALL IS STUCK"));
+    lv_obj_t* word = v.built().object("word");
+    lv_obj_t* ball = v.built().object("ball");
+    TEST_ASSERT_NOT_NULL(word);
+    TEST_ASSERT_NOT_NULL(ball);
+    int32_t wordLeft = W;
+    int32_t wordRight = 0;
+    int32_t ballLeft = W;
+    int32_t ballRight = 0;
+    for (uint32_t ms = 0; ms < SHAKE_WATCH_MS; ms += STEP_MS) {
+        run(STEP_MS);
+        lv_area_t a;
+        lv_obj_get_coords(word, &a);
+        wordLeft = LV_MIN(wordLeft, a.x1);
+        wordRight = LV_MAX(wordRight, a.x2);
+        lv_obj_get_coords(ball, &a);
+        ballLeft = LV_MIN(ballLeft, a.x1);
+        ballRight = LV_MAX(ballRight, a.x2);
+    }
+    TEST_ASSERT_TRUE(wordRight - wordLeft > lv_obj_get_width(word));
+    TEST_ASSERT_TRUE(ballRight - ballLeft > 2 * lv_obj_get_width(ball));
+    // Neither leaves the screen.
+    TEST_ASSERT_TRUE(wordLeft >= 0 && wordRight < W);
+    TEST_ASSERT_TRUE(ballLeft >= 0 && ballRight < W);
+    v.close();
+    TEST_ASSERT_FALSE(v.isOpen());
+}
+
 // toast: a toast drops in, reports a tap, and shrinks away after its time.
 void testToast() {
     Rig rig;
@@ -2208,6 +2287,51 @@ void testFlipperGames() {
     flipperBoth();
     TEST_ASSERT_EQUAL_INT32(GamesView::PLAY, last.action);
     TEST_ASSERT_EQUAL_INT32(2, last.value);
+}
+
+// balls confirm: a double tap anywhere on the page that asks for balls and two presses of both
+// flipper buttons confirm the balls, and nothing less does.
+void testBallsConfirm() {
+    Rig rig;
+    BallsView v;
+    v.build(rig.parent, pressed, nullptr);
+    v.show(0, 2);
+    run();
+    lv_obj_t* line = v.built().object("confirm");
+    TEST_ASSERT_NOT_NULL(line);
+    flipperStart();
+    presses = 0;
+    // Two taps too far apart in time are two single taps.
+    tapAt(W / 4, H / 4);
+    run(BallsView::TWICE_MS);
+    tapAt(W / 4, H / 4);
+    TEST_ASSERT_EQUAL_UINT32(0, presses);
+    // The second tap may land elsewhere, also on the line that names the gestures.
+    run(BallsView::TWICE_MS);
+    tapAt(W / 4, H / 4);
+    tap(line);
+    TEST_ASSERT_EQUAL_UINT32(1, presses);
+    TEST_ASSERT_EQUAL_INT32(BallsView::CONFIRM, last.action);
+    // A third tap starts anew.
+    tapAt(W / 4, H / 4);
+    TEST_ASSERT_EQUAL_UINT32(1, presses);
+    // Single flippers only show the ring, and both together count from the second press on, with
+    // and without the ring.
+    run(BallsView::TWICE_MS);
+    flipperTap(FlipperFocus::LEFT);
+    flipperTap(FlipperFocus::LEFT);
+    TEST_ASSERT_EQUAL_UINT32(1, presses);
+    for (uint32_t confirmed = 2; confirmed < 4; ++confirmed) {
+        flipperBoth();
+        run(BallsView::TWICE_MS);
+        flipperBoth();
+        TEST_ASSERT_EQUAL_UINT32(confirmed - 1, presses);
+        flipperBoth();
+        TEST_ASSERT_EQUAL_UINT32(confirmed, presses);
+        flippers.touched();
+        flippers.settle();
+    }
+    TEST_ASSERT_EQUAL_INT32(BallsView::CONFIRM, last.action);
 }
 
 // flipper-keys: the flipper buttons reach every key of the keyboard, and a press of both types the
@@ -2403,6 +2527,38 @@ void testTestView() {
     card.setText("result", "passed in 14 ms");
     run();
     TEST_ASSERT_NOT_NULL(find(card.root(), "passed in 14 ms"));
+}
+
+// test items: a label of a list shows several of its item's values in one text, beside a value of
+// the page and a name without one.
+void testTestItems() {
+    size_t place = 0;
+    while (strcmp(viewFiles().name(place), "solenoids-test-view") != 0) {
+        ++place;
+    }
+    size_t bytes = 0;
+    const char* text = viewFiles().text(place, bytes);
+    const std::string original(text, bytes);
+    std::string edited = original;
+    const std::string before = "\"{pull} ms\"";
+    edited.replace(edited.find(before), before.size(), "\"{hits}/{pull} {arm_left} {no}\"");
+    LayoutProblems problems;
+    TEST_ASSERT_TRUE_MESSAGE(
+        viewFiles().replace("solenoids-test-view", edited.data(), edited.size(), problems),
+        problems.text);
+    {
+        Rig rig;
+        SolenoidsTestView v;
+        v.build(rig.parent, pressed, nullptr);
+        v.set("pull.2", 21);
+        v.set("hits.2", 4);
+        v.set("arm_left", 9);
+        run();
+        TEST_ASSERT_NOT_NULL(find(v.root(), "4/21 9 {no}"));
+        TEST_ASSERT_NOT_NULL(find(v.root(), "0/0 9 {no}"));
+    }
+    TEST_ASSERT_TRUE(
+        viewFiles().replace("solenoids-test-view", original.data(), original.size(), problems));
 }
 
 // test menu: a tile for each device with its name and its bulb, and only a tile with a station
@@ -2808,6 +2964,9 @@ int main() {
     RUN_TEST(testWarningLights);
     RUN_TEST(testWarnings);
     RUN_TEST(testStatus);
+    RUN_TEST(testBalls);
+    RUN_TEST(testBallsConfirm);
+    RUN_TEST(testShake);
     RUN_TEST(testToast);
     RUN_TEST(testChooseName);
     RUN_TEST(testName);
@@ -2818,6 +2977,7 @@ int main() {
     RUN_TEST(testFlipperLevels);
     RUN_TEST(testHighScores);
     RUN_TEST(testTestView);
+    RUN_TEST(testTestItems);
     RUN_TEST(testTestMenu);
     return UNITY_END();
 }

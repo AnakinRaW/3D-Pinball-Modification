@@ -13,6 +13,9 @@ constexpr size_t SCREEN_BYTES = ROW_BYTES * Display::HEIGHT;
 constexpr uint32_t OPACITY_BYTES = 1;   // RGB565A8: one byte of opacity behind the colors
 constexpr uint8_t BITS_PER_BYTE = 8;
 constexpr uint32_t US_PER_MS = 1000;
+/// The user flag of LVGL's object that marks an object leaving the right edge to the host's swipe.
+/// FlipperFocus holds the flag before it.
+constexpr uint32_t LEAVES_EDGE = 1;
 
 // LVGL's two buffers of the whole screen, RGB565 high byte first as the driver sends it. LVGL draws
 // into one while the driver's interrupt reads the other.
@@ -210,7 +213,7 @@ bool Screen::translate(const DriverEvent& in, PinballEvents& out) {
         strayed = false;
         held = false;
         // The host's objects keep their touches, so an open menu at the edge takes its own.
-        waiting = at.x >= Display::WIDTH - EDGE_PX && hostAt(at) == nullptr;
+        waiting = at.x >= Display::WIDTH - EDGE_PX && edgeFree(at);
         edgeNow = waiting ? Edge::TOUCHED : Edge::NONE;
         edgeX = at.x;
         handed = onControl && !waiting;
@@ -311,6 +314,20 @@ lv_obj_t* Screen::hostAt(TouchPoint at) const {
     }
     lv_point_t p = {at.x, at.y};
     return lv_indev_search_obj(lv_layer_sys(), &p);
+}
+
+bool Screen::edgeFree(TouchPoint at) const {
+    lv_obj_t* hit = hostAt(at);
+    for (lv_obj_t* o = hit; o != nullptr; o = lv_obj_get_parent(o)) {
+        if (lv_obj_get_user_flag(o, LEAVES_EDGE)) {
+            return true;
+        }
+    }
+    return hit == nullptr;
+}
+
+void Screen::leaveEdge(lv_obj_t* obj) {
+    lv_obj_set_user_flag(obj, LEAVES_EDGE, true);
 }
 
 Screen::Edge Screen::edge(uint16_t& x) {

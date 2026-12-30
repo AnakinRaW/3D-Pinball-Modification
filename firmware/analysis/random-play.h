@@ -154,10 +154,13 @@ private:
     void took(const RuleEvent& e) override;
     void ran(uint16_t handler) override;
     // GameDrain
+    uint8_t known() const override { return GameInterpreter::MACHINE_BALLS; }
     uint8_t stored() const override { return store; }
     bool ballAt(Place place) const override { return store > (place == Place::FRONT ? 0 : 1); }
     bool release() override;
     bool releasing() const override { return releaseRuns; }
+    void confirm(uint8_t) override {}
+    void reset() override {}
     // GameScoop
     bool holding() const override { return scoopHolds; }
     uint32_t heldMs() const override { return scoopHolds ? nowMs - scoopSince : 0; }

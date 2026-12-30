@@ -26,6 +26,8 @@
 #include "host/settings-pages.h"
 #include "host/setup-texts.h"
 #include "host/views/in-game/edge-menu-view.h"
+#include "host/views/in-game/balls-view.h"
+#include "host/views/in-game/shake-view.h"
 #include "host/views/in-game/status-view.h"
 #include "host/views/in-game/toast-view.h"
 #include "host/views/games-view.h"
@@ -134,6 +136,12 @@ public:
 
     /// Gets whether the menu at the right edge is open.
     bool menuOpen() const { return menu.isOpen(); }
+
+    /// Gets whether the page that asks for a shake of the machine covers the running game.
+    bool asksForShake() const { return shake.isOpen(); }
+
+    /// Gets whether the page that asks for the missing balls covers a game before its Play.
+    bool asksForBalls() const { return missing.isOpen(); }
 
     /// Gets how many cards the game choice holds, the built-in game's first.
     uint8_t gameCount() const { return cardCount; }
@@ -368,6 +376,17 @@ private:
     /// Follows a finger at the right edge with the menu.
     void followEdge();
 
+    /// Shows the page that asks for a shake while a ball waits for one, below every other overlay.
+    void askForShake();
+
+    /// Shows the page that asks for the missing balls while a game waits for them, below every
+    /// other overlay.
+    void askForBalls();
+
+    /// Lays a page over the running game and below every other overlay, from which the menu opens
+    /// and closes as over the game.
+    void coverGame(lv_obj_t* page);
+
     /// Shows a toast for every device that failed or works again since the last pass.
     void noteFaults();
 
@@ -410,6 +429,9 @@ private:
     static void leftScores(bool again, void* context);
 
     static void gamesPressed(uint8_t action, int32_t value, void* context);
+
+    /// Takes the player's word on the page that asks for the missing balls.
+    static void ballsPressed(uint8_t action, int32_t value, void* context);
 
     /// Runs the host's lights along the turn of the game choice that brought @p shown into the
     /// middle: up for the next card, down for the card before.
@@ -470,6 +492,8 @@ private:
     LaunchCardView launchCard;
     CurtainView curtain;
     NoticeView notice;
+    ShakeView shake;
+    BallsView missing;
     StatusView status;
     ToastView toast;
 };

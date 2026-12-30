@@ -53,6 +53,10 @@ public:
     /// @return    The gesture, NONE when there was none since the last call.
     static Gesture takeGesture(Screen& screen, TouchPoint& at) { return screen.takeGesture(at); }
 
+    /// Lets the swipe that opens the host's menu start at the right edge over @p obj, an object of
+    /// the host's layer that otherwise keeps every touch, such as a page over a running game.
+    static void leaveEdge(lv_obj_t* obj) { Screen::leaveEdge(obj); }
+
     /// Gets where a touch at the right edge stands, for the host's edge hint and its menu.
     ///
     /// TOUCHED lasts while the finger rests on the edge and has not shown what it is. SWIPING lasts
