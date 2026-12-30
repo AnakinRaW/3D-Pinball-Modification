@@ -1,4 +1,5 @@
 #include "host/settings-pages.h"
+#include "host/capitals.h"
 #include "host/game-pages.h"
 #include "components/config-keys.h"
 #include "core/version.h"
@@ -42,15 +43,6 @@ static_assert(RuleCardView::LINES == GameDefinition::CARD_LINES, "the card shows
 constexpr char DOT[] = " \u00B7 ";   // the middle dot between the parts of the card's heading
 static_assert(deviceTiles::COUNT <= WarningLightsView::TILES_MAX,
               "the warning lights hold every device's tile");
-
-/// Copies @p from into @p to in capitals, cut to fit.
-static void capitals(const char* from, char* to, size_t room) {
-    size_t i = 0;
-    for (; from[i] != '\0' && i + 1 < room; ++i) {
-        to[i] = char(toupper(static_cast<unsigned char>(from[i])));
-    }
-    to[i] = '\0';
-}
 
 SettingsPages::SettingsPages(PageStack& stack, GameHost& host, Config& config, Sounds& sounds,
                              Touch& touch, Backlight& backlight, EdgeMenuView& menu)
@@ -457,11 +449,7 @@ void SettingsPages::GameSettingsPage::open(lv_obj_t* layerIn) {
     layer = layerIn;
     Game& game = *owner.settingsGame;
     // The header shows the game's name in capitals, as the game choice does.
-    size_t n = 0;
-    for (const char* c = game.title(); *c != '\0' && n + 1 < sizeof title; ++c) {
-        title[n++] = char(toupper(static_cast<unsigned char>(*c)));
-    }
-    title[n] = '\0';
+    capitals(game.title(), title, sizeof title);
     const uint8_t count =
         game.settingCount() < GameSettingsView::ROWS ? game.settingCount() : GameSettingsView::ROWS;
     for (uint8_t i = 0; i < count; ++i) {

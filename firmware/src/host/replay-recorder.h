@@ -194,25 +194,6 @@ private:
     /// The bytes of a listing's page, which holds several of the folder's entries.
     static constexpr size_t PAGE_BYTES = 512;
 
-    /// A replay's file as the card appender writes it. It takes the next file once its last
-    /// write has ended.
-    class ReplayFile : public AppendFile {
-    public:
-        /// Turns to another file.
-        void use(const FileWriter& file) { writer = file; }
-
-        /// Gets whether a write still runs.
-        bool busy() const { return request.status() == FileStatus::PENDING; }
-
-    private:
-        void write(uint32_t at, const uint8_t* data, size_t n) override;
-        void rewrite(const uint8_t* data, size_t n) override;
-        AppendStatus status() const override;
-
-        FileWriter writer;
-        FileRequest request;
-    };
-
     /// What the folder's listing is for.
     enum class Scan : uint8_t { NONE, LISTING, REMOVING };
 
@@ -282,7 +263,7 @@ private:
     const size_t configRoom;
     const Links links;
     ReplayListener* listener = nullptr;   // takes what the recorder appends, nullptr for none
-    ReplayFile files[2];                  // the replay being written and the one before it
+    CardFile files[2];                    // the replay being written and the one before it
     uint8_t slot = 0;                     // the file of the replay being written
     bool listed = false;                  // the first listing has ended
     bool active = false;                  // a game is being recorded

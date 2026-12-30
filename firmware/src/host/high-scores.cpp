@@ -2,6 +2,7 @@
 #include "components/yaml-tree.h"
 #include "logging/debug-log.h"
 #include <Arduino.h>
+#include <limits>
 #include <stdio.h>
 #include <string.h>
 
@@ -69,8 +70,12 @@ struct HeapCheck : YamlTree::Report {
 };
 
 /// Reads a whole number of digits into @p v.
-bool readCount(const char* text, uint32_t& v) {
-    if (text[0] == '\0' || strlen(text) >= NUMBER_BYTES) {
+///
+/// @param room  The bytes of the longest number that @p v holds, with its end. As many digits stay
+///              below 2^64, so the sum cannot wrap before it is compared.
+/// @return      False for an empty text, for another character and for a number @p v cannot hold.
+template <typename T> bool readNumber(const char* text, size_t room, T& v) {
+    if (text[0] == '\0' || strlen(text) >= room) {
         return false;
     }
     uint64_t n = 0;
@@ -80,30 +85,10 @@ bool readCount(const char* text, uint32_t& v) {
         }
         n = n * DECIMAL + uint64_t(*c - '0');
     }
-    if (n > UINT32_MAX) {
+    if (n > uint64_t(std::numeric_limits<T>::max())) {
         return false;
     }
-    v = uint32_t(n);
-    return true;
-}
-
-/// Reads a whole number of digits that an int64_t holds into @p v.
-bool readValue(const char* text, int64_t& v) {
-    if (text[0] == '\0' || strlen(text) >= VALUE_BYTES) {
-        return false;
-    }
-    uint64_t n = 0;
-    for (const char* c = text; *c != '\0'; ++c) {
-        if (*c < '0' || *c > '9') {
-            return false;
-        }
-        n = n * DECIMAL + uint64_t(*c - '0');
-        // 19 digits stay below 2^64, so n cannot wrap before this check.
-        if (n > uint64_t(INT64_MAX)) {
-            return false;
-        }
-    }
-    v = int64_t(n);
+    v = T(n);
     return true;
 }
 
@@ -278,7 +263,7 @@ void HighScoreList::readSection(YamlTree::Id section, const char* entriesKey) {
         const char* name = valueOf(e, NAME_KEY);
         const char* digits = valueOf(e, valueKey);
         int64_t value = 0;
-        if (name == nullptr || digits == nullptr || !readValue(digits, value) ||
+        if (name == nullptr || digits == nullptr || !readNumber(digits, VALUE_BYTES, value) ||
             (!isName(name) && strcmp(name, SKIPPED) != 0)) {
             DEBUG_LOG("HighScoreList::read: an entry on line %u left out\n",
                       unsigned(tree.line(e)));
@@ -314,8 +299,9 @@ void HighScoreList::readChampions(YamlTree::Id section) {
         const char* digits = valueOf(e, VALUE_KEY);
         int64_t value = 0;
         if (categories >= CATEGORIES || title == nullptr || name == nullptr || digits == nullptr ||
-            !isTitle(title) || find(title) != CATEGORIES || !readValue(digits, value) ||
-            value <= 0 || (!isName(name) && strcmp(name, SKIPPED) != 0)) {
+            !isTitle(title) || find(title) != CATEGORIES ||
+            !readNumber(digits, VALUE_BYTES, value) || value <= 0 ||
+            (!isName(name) && strcmp(name, SKIPPED) != 0)) {
             DEBUG_LOG("HighScoreList::read: a champion on line %u left out\n",
                       unsigned(tree.line(e)));
             continue;
@@ -565,8 +551,8 @@ FileRead KnownNames::read(const char* yaml, size_t bytes) {
         const char* name = valueOf(e, NAME_KEY);
         const char* digits = valueOf(e, COUNT_KEY);
         uint32_t n = 0;
-        if (name == nullptr || digits == nullptr || !isName(name) || !readCount(digits, n) ||
-            find(name) != NAMES) {
+        if (name == nullptr || digits == nullptr || !isName(name) ||
+            !readNumber(digits, NUMBER_BYTES, n) || find(name) != NAMES) {
             continue;
         }
         copyName(names[used].name, name);

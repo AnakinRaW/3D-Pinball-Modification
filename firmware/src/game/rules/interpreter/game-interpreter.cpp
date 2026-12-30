@@ -2126,6 +2126,16 @@ uint8_t GameInterpreter::findRaised(const char* name, size_t length) const {
     return UINT8_MAX;
 }
 
+/// Moves both ends of a text inward past its blanks.
+static void trim(const char*& from, const char*& to) {
+    while (from < to && *from == ' ') {
+        ++from;
+    }
+    while (to > from && to[-1] == ' ') {
+        --to;
+    }
+}
+
 uint8_t GameInterpreter::resolveEvents(GameDefinition::Texts texts, EventMatch* out, uint8_t room,
                                        const EntryPlace& at, const char* what, FileReport& report,
                                        uint16_t* when, uint8_t mode) {
@@ -2167,12 +2177,7 @@ uint8_t GameInterpreter::resolveEvents(GameDefinition::Texts texts, EventMatch* 
             const char* end = alternativeEnd(part, last);
             const char* from = part;
             const char* to = end;
-            while (from < to && *from == ' ') {
-                ++from;
-            }
-            while (to > from && to[-1] == ' ') {
-                --to;
-            }
+            trim(from, to);
             const char* own = static_cast<const char*>(memchr(from, '{', size_t(to - from)));
             const size_t name = own == nullptr ? size_t(to - from) : size_t(own - from);
             char joined[GameDefinition::JOINED_NAME_BYTES * 4];
@@ -2555,12 +2560,7 @@ void GameInterpreter::compileHandlers(FileReport& report) {
             const char* end = alternativeEnd(part, last);
             const char* from = part;
             const char* to = end;
-            while (from < to && *from == ' ') {
-                ++from;
-            }
-            while (to > from && to[-1] == ' ') {
-                --to;
-            }
+            trim(from, to);
             if (handlerCount >= GameDefinition::HANDLERS) {
                 problem(report, d.at, "more than %u handlers", unsigned(GameDefinition::HANDLERS));
                 return;

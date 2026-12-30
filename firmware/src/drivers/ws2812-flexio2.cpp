@@ -1,4 +1,5 @@
 #include "ws2812-flexio2.h"
+#include "drivers/flexio-clock.h"
 #include "logging/logger.h"
 #include <Arduino.h>
 #include <DMAChannel.h>
@@ -36,17 +37,6 @@ constexpr uint32_t DCHPRI_BYTE = 0x03;       // the bits that pick its byte in t
 constexpr uint32_t ALT_FLEXIO2 = 4;   // RM IOMUXC, SW_MUX_CTL_PAD_GPIO_B0 and B1: ALT4 is FlexIO2
 /// The pad's drive strength as pinMode(OUTPUT) sets it in PJRC's core, digital.c.
 constexpr uint32_t PAD_OUTPUT = IOMUXC_PAD_DSE(7);
-
-/// RM CCM, CSCMR2 and CS1CDR: FLEXIO2_CLK_ROOT from PLL3 at 480 MHz, divided by 2 and by 2, which
-/// gives 120 MHz. The root clocks FlexIO3 as well, which the display drives at the same 120 MHz.
-constexpr uint32_t CLK_SEL_PLL3 = 3;
-constexpr uint32_t CLK_PRED_2 = 1;
-constexpr uint32_t CLK_PODF_2 = 1;
-constexpr uint32_t CLK_SEL_MASK = CCM_CSCMR2_FLEXIO2_CLK_SEL(3);
-constexpr uint32_t CLK_DIV_MASK = CCM_CS1CDR_FLEXIO2_CLK_PRED(7) | CCM_CS1CDR_FLEXIO2_CLK_PODF(7);
-constexpr uint32_t CLK_SEL = CCM_CSCMR2_FLEXIO2_CLK_SEL(CLK_SEL_PLL3);
-constexpr uint32_t CLK_DIV =
-    CCM_CS1CDR_FLEXIO2_CLK_PRED(CLK_PRED_2) | CCM_CS1CDR_FLEXIO2_CLK_PODF(CLK_PODF_2);
 
 /// RM FlexIO, TIMCMP in dual 8-bit baud mode: the shift clock is the 120 MHz root divided by
 /// 2 * (5 + 1), 10 MHz, one symbol bit of ws2812::SYMBOL_NS. The upper byte counts the edges of
@@ -134,55 +124,6 @@ void raisePriority(uint8_t channel) {
     DMA_CR &= ~DMA_CR_HALT;
 }
 
-/// Gets whether PLL3 runs at 480 MHz and reaches PLL3_SW_CLK, the source the root takes.
-///
-/// RM CCM_ANALOG, PLL_USB1: PLL3 runs at 20 times the 24 MHz crystal while it is powered,
-/// enabled, locked and not bypassed, with DIV_SELECT 0. RM CCM, CCSR: PLL3_SW_CLK follows PLL3
-/// while PLL3_SW_CLK_SEL is 0.
-bool pll3At480() {
-    constexpr uint32_t RUNNING =
-        CCM_ANALOG_PLL_USB1_POWER | CCM_ANALOG_PLL_USB1_ENABLE | CCM_ANALOG_PLL_USB1_LOCK;
-    const uint32_t pll = CCM_ANALOG_PLL_USB1;
-    return (pll & RUNNING) == RUNNING && (pll & CCM_ANALOG_PLL_USB1_BYPASS) == 0 &&
-           (pll & CCM_ANALOG_PLL_USB1_DIV_SELECT) == 0 &&
-           (CCM_CCSR & CCM_CCSR_PLL3_SW_CLK_SEL) == 0;
-}
-
-bool rootAt120() {
-    return (CCM_CSCMR2 & CLK_SEL_MASK) == CLK_SEL && (CCM_CS1CDR & CLK_DIV_MASK) == CLK_DIV;
-}
-
-/// Brings FlexIO2's clock root to 120 MHz, which every step of BAUD_DIV is computed for.
-///
-/// PJRC's start-up turns every clock gate on, so FlexIO3's FLEXEN bit says whether it is in use,
-/// and its gate only whether that bit can be read.
-///
-/// @return  False, with nothing changed, when PLL3 does not run at 480 MHz, or when the root runs
-///          at another rate while FlexIO3 is enabled, since FlexIO3 shares the root and a change
-///          would move its rate.
-bool clockAt120() {
-    if (!pll3At480()) {
-        logWarning("leds", "PLL3 does not run at 480 MHz");
-        return false;
-    }
-    if (rootAt120()) {
-        return true;
-    }
-    const bool flexio3Clocked = (CCM_CCGR7 & CCM_CCGR7_FLEXIO3(CCM_CCGR_ON)) != 0;
-    if (flexio3Clocked && (FLEXIO3_CTRL & FLEXIO_CTRL_FLEXEN) != 0) {
-        logWarning("leds", "FlexIO3 runs on the shared clock root at another rate");
-        return false;
-    }
-    // RM CCM: the gate stays off while the root changes, and comes back on for a FlexIO2 that
-    // runs already
-    CCM_CCGR3 &= ~CCM_CCGR3_FLEXIO2(CCM_CCGR_ON);
-    CCM_CSCMR2 = (CCM_CSCMR2 & ~CLK_SEL_MASK) | CLK_SEL;
-    CCM_CS1CDR = (CCM_CS1CDR & ~CLK_DIV_MASK) | CLK_DIV;
-    (void)CCM_CS1CDR;
-    CCM_CCGR3 |= CCM_CCGR3_FLEXIO2(CCM_CCGR_ON);
-    return rootAt120();
-}
-
 /// Sets up FlexIO2 on its clock: one timer clocks the shifters, which send() sets up.
 bool startFlexio() {
     CCM_CCGR3 |= CCM_CCGR3_FLEXIO2(CCM_CCGR_ON);
@@ -212,7 +153,7 @@ bool startFlexio() {
 
 /// Brings FlexIO2's clock root to its rate and sets FlexIO2 and its DMA channel up once.
 bool flexioStarted() {
-    if (!clockAt120()) {
+    if (!flexioClockAt120(Flexio::TWO, "leds")) {
         return false;
     }
     if (!flexioReady) {

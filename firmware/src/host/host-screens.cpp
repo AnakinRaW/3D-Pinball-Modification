@@ -1,4 +1,5 @@
 #include "host/host-screens.h"
+#include "host/capitals.h"
 #include "game/card-games.h"
 #include "host/fault-causes.h"
 #include "host/file-system-access.h"
@@ -24,15 +25,6 @@ constexpr char EMPTY_BEST[] = "NONE YET";        // a list without an entry
 
 // The list a card's best comes from, read while the cards fill.
 static HighScoreList summaryList;
-
-/// Copies @p from into @p to in capitals, cut to fit.
-static void capitals(const char* from, char* to, size_t room) {
-    size_t i = 0;
-    for (; from[i] != '\0' && i + 1 < room; ++i) {
-        to[i] = char(toupper(static_cast<unsigned char>(from[i])));
-    }
-    to[i] = '\0';
-}
 
 HostScreens::HostScreens(GameHost& host, Screen& screen, FileSystem& files, const FaultSource& card,
                          Config& config, Sounds& sounds, Touch& touch, Backlight& backlight)

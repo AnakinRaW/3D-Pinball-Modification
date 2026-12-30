@@ -1,4 +1,5 @@
 #include "machine-shots.h"
+#include "components/left-out.h"
 #include "components/config-keys.h"
 #include "components/config.h"
 #include "logging/debug-log.h"
@@ -11,18 +12,6 @@ namespace {
 /// The longest key read: a section, a name, a key below it and the number of a list's entry
 constexpr size_t KEY_BYTES =
     sizeof "shot_groups." + MachineShots::NAME_BYTES + sizeof ".event" + sizeof ".255";
-
-/// Counts the entries of one kind it leaves out, and keeps the key of the first.
-struct LeftOut {
-    uint16_t count = 0;
-    char first[KEY_BYTES] = {};
-
-    void add(const char* key) {
-        if (count++ == 0) {
-            snprintf(first, sizeof first, "%s", key);
-        }
-    }
-};
 
 /// Fills a MachineShots entry after entry, and counts what it leaves out.
 class ShotReader {
@@ -152,10 +141,10 @@ private:
 
     const Config& config;
     MachineShots& out;
-    LeftOut longName;
-    LeftOut noEvent;
-    LeftOut unknown;
-    LeftOut full;
+    LeftOut<KEY_BYTES> longName;
+    LeftOut<KEY_BYTES> noEvent;
+    LeftOut<KEY_BYTES> unknown;
+    LeftOut<KEY_BYTES> full;
 };
 
 }   // namespace

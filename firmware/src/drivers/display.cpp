@@ -1,6 +1,7 @@
 #include "display.h"
 #include "core/pins.h"
 #include "core/clock.h"
+#include "drivers/flexio-clock.h"
 #include "logging/debug-log.h"
 #include "logging/debug-trace.h"
 #include "logging/logger.h"
@@ -15,17 +16,6 @@ namespace {
 constexpr uint32_t MUX_FLEXIO3 = 9;
 /// design.md, Bus: the weakest drive, DSE 001, and the slow slew rate
 constexpr uint32_t PAD_WEAK = IOMUXC_PAD_DSE(1) | IOMUXC_PAD_SPEED(0);
-
-/// RM CCM, CSCMR2 and CS1CDR: FLEXIO2_CLK_ROOT, which clocks FlexIO3 too, from PLL3 at 480 MHz
-/// divided by 2 and by 2, which gives 120 MHz
-constexpr uint32_t CLK_SEL_PLL3 = 3;
-constexpr uint32_t CLK_PRED_2 = 1;
-constexpr uint32_t CLK_PODF_2 = 1;
-constexpr uint32_t CLK_SEL_MASK = CCM_CSCMR2_FLEXIO2_CLK_SEL(3);
-constexpr uint32_t CLK_DIV_MASK = CCM_CS1CDR_FLEXIO2_CLK_PRED(7) | CCM_CS1CDR_FLEXIO2_CLK_PODF(7);
-constexpr uint32_t CLK_SEL = CCM_CSCMR2_FLEXIO2_CLK_SEL(CLK_SEL_PLL3);
-constexpr uint32_t CLK_DIV =
-    CCM_CS1CDR_FLEXIO2_CLK_PRED(CLK_PRED_2) | CCM_CS1CDR_FLEXIO2_CLK_PODF(CLK_PODF_2);
 
 constexpr uint32_t DIVIDER = 10;   // design.md: the FlexIO3 clocks of one write, 83.3 ns
 constexpr uint8_t SHIFTERS = 8;    // RM FlexIO: FlexIO3's shifters, chained into one burst
@@ -127,50 +117,6 @@ constexpr uint8_t SET_UP[] = {
 
 IMXRT_FLEXIO_t& io() {
     return IMXRT_FLEXIO3_S;
-}
-
-/// Gets whether PLL3 runs at 480 MHz and reaches PLL3_SW_CLK, the source the root takes.
-///
-/// RM CCM_ANALOG, PLL_USB1: PLL3 runs at 20 times the 24 MHz crystal while it is powered,
-/// enabled, locked and not bypassed, with DIV_SELECT 0. RM CCM, CCSR: PLL3_SW_CLK follows PLL3
-/// while PLL3_SW_CLK_SEL is 0.
-bool pll3At480() {
-    constexpr uint32_t RUNNING =
-        CCM_ANALOG_PLL_USB1_POWER | CCM_ANALOG_PLL_USB1_ENABLE | CCM_ANALOG_PLL_USB1_LOCK;
-    const uint32_t pll = CCM_ANALOG_PLL_USB1;
-    return (pll & RUNNING) == RUNNING && (pll & CCM_ANALOG_PLL_USB1_BYPASS) == 0 &&
-           (pll & CCM_ANALOG_PLL_USB1_DIV_SELECT) == 0 &&
-           (CCM_CCSR & CCM_CCSR_PLL3_SW_CLK_SEL) == 0;
-}
-
-bool rootAt120() {
-    return (CCM_CSCMR2 & CLK_SEL_MASK) == CLK_SEL && (CCM_CS1CDR & CLK_DIV_MASK) == CLK_DIV;
-}
-
-/// Brings the clock root FlexIO3 shares with FlexIO2 to 120 MHz, which DIVIDER is computed for.
-///
-/// @return  False, with nothing changed, when PLL3 does not run at 480 MHz, or when the root runs
-///          at another rate while FlexIO2 is enabled, since a change would move FlexIO2's rate.
-bool clockAt120() {
-    if (!pll3At480()) {
-        logWarning("display", "PLL3 does not run at 480 MHz");
-        return false;
-    }
-    if (rootAt120()) {
-        return true;
-    }
-    const bool flexio2Clocked = (CCM_CCGR3 & CCM_CCGR3_FLEXIO2(CCM_CCGR_ON)) != 0;
-    if (flexio2Clocked && (FLEXIO2_CTRL & FLEXIO_CTRL_FLEXEN) != 0) {
-        logWarning("display", "FlexIO2 runs on the shared clock root at another rate");
-        return false;
-    }
-    // RM CCM: the gate stays off while the root changes.
-    CCM_CCGR7 &= ~CCM_CCGR7_FLEXIO3(CCM_CCGR_ON);
-    CCM_CSCMR2 = (CCM_CSCMR2 & ~CLK_SEL_MASK) | CLK_SEL;
-    CCM_CS1CDR = (CCM_CS1CDR & ~CLK_DIV_MASK) | CLK_DIV;
-    (void)CCM_CS1CDR;
-    CCM_CCGR7 |= CCM_CCGR7_FLEXIO3(CCM_CCGR_ON);
-    return rootAt120();
 }
 
 /// Hands the bus pins to FlexIO3 with CS high, so the panel ignores what the pins do meanwhile.
@@ -384,7 +330,7 @@ FLASHMEM bool Display::begin() {
         logWarning("display", "the driver tick refused the display");
         return false;
     }
-    if (!clockAt120()) {
+    if (!flexioClockAt120(Flexio::THREE, "display")) {
         return false;
     }
     setUpPins();
