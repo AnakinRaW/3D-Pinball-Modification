@@ -24,6 +24,7 @@
 #include "drivers/solenoid-driver.h"
 #include "host/event-injector.h"
 #include "test-drivers.h"
+#include "test-events.h"
 #include "test-harness.h"
 
 constexpr uint32_t SETTLE_MS = 2;    // a pin's pull charges what little hangs on it
@@ -113,13 +114,6 @@ static bool ready() {
     return true;
 }
 
-// Empties the events.
-static void drain() {
-    DriverEvent e;
-    while (events.read(&e, 1) == 1) {
-    }
-}
-
 // Waits up to ms for an event of a type, and gets whether it came from the source given.
 static bool next(DriverEventType type, uint8_t source, uint32_t ms) {
     const uint32_t t0 = millis();
@@ -190,7 +184,7 @@ static void testPulls() {
     }
     delay(AFTER_MS);
     solenoids.arm(true);
-    drain();
+    test::dropEvents();
     const bool ok =
         gives("EVENT flipperButton 0 1", DriverEventType::FLIPPER_BUTTON, 0, "FLIPPER_BUTTON") &&
         gives("EVENT PULL beam up", DriverEventType::BALL_DRAINED, 0, "BALL_DRAINED") &&

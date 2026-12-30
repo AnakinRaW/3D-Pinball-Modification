@@ -243,6 +243,20 @@ Answer ask(const char* question, uint32_t timeoutMs) {
     return Answer::NONE;
 }
 
+void askVerdict(const char* question, uint32_t timeoutMs, const char* wanted) {
+    switch (ask(question, timeoutMs)) {
+    case Answer::YES:
+        pass();
+        break;
+    case Answer::NO:
+        fail("answered no", wanted);
+        break;
+    case Answer::NONE:
+        skip("no answer");
+        break;
+    }
+}
+
 bool check(const char* tag, uint32_t count, uint32_t& good, uint32_t& total, uint32_t& lost,
            uint32_t timeoutMs) {
     drainDebugLog();

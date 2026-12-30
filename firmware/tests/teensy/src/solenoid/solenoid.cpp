@@ -35,6 +35,7 @@
 #include "core/event-queue.h"
 #include "drivers/solenoid-driver.h"
 #include "test-drivers.h"
+#include "test-events.h"
 #include "test-harness.h"
 
 constexpr uint8_t COILS = SolenoidDriver::COILS;
@@ -123,13 +124,6 @@ static bool ready() {
     return begun;
 }
 
-// Empties the events.
-static void drain() {
-    DriverEvent e;
-    while (events.read(&e, 1) == 1) {
-    }
-}
-
 // Asks the person whether a coil kicked, and gets whether the answer was yes. Fails the test on no
 // and skips it without an answer.
 static bool kicked(uint8_t coil) {
@@ -153,18 +147,6 @@ static bool nextHit(DriverEvent& e, uint32_t ms) {
     const uint32_t t0 = millis();
     while (millis() - t0 < ms) {
         if (events.read(&e, 1) == 1 && e.type == DriverEventType::SOLENOID_HIT) {
-            return true;
-        }
-        delay(1);
-    }
-    return false;
-}
-
-// Waits up to ms for the monitor's next event about the solenoids, and gets whether it came.
-static bool nextFault(DriverEvent& e, uint32_t ms) {
-    const uint32_t t0 = millis();
-    while (millis() - t0 < ms) {
-        if (events.read(&e, 1) == 1 && faultDevice(e.source) == Device::SOLENOIDS) {
             return true;
         }
         delay(1);
@@ -314,7 +296,7 @@ static void testHit() {
         return;
     }
     solenoids.arm(true);
-    drain();
+    test::dropEvents();
     char text[TEXT];
     char wanted[TEXT];
     for (uint8_t s = 0; s < SENSES; ++s) {
@@ -352,7 +334,7 @@ static void testHeld() {
         return;
     }
     solenoids.arm(true);
-    drain();
+    test::dropEvents();
     char text[TEXT];
     snprintf(text, sizeof text,
              "hold the foil wire on shell wire 1 for %lu s, then tap it %lu times quickly", HOLD_S,
@@ -415,7 +397,7 @@ static void testDisarmed() {
         return;
     }
     solenoids.arm(false);
-    drain();
+    test::dropEvents();
     test::step("touch the foil wire to each of the three shell wires once");
     bool closed[SENSES] = {};
     uint8_t closings = 0;
@@ -475,7 +457,7 @@ static void testFailed() {
     }
     const uint32_t closedUs = nowUs();
     DriverEvent e;
-    if (!nextFault(e, SolenoidDriver::FAIL_MS + FAULT_SLACK_MS) ||
+    if (!test::nextFault(e, Device::SOLENOIDS, SolenoidDriver::FAIL_MS + FAULT_SLACK_MS) ||
         e.type != DriverEventType::DEVICE_FAILED || faultPart(e.source) != 0) {
         test::fail("no DEVICE_FAILED of part 0", "DEVICE_FAILED of part 0");
         return;
@@ -490,7 +472,8 @@ static void testFailed() {
         test::fail(text, wanted);
         return;
     }
-    if (!nextFault(e, STEP_TIMEOUT_MS) || e.type != DriverEventType::DEVICE_RECOVERED) {
+    if (!test::nextFault(e, Device::SOLENOIDS, STEP_TIMEOUT_MS) ||
+        e.type != DriverEventType::DEVICE_RECOVERED) {
         test::fail("no DEVICE_RECOVERED", "DEVICE_RECOVERED once the contact is open");
         return;
     }

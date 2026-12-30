@@ -40,7 +40,7 @@ The test image prints its run to the serial port in these lines:
 | `FRAMES <test> <count>` | The runner plays a computer with the live lights: it sends `LIGHTS LIVE`, then the count of numbered frames as fast as it can, then nothing more |
 | `PASS <test>` | The test has passed |
 | `FAIL <test> <seen> expected <wanted>` | The test has failed, with what it saw and what it expected |
-| `SKIP <test> <reason>` | The test could not run, such as for a part that is not connected |
+| `SKIP <test> <reason>` | The test could not run, such as for a part that is not connected or a question nobody answered |
 | `END <passed> <failed> <skipped>` | The image has run every test the command named |
 | `RESTART <test>` | The test restarts the Teensy and goes on after `resume` |
 | `TEST <test> <runs on> <quick s> <soak s>` | The image holds the test. It ends within the seconds given for a quick and for a soak run |

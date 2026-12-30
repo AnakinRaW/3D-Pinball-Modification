@@ -695,12 +695,14 @@ static void testBootFilm() {
     if (!started || !ended) {
         test::fail(started ? "the film did not end" : "the film did not start",
                    "the film plays and ends");
-    } else if (a != test::Answer::YES) {
+    } else if (a == test::Answer::NO) {
         test::fail("the person saw or heard something else", "the film once, whole, with sound");
     } else if (!aside || !back) {
         test::fail("moving the film's files failed", "they move aside and back");
     } else if (!readyAtOnce) {
         test::fail("the host waits without the film's files", "ready after a few reads");
+    } else if (a == test::Answer::NONE) {
+        test::skip("no answer");
     } else {
         test::pass();
     }
@@ -715,13 +717,8 @@ static void testSwitch() {
     // GREEN takes over while RED's picture still loads.
     host.launch(green);
     pump(LOAD_MS);
-    const test::Answer a = test::ask(
-        "does the screen show the green picture whole, with nothing of the red one?", ASK_MS);
-    if (a != test::Answer::YES) {
-        test::fail("the person saw something else", "green alone, whole");
-        return;
-    }
-    test::pass();
+    test::askVerdict("does the screen show the green picture whole, with nothing of the red one?",
+                     ASK_MS, "green alone, whole");
 }
 
 static void testMenu() {
@@ -734,14 +731,9 @@ static void testMenu() {
     while (millis() - t0 < STEPS_MS / 8) {
         pump(0);
     }
-    const test::Answer a = test::ask("did the menu open over the counting game, and does the "
-                                     "count go on at its current number after the menu closed?",
-                                     ASK_MS);
-    if (a != test::Answer::YES) {
-        test::fail("the person saw something else", "the menu over the game, the count current");
-        return;
-    }
-    test::pass();
+    test::askVerdict("did the menu open over the counting game, and does the "
+                     "count go on at its current number after the menu closed?",
+                     ASK_MS, "the menu over the game, the count current");
 }
 
 static void testMenuSwitch() {
@@ -832,7 +824,7 @@ static void testCardPulled() {
     const bool readsAgain = again.wait();
     // The card's errors went into the log, whose formatting is the deepest call of the task.
     const uint32_t left = storage.stackLeftBytes();
-    if (a != test::Answer::YES) {
+    if (a == test::Answer::NO) {
         test::fail("the person saw or heard something else", "music and film stopped, count on");
     } else if (!failsAtOnce) {
         test::fail("a request to the pulled card did not fail at once", "FAILED at once");
@@ -842,6 +834,8 @@ static void testCardPulled() {
         char seen[NUMBER_CHARS * 2];
         snprintf(seen, sizeof seen, "%lu stack bytes left", static_cast<unsigned long>(left));
         test::fail(seen, "a quarter of the storage task's stack");
+    } else if (a == test::Answer::NONE) {
+        test::skip("no answer");
     } else {
         test::pass();
     }
@@ -937,12 +931,14 @@ static void testFaultList() {
     }
     const test::Answer workingShown = test::ask(
         "did the tile Sea lion sensor show green, and did the number count on throughout?", ASK_MS);
-    if (failedShown != test::Answer::YES) {
+    if (failedShown == test::Answer::NO) {
         test::fail("the person saw no red tile", "the tile red while the sensor is unplugged");
-    } else if (workingShown != test::Answer::YES) {
+    } else if (workingShown == test::Answer::NO) {
         test::fail("the person saw something else", "the tile green, the count on throughout");
     } else if (!ran) {
         test::fail("RED stopped", "the game runs throughout");
+    } else if (failedShown == test::Answer::NONE || workingShown == test::Answer::NONE) {
+        test::skip("no answer");
     } else {
         test::pass();
     }

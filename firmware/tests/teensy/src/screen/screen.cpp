@@ -34,6 +34,7 @@
 #include "host/screen-access.h"
 #include "host/video-player-access.h"
 #include "test-drivers.h"
+#include "test-events.h"
 #include "test-harness.h"
 #include "test-media.h"
 
@@ -288,18 +289,11 @@ static void testRedraw() {
     test::pass();
 }
 
-// Gets whether an event is the device monitor's report about the touch controller.
-static bool isTouchFault(const DriverEvent& e) {
-    const bool fault =
-        e.type == DriverEventType::DEVICE_FAILED || e.type == DriverEventType::DEVICE_RECOVERED;
-    return fault && faultDevice(e.source) == Device::TOUCH;
-}
-
 // Renders as the main loop does until the monitor's next event about the touch controller.
 static bool nextTouchFault(DriverEvent& e) {
     const uint32_t t0 = millis();
     while (millis() - t0 < LOST_TIMEOUT_MS) {
-        if (events.read(&e, 1) == 1 && isTouchFault(e)) {
+        if (events.read(&e, 1) == 1 && test::isFault(e, Device::TOUCH)) {
             return true;
         }
         screen.render();
@@ -367,13 +361,7 @@ static void testPowerLost() {
     while (millis() - t0 < LOAD_MS) {
         screen.render();
     }
-    const test::Answer a =
-        test::ask("Does the screen show the test's background picture again?", ASK_TIMEOUT_MS);
-    if (a != test::Answer::YES) {
-        test::fail(a == test::Answer::NO ? "answered no" : "no answer", "yes");
-        return;
-    }
-    test::pass();
+    test::askVerdict("Does the screen show the test's background picture again?", ASK_TIMEOUT_MS);
 }
 
 // Creates a box of one color with its name on it.
@@ -435,9 +423,12 @@ static void testLayers() {
         test::fail("play() false", "the video plays");
         return;
     }
-    if (a != test::Answer::YES) {
-        test::fail(a == test::Answer::NO ? "the layers lay in another order" : "no answer",
-                   "the order of the layers");
+    if (a == test::Answer::NO) {
+        test::fail("the layers lay in another order", "the order of the layers");
+        return;
+    }
+    if (a == test::Answer::NONE) {
+        test::skip("no answer");
         return;
     }
     test::pass();

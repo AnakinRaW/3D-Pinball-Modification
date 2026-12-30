@@ -18,6 +18,7 @@
 #include "drivers/toggle-switch.h"
 #include "io/i2c-bus.h"
 #include "test-drivers.h"
+#include "test-events.h"
 #include "test-harness.h"
 
 constexpr uint8_t ADDRESS = 0x20;         // port-expander design: A0 to A2 at GND
@@ -51,13 +52,6 @@ static bool ready() {
         test::fail("begin() false", "true");
     }
     return begun;
-}
-
-// Drops every event the firmware's events hold.
-static void drain() {
-    DriverEvent e;
-    while (events.read(&e, 1) == 1) {
-    }
 }
 
 // Waits up to ms for the next TOGGLE_SWITCHED, and gets whether it came.
@@ -95,7 +89,7 @@ static void testAtRest() {
     if (!ready()) {
         return;
     }
-    drain();
+    test::dropEvents();
     DriverEvent e;
     if (nextFlip(e, REST_MS)) {
         test::fail("a TOGGLE_SWITCHED from a switch left alone", "none");
@@ -126,7 +120,7 @@ static void testPosition() {
     if (!setTo(1)) {
         return;
     }
-    drain();
+    test::dropEvents();
     if (!setTo(0)) {
         return;
     }
@@ -142,7 +136,7 @@ static void testFlips() {
     if (!ready()) {
         return;
     }
-    drain();
+    test::dropEvents();
     char text[TEXT];
     char expected[TEXT];
     snprintf(text, sizeof text, "flip the switch %lu times, a second or more between flips",

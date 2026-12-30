@@ -19,6 +19,7 @@
 #include "core/event-queue.h"
 #include "drivers/contacts.h"
 #include "test-drivers.h"
+#include "test-events.h"
 #include "test-harness.h"
 
 constexpr uint8_t E11_SOURCE = 10;   // contacts design: E-11's source
@@ -69,13 +70,6 @@ static bool ready() {
     return true;
 }
 
-// Gets whether an event is the device monitor's report about the hit targets.
-static bool isTargetFault(const DriverEvent& e) {
-    return (e.type == DriverEventType::DEVICE_FAILED ||
-            e.type == DriverEventType::DEVICE_RECOVERED) &&
-           faultDevice(e.source) == Device::HIT_TARGETS;
-}
-
 // Runs passes of the main loop for up to ms, and gets whether the monitor reported a hit target
 // in that time, which then stands in fault. A CONTACT_CLOSED from bell 1 sets closedUs.
 static bool nextFault(DriverEvent& fault, uint32_t ms, uint32_t& closedUs) {
@@ -83,7 +77,7 @@ static bool nextFault(DriverEvent& fault, uint32_t ms, uint32_t& closedUs) {
     while (millis() - t0 < ms) {
         DriverEvent e;
         while (events.read(&e, 1) == 1) {
-            if (isTargetFault(e)) {
+            if (test::isFault(e, Device::HIT_TARGETS)) {
                 fault = e;
                 return true;
             }

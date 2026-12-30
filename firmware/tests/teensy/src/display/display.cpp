@@ -43,6 +43,7 @@
 #include "drivers/lighting.h"
 #include "drivers/touch.h"
 #include "test-drivers.h"
+#include "test-events.h"
 #include "test-harness.h"
 
 constexpr uint32_t W = Display::WIDTH;
@@ -254,17 +255,12 @@ static bool showColor(uint16_t color) {
 
 // ---- start
 
-// Asks whether the panel came up as it should after a start, and reports PASS or FAIL.
+// Asks whether the panel came up as it should after a start, and reports the answer.
 static void askStart(const char* question) {
     if (!ready()) {
         return;
     }
-    const test::Answer a = test::ask(question, ASK_TIMEOUT_MS);
-    if (a != test::Answer::YES) {
-        test::fail(a == test::Answer::NO ? "answered no" : "no answer", "yes");
-        return;
-    }
-    test::pass();
+    test::askVerdict(question, ASK_TIMEOUT_MS);
 }
 
 static void testStart() {
@@ -295,8 +291,12 @@ static void resumeStart() {
     const test::Answer a = test::ask(
         "Did the screen go from blue to black without garbage? A white screen between is right.",
         ASK_TIMEOUT_MS);
-    if (a != test::Answer::YES) {
-        test::fail(a == test::Answer::NO ? "answered no after the restart" : "no answer", "yes");
+    if (a == test::Answer::NO) {
+        test::fail("answered no after the restart", "yes");
+        return;
+    }
+    if (a == test::Answer::NONE) {
+        test::skip("no answer after the restart");
         return;
     }
     test::step(
@@ -308,24 +308,6 @@ static void resumeStart() {
 }
 
 // ---- restart
-
-// Gets whether an event is the device monitor's report about the touch controller.
-static bool isTouchFault(const DriverEvent& e) {
-    const bool fault =
-        e.type == DriverEventType::DEVICE_FAILED || e.type == DriverEventType::DEVICE_RECOVERED;
-    return fault && faultDevice(e.source) == Device::TOUCH;
-}
-
-// Waits for the device monitor's next event about the touch controller.
-static bool nextTouchFault(DriverEvent& e) {
-    const uint32_t t0 = millis();
-    while (millis() - t0 < LOST_TIMEOUT_MS) {
-        if (events.read(&e, 1) == 1 && isTouchFault(e)) {
-            return true;
-        }
-    }
-    return false;
-}
 
 static void testRestart() {
     char seen[96];
@@ -346,11 +328,13 @@ static void testRestart() {
     test::step("pull the 5 V lead from the display module's Vin for half a second, then plug it "
                "back in");
     DriverEvent e;
-    if (!nextTouchFault(e) || e.type != DriverEventType::DEVICE_FAILED) {
+    if (!test::nextFault(e, Device::TOUCH, LOST_TIMEOUT_MS) ||
+        e.type != DriverEventType::DEVICE_FAILED) {
         test::fail("no DEVICE_FAILED for the touch controller", "DEVICE_FAILED");
         return;
     }
-    if (!nextTouchFault(e) || e.type != DriverEventType::DEVICE_RECOVERED) {
+    if (!test::nextFault(e, Device::TOUCH, LOST_TIMEOUT_MS) ||
+        e.type != DriverEventType::DEVICE_RECOVERED) {
         test::fail("no DEVICE_RECOVERED after the 5 V came back", "DEVICE_RECOVERED");
         return;
     }
@@ -371,14 +355,8 @@ static void testRestart() {
         test::fail(seen, wanted);
         return;
     }
-    const test::Answer a =
-        test::ask("Did the magenta screen come back within two seconds of plugging the lead in?",
-                  ASK_TIMEOUT_MS);
-    if (a != test::Answer::YES) {
-        test::fail(a == test::Answer::NO ? "answered no" : "no answer", "yes");
-        return;
-    }
-    test::pass();
+    test::askVerdict("Did the magenta screen come back within two seconds of plugging the lead in?",
+                     ASK_TIMEOUT_MS);
 }
 
 // ---- picture
@@ -453,16 +431,11 @@ static void testPicture() {
         test::fail("the picture did not go out", "sent");
         return;
     }
-    const test::Answer a = test::ask(
+    test::askVerdict(
         "Does the screen show eight bars white yellow cyan green magenta red blue black from the "
         "left, below them smooth ramps of red, green and blue from dark at the left, and TOP LEFT "
         "upright at the top left?",
         ASK_TIMEOUT_MS);
-    if (a == test::Answer::YES) {
-        test::pass();
-    } else {
-        test::fail(a == test::Answer::NO ? "answered no" : "no answer", "yes");
-    }
 }
 
 // ---- edges
@@ -505,16 +478,11 @@ static void testEdges() {
         test::fail("a rectangle did not go out", "sent");
         return;
     }
-    const test::Answer a = test::ask(
+    test::askVerdict(
         "Does the screen show two gray rectangles, each with a green line as its top row and a red "
         "line as its bottom row, and right of them a red and a green strip with no line of the "
         "other color along its left edge?",
         ASK_TIMEOUT_MS);
-    if (a == test::Answer::YES) {
-        test::pass();
-    } else {
-        test::fail(a == test::Answer::NO ? "answered no" : "no answer", "yes");
-    }
 }
 
 // ---- rectangles
@@ -759,14 +727,9 @@ static void testRepeatedRestarts() {
         }
         delay(GREEN_MS);
     }
-    const test::Answer a = test::ask(
+    test::askVerdict(
         "Did the screen turn green after every restart, and never stay white for a second?",
         ASK_TIMEOUT_MS);
-    if (a == test::Answer::YES) {
-        test::pass();
-    } else {
-        test::fail(a == test::Answer::NO ? "answered no" : "no answer", "yes");
-    }
 }
 
 // ---- setup

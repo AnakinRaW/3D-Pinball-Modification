@@ -17,6 +17,7 @@
 #include "components/config.h"
 #include "components/file-system.h"
 #include "drivers/storage.h"
+#include "test-card.h"
 #include "test-harness.h"
 
 constexpr uint32_t LIMIT_S = 20;
@@ -40,15 +41,6 @@ static FileSystem files(storage);
 EXTMEM static Config first(files, PATH);
 static char seen[TEXT];
 static char wanted[TEXT];
-
-// Begins the driver once and skips the test without a card.
-static bool cardReady() {
-    if (storage.begin()) {
-        return true;
-    }
-    test::skip("no card in the socket");
-    return false;
-}
 
 // Writes the config file the tests start from.
 static bool writeFile() {
@@ -74,7 +66,7 @@ static bool holds(const Config& config, const char* key, long value) {
 }
 
 static void testCard() {
-    if (!cardReady() || !writeFile()) {
+    if (!test::cardReady() || !writeFile()) {
         return;
     }
     first.begin();
@@ -115,7 +107,7 @@ static void testCard() {
 }
 
 static void testHeap() {
-    if (!cardReady() || !writeFile()) {
+    if (!test::cardReady() || !writeFile()) {
         return;
     }
     const struct mallinfo before = mallinfo();

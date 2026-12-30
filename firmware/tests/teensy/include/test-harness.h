@@ -64,6 +64,16 @@ void step(const char* text);
 // Prints the ASK line and waits up to timeoutMs for y or n over the serial port.
 Answer ask(const char* question, uint32_t timeoutMs);
 
+/// Asks a person whether the test showed what it should, and reports the answer as its result.
+///
+/// Yes passes the test, no fails it, and without an answer the test counts as skipped. A test that
+/// still checks something after the answer takes ask().
+///
+/// @param question   Reads so that yes is the right answer.
+/// @param timeoutMs  How long the person has for the answer.
+/// @param wanted     What the test expected, for the FAIL line.
+void askVerdict(const char* question, uint32_t timeoutMs, const char* wanted = "yes");
+
 // Sends the waiting debug lines, then asks the runner over the serial port to check the debug lines
 // of tag this test sent, numbered from 0, and waits up to timeoutMs for its answer.
 // good is set to the lines that came whole and in order, total to every line of tag, lost to the
