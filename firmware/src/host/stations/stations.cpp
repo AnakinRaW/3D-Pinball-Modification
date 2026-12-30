@@ -19,6 +19,8 @@ constexpr uint32_t TENTHS_PER_S = 10;
 constexpr int32_t GAIN_MAX = 128;   // AS5600 datasheet: the AGC's range in 5 V mode
 constexpr float TENTHS = 10.0f;     // the ball sensors' levels go out in tenths of a step
 constexpr float HALF = 0.5f;
+/// The bumpers' coils, bit 0 for coil 0. The bumpers are the sensed solenoids.
+constexpr uint8_t BUMPER_COILS = (1U << SolenoidDriver::SENSES) - 1;
 constexpr int32_t MEASURING_CLEAR = 1;   // the ball sensors' "measuring"
 constexpr int32_t MEASURING_BALL = 2;
 
@@ -142,7 +144,7 @@ void SolenoidsStation::refresh(uint32_t nowMs) {
         setItem(view, "hits", c, int32_t(hits[c]));
         // The scoop has no contact, so its bulb stays dark.
         setItem(view, "ball", c, lit(c < SolenoidDriver::SENSES && coils.ballOn(c)));
-        setItem(view, "chosen", c, c == chosen ? 1 : 0);
+        setItem(view, "chosen", c, (chosen & (1U << c)) != 0 ? 1 : 0);
         unsaved = unsaved || pullMs[c] != saved.pullMs[c];
     }
     view.set("unsaved", unsaved ? 1 : 0);
@@ -160,14 +162,30 @@ void SolenoidsStation::refresh(uint32_t nowMs) {
     }
 }
 
-bool SolenoidsStation::fire(uint8_t coil) {
+void SolenoidsStation::fire(uint8_t coils) {
+    cycleNext = SolenoidsTestView::COILS;
     const char* refused = "";
-    if (!test.fire(coil, refused)) {
+    if (!test.fireTogether(coils, refused)) {
         note(refused);
-        return false;
+        return;
     }
-    hits[coil] = hits[coil] + 1;
-    return true;
+    for (uint8_t c = 0; c < SolenoidsTestView::COILS; ++c) {
+        hits[c] = hits[c] + ((coils & (1U << c)) != 0 ? 1 : 0);
+    }
+}
+
+void SolenoidsStation::step(uint8_t coils, bool longer) {
+    for (uint8_t c = 0; c < SolenoidsTestView::COILS; ++c) {
+        if ((coils & (1U << c)) == 0) {
+            continue;
+        }
+        if (longer && pullMs[c] < SolenoidDriver::PULL_MAX_MS) {
+            pullMs[c] = pullMs[c] + PULL_STEP_MS;
+        } else if (!longer && pullMs[c] > SolenoidDriver::PULL_MIN_MS) {
+            pullMs[c] = pullMs[c] - PULL_STEP_MS;
+        }
+    }
+    apply();
 }
 
 void SolenoidsStation::apply() {
@@ -181,27 +199,34 @@ void SolenoidsStation::apply() {
 }
 
 void SolenoidsStation::press(uint8_t action, int32_t value) {
+    // The item's coil, no coil for an item past the last.
+    const uint8_t coil = value >= 0 && value < int32_t(SolenoidsTestView::COILS)
+                             ? uint8_t(1U << uint32_t(value))
+                             : 0;
     switch (action) {
     case SolenoidsTestView::CHOOSE:
-        if (value >= 0 && value < int32_t(SolenoidsTestView::COILS)) {
-            chosen = uint8_t(value);
-        }
+        chosen = chosen ^ coil;
         return;
     case SolenoidsTestView::MINUS:
-        if (pullMs[chosen] > SolenoidDriver::PULL_MIN_MS) {
-            pullMs[chosen] = pullMs[chosen] - PULL_STEP_MS;
-            apply();
-        }
+        step(chosen, false);
         return;
     case SolenoidsTestView::PLUS:
-        if (pullMs[chosen] < SolenoidDriver::PULL_MAX_MS) {
-            pullMs[chosen] = pullMs[chosen] + PULL_STEP_MS;
-            apply();
-        }
+        step(chosen, true);
         return;
     case SolenoidsTestView::FIRE:
-        cycleNext = SolenoidsTestView::COILS;
         fire(chosen);
+        return;
+    case SolenoidsTestView::BUMPERS:
+        fire(BUMPER_COILS);
+        return;
+    case SolenoidsTestView::FIRE_COIL:
+        fire(coil);
+        return;
+    case SolenoidsTestView::SHORTER:
+        step(coil, false);
+        return;
+    case SolenoidsTestView::LONGER:
+        step(coil, true);
         return;
     case SolenoidsTestView::ARM:
         cycleNext = SolenoidsTestView::COILS;
@@ -464,6 +489,8 @@ void SeparatorStation::leave() {
 LightsStation::LightsStation(OperatorTest& test) : Station(test, shownView, deviceTiles::LIGHTS) {}
 
 void LightsStation::start() {
+    // The station's patterns need the strips to themselves, so OFF leaves the machine dark.
+    test.host().holdLights(true);
     Lamps& lamps = test.devices().lamps;
     if (single >= lamps.groups(LAYER).playfield.size()) {
         single = 0;
@@ -581,6 +608,7 @@ void LightsStation::press(uint8_t action, int32_t value) {
 void LightsStation::leave() {
     mode = Mode::OFF;
     test.devices().lamps.remove(LAYER);
+    test.host().holdLights(false);
 }
 
 // ---- The memory card

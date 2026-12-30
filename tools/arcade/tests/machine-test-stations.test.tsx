@@ -200,7 +200,7 @@ describe("the device pages", () => {
     expect(pressOf("RESTART")).not.toBeNull();
   });
 
-  it("show every coil and press the row's coil before the action", async () => {
+  it("show every coil, press each coil's buttons and fire the ticked coils together", async () => {
     await act(() => render(<Solenoids />, root));
     expect(sent).toEqual([testCommands.watch, "TEST OPEN solenoids"]);
     expect($("[data-waiting]")).not.toBeNull();
@@ -212,7 +212,22 @@ describe("the device pages", () => {
     await act(() => {
       ($("[data-coil='2'] [data-press=FIRE]") as HTMLButtonElement).click();
     });
-    expect(sent.slice(-2)).toEqual(["TEST PRESS choose 2", "TEST PRESS fire"]);
+    expect(sent.at(-1)).toBe("TEST PRESS fire_coil 2");
+    await act(() => ($("[data-coil='1'] [data-press='+']") as HTMLButtonElement).click());
+    expect(sent.at(-1)).toBe("TEST PRESS longer 1");
+    await act(() => ($("[data-coil='1'] [data-press='−']") as HTMLButtonElement).click());
+    expect(sent.at(-1)).toBe("TEST PRESS shorter 1");
+    // a tick goes to the machine, and shows once the machine names the coil chosen
+    const tick = (c: number) => $(`[data-coil='${c}'] input`) as HTMLInputElement;
+    expect([tick(0).checked, tick(2).checked]).toEqual([false, true]);
+    await act(() => tick(0).click());
+    expect(sent.at(-1)).toBe("TEST PRESS choose 0");
+    await line(`${SOLENOIDS}\tchosen.0=1`);
+    expect([tick(0).checked, tick(2).checked]).toEqual([true, true]);
+    await act(() => ($("[data-press='FIRE TICKED']") as HTMLButtonElement).click());
+    expect(sent.at(-1)).toBe("TEST PRESS fire");
+    await act(() => ($("[data-press='FIRE ALL BUMPERS']") as HTMLButtonElement).click());
+    expect(sent.at(-1)).toBe("TEST PRESS bumpers");
     await line(SOLENOIDS.replace("note=", "note=A coil still pulls or cools"));
     expect($("[data-note]")!.textContent).toBe("A coil still pulls or cools");
   });

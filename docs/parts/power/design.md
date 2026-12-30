@@ -25,7 +25,7 @@ The adapter needs short-circuit and overload protection. A short on any output i
 | The most that draws at once, with the 3 A adapter's cap | 5.08 A |
 | The most that draws at once, with the 6 A adapter's cap | 6.0 A |
 
-One ball triggers at most two bumpers within one pull-in, however fast it is. A second ball may sit in the scoop and be ejected at the same moment. Three coils are therefore the most that pull at once: two bumpers and the scoop. The game moves the servo only while no coil pulls.
+One ball triggers at most two bumpers within one pull-in, however fast it is. A second ball may sit in the scoop and be ejected at the same moment. Three coils are therefore the most that pull at once: two bumpers and the scoop. The operator test pulls at most three coils together. Three bumpers draw less than two bumpers and the scoop. The game moves the servo only while no coil pulls.
 
 ## Circuit
 

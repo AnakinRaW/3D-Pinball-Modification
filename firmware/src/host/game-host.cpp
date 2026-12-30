@@ -177,7 +177,13 @@ void GameHost::update(uint32_t now) {
     if (filmShown && links.coils != nullptr) {
         links.coils->update(filmMs / FilmCoils::FRAME_MS);
     }
-    if (!begun || filmPlaying || watcher != nullptr) {
+    if (!begun || filmPlaying) {
+        return;
+    }
+    if (watcher != nullptr) {
+        if (!lightsHeld && links.lights != nullptr) {
+            links.lights->idle(millis());
+        }
         return;
     }
     if (firstDue) {
@@ -308,8 +314,19 @@ void GameHost::leaveTest() {
         return;
     }
     watcher = nullptr;
+    lightsHeld = false;
     clearMachine();
     logInfo("host", "the operator test ends");
+}
+
+void GameHost::holdLights(bool hold) {
+    if (watcher == nullptr || hold == lightsHeld) {
+        return;
+    }
+    lightsHeld = hold;
+    if (hold && links.lights != nullptr) {
+        links.lights->stop();
+    }
 }
 
 void GameHost::brightness(float playfield, float ambient) {

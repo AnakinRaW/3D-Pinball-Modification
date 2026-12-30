@@ -2,7 +2,7 @@
 // drives that a test checks, as the test menu of a pinball machine has. The screen's tile opens the
 // touch calibration. While the test runs, the host starts no game,
 // plays no show and arms no contact, and the test watches every driver event. A station moves its
-// device through the driver's calls alone, one coil at a time and never a coil while the servo
+// device through the driver's calls alone, one pull at a time and never a coil while the servo
 // moves. Leaving the test brings every device to rest.
 //
 // A computer on the USB port that sends "TEST WATCH" gets the values of the page that shows as one
@@ -61,6 +61,8 @@ public:
     static constexpr const char* PREFIX = "TEST ";
     /// How long ARM keeps the bumpers' contacts armed, a decision: long enough for a few balls.
     static constexpr uint32_t ARM_MS = 60000;
+    /// The most coils one press pulls together.
+    static constexpr uint8_t COILS_TOGETHER = 3;   // power design: three coils at once
     /// How long a tile's bulb lights after its device reported, a decision.
     static constexpr uint32_t BLINK_MS = 1000;
     /// The longest line of "TEST WATCH" with its end: the ball sensors' page with sixteen
@@ -122,6 +124,14 @@ public:
     /// @return         False while the contacts are armed, while a coil pulls or cools down, while
     ///                 the servo moves, and where the driver refuses.
     bool fire(uint8_t coil, const char*& refused);
+
+    /// Fires several coils at the same moment, each for its pull time.
+    ///
+    /// @param coils    The coils, bit 0 for coil 0.
+    /// @param refused  Takes why the test refused, for the page's note.
+    /// @return         False in the cases fire() names, for no coil and for more than
+    ///                 COILS_TOGETHER.
+    bool fireTogether(uint8_t coils, const char*& refused);
 
     /// Moves the servo to an end.
     ///

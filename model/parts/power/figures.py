@@ -444,6 +444,11 @@ _I("the servo's buffer stays inside its supply range while the servo stalls, wit
    "min(v_servo_3a, v_servo_6a) >= vcc_u1_min")
 _I("the solenoids' coil board stays above what a stock coil kicks down to while two bumpers and "
    "the scoop pull, with either adapter", "min(v_sol_3a, v_sol_6a) >= v_coil_min")
+_I("the solenoids' coil board stays above what a stock coil kicks down to while the operator test "
+   "pulls the three bumpers together, with either adapter",
+   "min(v_bus_3a, v_bus_6a) - i_coil_board * (2 * r_lead + esr_bus) >= v_coil_min")
+_I("the three bumpers together draw no more than two bumpers and the scoop",
+   "i_coil_board <= i_coils_at_once")
 _I("the scoop board stays above what the scoop's coil still pulls at while two bumpers and the "
    "scoop pull, with either adapter", "min(v_scoop_3a, v_scoop_6a) >= v_scoop_min")
 _I("U1 stays inside its supply range through the servo's start", "v_servo_start_6a >= vcc_u1_min")

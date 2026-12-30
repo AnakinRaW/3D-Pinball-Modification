@@ -4,6 +4,7 @@
 #include "logging/debug-log.h"
 #include "logging/logger.h"
 #include <Arduino.h>
+#include <algorithm>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -205,6 +206,26 @@ void OperatorTest::watch(const DriverEvent& e) {
 }
 
 bool OperatorTest::fire(uint8_t coil, const char*& refused) {
+    if (coil >= SolenoidDriver::COILS) {
+        refused = "No such coil";
+        return false;
+    }
+    return fireTogether(uint8_t(1U << coil), refused);
+}
+
+bool OperatorTest::fireTogether(uint8_t coils, const char*& refused) {
+    uint8_t count = 0;
+    for (uint8_t c = 0; c < SolenoidDriver::COILS; ++c) {
+        count = uint8_t(count + ((coils & (1U << c)) != 0 ? 1 : 0));
+    }
+    if (count == 0) {
+        refused = "Choose a coil first";
+        return false;
+    }
+    if (count > COILS_TOGETHER) {
+        refused = "At most three coils at once";
+        return false;
+    }
     if (armed) {
         refused = "Disarm the bumpers first";
         return false;
@@ -217,13 +238,26 @@ bool OperatorTest::fire(uint8_t coil, const char*& refused) {
         refused = "The separator still moves";
         return false;
     }
-    if (!bench.coils.fire(coil)) {
-        refused = "The driver refuses the pull";
-        return false;
+    uint32_t longestMs = 0;
+    bool fired = true;
+    for (uint8_t c = 0; c < SolenoidDriver::COILS; ++c) {
+        if ((coils & (1U << c)) == 0) {
+            continue;
+        }
+        if (bench.coils.fire(c)) {
+            longestMs = std::max(longestMs, bench.coils.pullMs(c));
+        } else {
+            fired = false;
+        }
     }
-    coilUs = nowUs();
-    coilSpanUs = bench.coils.pullMs(coil) * US_PER_MS + SolenoidDriver::COOL_US;
-    return true;
+    if (longestMs != 0) {
+        coilUs = nowUs();
+        coilSpanUs = longestMs * US_PER_MS + SolenoidDriver::COOL_US;
+    }
+    if (!fired) {
+        refused = "The driver refuses the pull";
+    }
+    return fired;
 }
 
 bool OperatorTest::moveServo(ServoDriver::Position to, const char*& refused) {

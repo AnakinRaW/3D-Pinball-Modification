@@ -1,7 +1,8 @@
 # The coils' station of SolenoidsTestView: a tile for each coil with its contact's bulb, its pull time
-# and its pulls, the buttons for the chosen coil below them, and the buttons for every coil at the
-# foot. The class builds the tile once for each coil of the list coils. A gold rim marks the chosen
-# coil, the banner shows while the contacts are armed, and the tag while a pull time is unsaved.
+# and its pulls, the buttons for the chosen coils and for the three bumpers below them, and the
+# buttons for every coil at the foot. The class builds the tile once for each coil of the list coils.
+# A gold rim marks each chosen coil, the banner shows while the contacts are armed, and the tag while
+# a pull time is unsaved.
 page:
   - sunburst_background:
       dim: true
@@ -32,9 +33,10 @@ page:
               - label: {text: "{name}", font: text_bold, size: 12, x: 4, y: 22}
               - label: {text: "{pull} ms", font: mono, color: cyan, x: 4, y: 38}
               - label: {text: "{hits}x", font: text, size: 12, color: muted, x: 44, y: 4}
-  - button: {name: minus, plaque: violet, text: "-", width: 72, height: 44, x: 6, y: 126, on_press: minus}
-  - button: {name: plus, plaque: violet, text: "+", width: 72, height: 44, x: 82, y: 126, on_press: plus}
-  - button: {name: fire, plaque: red, text: FIRE, width: 154, height: 44, x: 160, y: 126, on_press: fire}
+  - button: {name: minus, plaque: violet, text: "-", width: 56, height: 44, x: 6, y: 126, on_press: minus}
+  - button: {name: plus, plaque: violet, text: "+", width: 56, height: 44, x: 66, y: 126, on_press: plus}
+  - button: {name: fire, plaque: red, text: FIRE, width: 84, height: 44, x: 126, y: 126, on_press: fire}
+  - button: {name: bumpers, plaque: red, text: BUMPERS, width: 100, height: 44, x: 214, y: 126, on_press: bumpers}
   - button: {name: arm, plaque: red, text: ARM, width: 100, height: 44, x: 6, y: 176, on_press: arm}
   - button: {name: cycle, plaque: violet, text: CYCLE, width: 100, height: 44, x: 110, y: 176, on_press: cycle}
   - button: {name: save, plaque: gold, text: SAVE, width: 100, height: 44, x: 214, y: 176, on_press: save}
