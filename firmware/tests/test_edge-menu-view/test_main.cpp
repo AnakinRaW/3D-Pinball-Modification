@@ -18,6 +18,7 @@
 #include "components/controls.h"
 #include "host/views/in-game/edge-menu-view.h"
 #include "host/views/view-files.h"
+#include "tests/support/lvgl-screen.h"
 #include <Arduino.h>
 #include <unity.h>
 #include <string>
@@ -25,19 +26,9 @@
 
 constexpr int32_t W = controls::SCREEN_WIDTH_PX;
 constexpr int32_t H = controls::SCREEN_HEIGHT_PX;
-constexpr uint32_t STEP_MS = 5;   // one pass of LVGL's timers
 constexpr uint32_t REFRESH_MS =
     40;   // longer than LVGL's refresh period, which its animations step at
-constexpr uint32_t BUFFER_ROWS = 10;
 constexpr int32_t OVERLAY_PX = 44;   // an overlay's touch area in the screen's top right corner
-
-// The pointer LVGL reads.
-struct Pointer {
-    bool down = false;
-    int32_t x = 0;
-    int32_t y = 0;
-};
-static Pointer pointer;
 
 // Gets the drawer's width as edge-menu-view.yml gives it.
 static int32_t drawerWidth() {
@@ -59,43 +50,12 @@ static uint32_t snapMs() {
 static int32_t openX() {
     return W - drawerWidth();
 }
-static lv_indev_t* indev = nullptr;
-static uint8_t buffer[W * BUFFER_ROWS * 2];
+
 static std::vector<EdgeMenuView::Item> chosen;
-
-static uint32_t tick() {
-    return fakeMillis;
-}
-
-static void flush(lv_display_t* d, const lv_area_t*, uint8_t*) {
-    lv_display_flush_ready(d);
-}
-
-static void read(lv_indev_t*, lv_indev_data_t* data) {
-    data->point.x = pointer.x;
-    data->point.y = pointer.y;
-    data->state = pointer.down ? LV_INDEV_STATE_PRESSED : LV_INDEV_STATE_RELEASED;
-}
 
 static void note(EdgeMenuView::Item item, void* context) {
     TEST_ASSERT_EQUAL_PTR(&chosen, context);
     chosen.push_back(item);
-}
-
-// Runs LVGL's timers for ms.
-static void run(uint32_t ms) {
-    for (uint32_t t = 0; t < ms; t += STEP_MS) {
-        fakeMillis += STEP_MS;
-        lv_timer_handler();
-    }
-}
-
-// Presses the pointer at a point and lets it go.
-static void tap(int32_t x, int32_t y) {
-    pointer = {true, x, y};
-    lv_indev_read(indev);
-    pointer.down = false;
-    lv_indev_read(indev);
 }
 
 // A view built on a clean screen.
@@ -115,18 +75,8 @@ struct Rig {
 };
 
 void setUp() {
-    if (indev == nullptr) {
-        lv_init();
-        lv_tick_set_cb(tick);
-        lv_display_t* d = lv_display_create(W, H);
-        lv_display_set_buffers(d, buffer, nullptr, sizeof buffer, LV_DISPLAY_RENDER_MODE_PARTIAL);
-        lv_display_set_flush_cb(d, flush);
-        indev = lv_indev_create();
-        lv_indev_set_type(indev, LV_INDEV_TYPE_POINTER);
-        lv_indev_set_read_cb(indev, read);
-        lv_timer_set_period(lv_indev_get_read_timer(indev), UINT32_MAX);
-    }
-    pointer = {};
+    startDisplay();
+    startPointer();
 }
 
 void tearDown() {}

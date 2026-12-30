@@ -19,6 +19,13 @@ struct Finger {
     uint16_t y;
 };
 
+/// Gets the distance of two points along the axis on which they lie further apart.
+inline uint16_t distance(TouchPoint a, TouchPoint b) {
+    const uint16_t dx = a.x > b.x ? a.x - b.x : b.x - a.x;
+    const uint16_t dy = a.y > b.y ? a.y - b.y : b.y - a.y;
+    return dx > dy ? dx : dy;
+}
+
 class Touch : public Driver {
 public:
     static constexpr uint32_t TICK_US = 20000;    // design.md: the touch driver's tick

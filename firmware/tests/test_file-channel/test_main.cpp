@@ -16,64 +16,14 @@
 // Run: pio test -e computer, which runs in CI as well.
 
 #include "io/file-channel.h"
-#include <map>
+#include "tests/support/memory-card.h"
 #include <string>
 #include <unity.h>
 #include <vector>
 
-// A card in memory. Each file is a string, each slot names the file it holds.
-struct FakeCard : CardFiles {
-    std::map<std::string, std::string> files;
-    std::string slotPath[SLOTS];
-    uint32_t failNext = 0;   // reads that fail from now on
-
-    bool mount() override { return true; }
-    bool remount() override { return true; }
-    uint32_t failedTransfers() const override { return 0; }
-    uint32_t errorCode() const override { return 0; }
-    bool open(uint8_t slot, const char* path, bool) override {
-        if (files.count(path) == 0) {
-            return false;
-        }
-        slotPath[slot] = path;
-        return true;
-    }
-    void close(uint8_t) override {}
-    uint32_t size(uint8_t slot) override { return uint32_t(files[slotPath[slot]].size()); }
-    bool read(uint8_t slot, uint32_t at, uint8_t* to, size_t n, size_t& got) override {
-        if (failNext > 0) {
-            failNext = failNext - 1;
-            return false;
-        }
-        const std::string& f = files[slotPath[slot]];
-        got = at >= f.size() ? 0 : std::min(n, f.size() - at);
-        f.copy(reinterpret_cast<char*>(to), got, at);
-        return true;
-    }
-    bool write(uint8_t, uint32_t, const uint8_t*, size_t) override { return false; }
-    bool cut(uint8_t, uint32_t) override { return false; }
-    bool commit(uint8_t) override { return false; }
-};
-
-// The service with the storage task played by the test.
-struct TestService : StorageService {
-    explicit TestService(FakeCard& card) : StorageService(card) {}
-    ~TestService() = default;
-
-    // A request that waits, such as one whose channel goes out of scope while it reads, is served
-    // meanwhile, as the storage task would serve it.
-    void pause() override { serveNext(); }
-
-    // Serves every waiting request.
-    void serveAll() {
-        while (serveNext()) {
-        }
-    }
-};
-
 // A card with the service mounted on it.
 struct Rig {
-    FakeCard card;
+    FailingCard card;
     TestService service{card};
     Rig() { service.mount(); }
 };

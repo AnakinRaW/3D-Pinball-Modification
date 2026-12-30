@@ -1,6 +1,6 @@
 #include "record-sensor-view.h"
+#include "host/capitals.h"
 #include "host/views/view-files.h"
-#include <ctype.h>
 #include <stdio.h>
 #include <string.h>
 
@@ -17,11 +17,9 @@ void RecordSensorView::build(lv_obj_t* parent, const char* sensor, Pressed press
         return;
     }
     // The header names the sensor in capitals, as every title stands.
-    char capitals[sizeof(name)] = {};
-    for (size_t i = 0; i + 1 < sizeof(capitals) && name[i] != '\0'; ++i) {
-        capitals[i] = char(toupper(static_cast<unsigned char>(name[i])));
-    }
-    title = capitals;
+    char heading[sizeof(name)];
+    capitals(name, heading, sizeof heading);
+    title = heading;
     buildLayout(slide, root, *layout, ACTIONS);
     text = slide.object("text");
     note = slide.object("note");

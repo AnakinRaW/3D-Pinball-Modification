@@ -9,7 +9,8 @@
 //                              testing.md, then END. A * in a pattern stands for any text
 //   resume <test> [soak]       runs the second half of a test that restarted the Teensy, then END
 //   reset                      restarts the Teensy
-//   blank                      sets the display up, which leaves it black, then BLANK
+//   blank                      sets the display up, which leaves it black, then BLANK. It counts
+//                              as a test run
 //
 // The image keeps no state across a restart, except that a test may keep an expected crash report
 // for its resume half. Other crash reports are printed as CRASH lines once the host opens the port.
@@ -243,6 +244,20 @@ Answer ask(const char* question, uint32_t timeoutMs) {
     return Answer::NONE;
 }
 
+void askVerdict(const char* question, uint32_t timeoutMs, const char* wanted) {
+    switch (ask(question, timeoutMs)) {
+    case Answer::YES:
+        pass();
+        break;
+    case Answer::NO:
+        fail("answered no", wanted);
+        break;
+    case Answer::NONE:
+        skip("no answer");
+        break;
+    }
+}
+
 bool check(const char* tag, uint32_t count, uint32_t& good, uint32_t& total, uint32_t& lost,
            uint32_t timeoutMs) {
     drainDebugLog();
@@ -403,7 +418,10 @@ static void resume(const char* name) {
 
 // Sets the display up, which leaves it black. The panel stays awake through a restart of the
 // Teensy, and the bus lines float meanwhile, so a restart can leave a stripe of stray bytes on it.
+// The display's driver tick runs on afterwards. Counting as a test run makes the host restart the
+// Teensy before the next run's first program.
 static void blank() {
+    ++testsRun;
     if (test::display.begin()) {
         Serial.printf("BLANK\n");
     } else {

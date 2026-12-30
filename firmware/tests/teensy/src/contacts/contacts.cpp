@@ -20,6 +20,7 @@
 #include "drivers/contacts.h"
 #include "io/port-expander.h"
 #include "test-drivers.h"
+#include "test-events.h"
 #include "test-harness.h"
 
 constexpr uint32_t IDLE_QUICK_MS = 2000;
@@ -65,32 +66,6 @@ static bool nextClosed(DriverEvent& e, uint32_t ms) {
     return false;
 }
 
-// Gets whether an event is the device monitor's report about the contacts.
-static bool isContactsFault(const DriverEvent& e) {
-    return (e.type == DriverEventType::DEVICE_FAILED ||
-            e.type == DriverEventType::DEVICE_RECOVERED) &&
-           faultDevice(e.source) == Device::CONTACTS;
-}
-
-// Waits up to ms for the monitor's next event about the contacts, and gets whether it came.
-static bool nextFault(DriverEvent& e, uint32_t ms) {
-    const uint32_t t0 = millis();
-    while (millis() - t0 < ms) {
-        if (events.read(&e, 1) == 1 && isContactsFault(e)) {
-            return true;
-        }
-        delay(1);
-    }
-    return false;
-}
-
-// Empties the firmware's events.
-static void drain() {
-    DriverEvent e;
-    while (events.read(&e, 1) == 1) {
-    }
-}
-
 // Skips the test while a contact is closed.
 static bool allOpen() {
     if (contacts.closed() != 0) {
@@ -107,7 +82,7 @@ static void testIdle() {
     if (!ready() || !allOpen()) {
         return;
     }
-    drain();
+    test::dropEvents();
     DriverEvent e;
     if (nextClosed(e, test::durationMs(IDLE_QUICK_MS, IDLE_SOAK_MS))) {
         char text[TEXT];
@@ -136,7 +111,7 @@ static void testInputs() {
         if ((contacts.pins() & bit) == 0 || !expander.fittedFor(bit)) {
             continue;
         }
-        drain();
+        test::dropEvents();
         snprintf(text, sizeof text, "touch E-%u with the GND wire for a moment", i + 1);
         test::step(text);
         DriverEvent e;
@@ -172,7 +147,7 @@ static void testBounce() {
     if (!ready() || !allOpen()) {
         return;
     }
-    drain();
+    test::dropEvents();
     // The first contact a chip reads: E-1, or E-11 on the second board alone.
     uint8_t pin = 1;
     while ((contacts.fitted() & io::PortExpander::maskOf(pin)) == 0) {
@@ -217,7 +192,8 @@ static void testBusLost() {
     snprintf(text, sizeof text, "hold SDA at GND with a wire for 2 s, then let go");
     test::step(text);
     DriverEvent e;
-    if (!nextFault(e, STEP_TIMEOUT_MS) || e.type != DriverEventType::DEVICE_FAILED) {
+    if (!test::nextFault(e, Device::CONTACTS, STEP_TIMEOUT_MS) ||
+        e.type != DriverEventType::DEVICE_FAILED) {
         test::fail("no DEVICE_FAILED", "DEVICE_FAILED");
         return;
     }
@@ -231,7 +207,8 @@ static void testBusLost() {
         test::fail(text, "part 0 with error flags, 1000 to 1500 ms after the last read");
         return;
     }
-    if (!nextFault(e, STEP_TIMEOUT_MS) || e.type != DriverEventType::DEVICE_RECOVERED) {
+    if (!test::nextFault(e, Device::CONTACTS, STEP_TIMEOUT_MS) ||
+        e.type != DriverEventType::DEVICE_RECOVERED) {
         test::fail("no DEVICE_RECOVERED", "DEVICE_RECOVERED once SDA is free");
         return;
     }

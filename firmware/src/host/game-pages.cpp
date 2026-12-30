@@ -1,9 +1,9 @@
 #include "host/game-pages.h"
+#include "host/capitals.h"
 #include "game/rules/interpreter/game-definition.h"
 #include "host/settings-pages.h"
 #include "logging/debug-log.h"
 #include "logging/logger.h"
-#include <ctype.h>
 #include <stdio.h>
 #include <string.h>
 
@@ -23,15 +23,6 @@ constexpr char ONE_LIST_TIMES[] = "BEST TIMES";
 // The lists the page steps through and the list that shows. One page of lists shows at a time.
 GamePages::Listed listed[GamePages::LISTS];
 HighScoreList shown;
-
-/// Copies @p from into @p to in capitals, cut to fit.
-void capitals(const char* from, char* to, size_t room) {
-    size_t i = 0;
-    for (; from[i] != '\0' && i + 1 < room; ++i) {
-        to[i] = char(toupper(static_cast<unsigned char>(from[i])));
-    }
-    to[i] = '\0';
-}
 
 }   // namespace
 

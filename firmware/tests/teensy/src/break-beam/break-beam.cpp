@@ -26,6 +26,7 @@
 #include "drivers/ir-phases.h"
 #include "drivers/ir-sensing.h"
 #include "test-drivers.h"
+#include "test-events.h"
 #include "test-harness.h"
 
 constexpr uint8_t INPUTS = IrPhases::ADC_INPUTS;   // the small bench's two inputs
@@ -189,25 +190,6 @@ static bool nextBall(DriverEvent& e, uint32_t ms) {
     return false;
 }
 
-// Gets whether an event is the device monitor's report about the break beam.
-static bool isBeamFault(const DriverEvent& e) {
-    const bool fault =
-        e.type == DriverEventType::DEVICE_FAILED || e.type == DriverEventType::DEVICE_RECOVERED;
-    return fault && faultDevice(e.source) == Device::BREAK_BEAM;
-}
-
-// Waits up to ms for the monitor's next event about the break beam, and gets whether it came.
-static bool nextFault(DriverEvent& e, uint32_t ms) {
-    const uint32_t t0 = millis();
-    while (millis() - t0 < ms) {
-        if (events.read(&e, 1) == 1 && isBeamFault(e)) {
-            return true;
-        }
-        delay(1);
-    }
-    return false;
-}
-
 // Empties the event queue, and fails the test where the beam is not clear.
 static bool startClear() {
     DriverEvent e;
@@ -271,7 +253,7 @@ static void testFailed() {
         return;
     }
     const uint32_t brokeUs = e.time;
-    if (!nextFault(e, BreakBeamDriver::FAIL_MS + FAULT_SLACK_MS) ||
+    if (!test::nextFault(e, Device::BREAK_BEAM, BreakBeamDriver::FAIL_MS + FAULT_SLACK_MS) ||
         e.type != DriverEventType::DEVICE_FAILED) {
         test::fail("no DEVICE_FAILED", "DEVICE_FAILED");
         return;
@@ -284,7 +266,8 @@ static void testFailed() {
         test::fail(seen, wanted);
         return;
     }
-    if (!nextFault(e, STEP_TIMEOUT_MS) || e.type != DriverEventType::DEVICE_RECOVERED) {
+    if (!test::nextFault(e, Device::BREAK_BEAM, STEP_TIMEOUT_MS) ||
+        e.type != DriverEventType::DEVICE_RECOVERED) {
         test::fail("no DEVICE_RECOVERED", "DEVICE_RECOVERED once the ball is out");
         return;
     }

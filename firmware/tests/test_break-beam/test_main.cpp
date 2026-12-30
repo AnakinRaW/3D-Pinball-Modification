@@ -26,7 +26,7 @@
 #include "drivers/ir-phases.h"
 #include "drivers/ir-sensing.h"
 #include "logging/logger.h"
-#include <string>
+#include "tests/support/machine-log.h"
 #include <unity.h>
 
 constexpr uint32_t T0_US = 5000000;   // the IR driver's begin(), some time after the start
@@ -35,7 +35,6 @@ constexpr uint32_t FAIL_US = BreakBeamDriver::FAIL_MS * US_PER_MS;
 constexpr uint32_t DEAD_US = BreakBeamDriver::DEAD_US;
 constexpr uint32_t EVENTS = 8;
 constexpr uint32_t FILL_DEPTH = 2;   // no-queue: each queue that fills the event queue
-constexpr size_t LOG_BYTES = 1024;
 
 // The drain's beam on an IR channel, values in converter steps.
 constexpr uint8_t SENSOR = 0;      // a reflective sensor on the track
@@ -51,40 +50,6 @@ constexpr uint32_t IR_CYCLE_US = 1200;   // a lit and a dark phase of 600 us
 constexpr uint32_t SHORT_CLEAR = DEAD_US / IR_CYCLE_US - 2;
 constexpr uint32_t LONG_CLEAR = DEAD_US / IR_CYCLE_US + 2;
 constexpr uint32_t SETTLE = 1000;   // cycles of a clear beam that no flicker window reaches
-
-// A log file whose writes end at once.
-struct LogFile : AppendFile {
-    std::string content;
-    AppendStatus state = AppendStatus::IDLE;
-
-    void write(uint32_t at, const uint8_t* data, size_t n) override {
-        content.resize(at);
-        content.append(reinterpret_cast<const char*>(data), n);
-        state = AppendStatus::SUCCEEDED;
-    }
-
-    void rewrite(const uint8_t* data, size_t n) override {
-        content.clear();
-        write(0, data, n);
-    }
-
-    AppendStatus status() const override { return state; }
-};
-
-// The firmware's log, which no-drain begins. It lives as long as the program, since logWarning()
-// keeps writing to the logger that began last.
-static LogFile logA;
-static LogFile logB;
-static uint8_t logBuffer[LOG_BYTES];
-static Logger logger(logA, logB, logBuffer, sizeof(logBuffer));
-
-// Gets whether the log holds a line, once its waiting lines have reached the file.
-static bool logged(const char* line) {
-    logger.flush();
-    logger.update();
-    logger.update();
-    return logA.content.find(line) != std::string::npos;
-}
 
 // An IR driver on a fake IrPhases: a reflective sensor on SENSOR and the beam on IR_BEAM, which
 // serves the drain where drain is set.

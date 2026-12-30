@@ -13,27 +13,13 @@
 
 #include "components/file-system.h"
 #include "host/file-system-access.h"
+#include "tests/support/memory-card.h"
 #include <string>
 #include <unity.h>
 
-// A card that is never mounted. Every member answers that nothing works.
-struct NoCard : CardFiles {
-    bool mount() override { return false; }
-    bool remount() override { return false; }
-    uint32_t failedTransfers() const override { return 0; }
-    uint32_t errorCode() const override { return 0; }
-    bool open(uint8_t, const char*, bool) override { return false; }
-    void close(uint8_t) override {}
-    uint32_t size(uint8_t) override { return 0; }
-    bool read(uint8_t, uint32_t, uint8_t*, size_t, size_t&) override { return false; }
-    bool write(uint8_t, uint32_t, const uint8_t*, size_t) override { return false; }
-    bool cut(uint8_t, uint32_t) override { return false; }
-    bool commit(uint8_t) override { return false; }
-};
-
-struct Service : StorageService {
-    explicit Service(CardFiles& card) : StorageService(card) {}
-    ~Service() = default;
+// A socket without a card.
+struct NoCard : ReadOnlyCard {
+    NoCard() { present = false; }
 };
 
 void setUp() {}
@@ -41,7 +27,7 @@ void tearDown() {}
 
 static void testPaths() {
     NoCard card;
-    Service storage(card);
+    NoWaitService storage(card);
     FileSystem files(storage);
     TEST_ASSERT_EQUAL_STRING("", files.open("best").name());
     FileSystemAccess::use(files, "a");
@@ -67,7 +53,7 @@ static void testPaths() {
 
 static void testSwitch() {
     NoCard card;
-    Service storage(card);
+    NoWaitService storage(card);
     FileSystem files(storage);
     FileSystemAccess::use(files, "a");
     const FileWriter first = files.open("best");
@@ -79,7 +65,7 @@ static void testSwitch() {
 
 static void testRoot() {
     NoCard card;
-    Service storage(card);
+    NoWaitService storage(card);
     FileSystem files(storage);
     FileSystemAccess::useRoot(files);
     const FileWriter film = files.open("video/intro.rgb");

@@ -39,13 +39,6 @@ static uint16_t scaled(int32_t first, int32_t last, uint16_t raw, int32_t pixels
     return uint16_t(at < pixels ? at : pixels - 1);
 }
 
-/// Gets the larger of the two distances along the axes.
-static uint16_t distance(TouchPoint a, TouchPoint b) {
-    const uint16_t dx = a.x > b.x ? a.x - b.x : b.x - a.x;
-    const uint16_t dy = a.y > b.y ? a.y - b.y : b.y - a.y;
-    return dx > dy ? dx : dy;
-}
-
 /// Holds a reading inside 0 to RAW_MAX.
 ///
 /// A value it moves is named in the log.

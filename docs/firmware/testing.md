@@ -40,7 +40,7 @@ The test image prints its run to the serial port in these lines:
 | `FRAMES <test> <count>` | The runner plays a computer with the live lights: it sends `LIGHTS LIVE`, then the count of numbered frames as fast as it can, then nothing more |
 | `PASS <test>` | The test has passed |
 | `FAIL <test> <seen> expected <wanted>` | The test has failed, with what it saw and what it expected |
-| `SKIP <test> <reason>` | The test could not run, such as for a part that is not connected |
+| `SKIP <test> <reason>` | The test could not run, such as for a part that is not connected or a question nobody answered |
 | `END <passed> <failed> <skipped>` | The image has run every test the command named |
 | `RESTART <test>` | The test restarts the Teensy and goes on after `resume` |
 | `TEST <test> <runs on> <quick s> <soak s>` | The image holds the test. It ends within the seconds given for a quick and for a soak run |
@@ -57,7 +57,7 @@ The image takes these commands, one to a line:
 | `run <pattern> [soak]` | Runs every test whose name matches the pattern, in the order of this document, then prints `END`. A `*` stands for any text. Several patterns may follow `run` |
 | `resume <test> [soak]` | Runs the part of the test that follows its restart, then prints `END` |
 | `reset` | Restarts the Teensy |
-| `blank` | Sets the display up, which leaves it black, then prints `BLANK` |
+| `blank` | Sets the display up, which leaves it black, then prints `BLANK`. It counts as a test run, so the runner restarts the Teensy before the next run |
 
 The image keeps no state across a restart, except that a test may keep an expected crash report for its resume half. Other crash reports are printed as `CRASH` lines when the host opens the port. The runner sends `resume` after a `RESTART` line. A restart can leave a stripe of stray bytes on the display, which stays awake through it. The runner therefore restarts the image after its last test and sends `blank`.
 

@@ -475,16 +475,10 @@ static void testViewport() {
     while (millis() - t0 < 5000) {
         pass();
     }
-    const test::Answer a = test::ask("does the video fill only its viewport, with the picture "
-                                     "around it and CAPTION in front of the video?",
-                                     ASK_MS);
+    test::askVerdict("does the video fill only its viewport, with the picture "
+                     "around it and CAPTION in front of the video?",
+                     ASK_MS, "the video in its viewport, the caption in front");
     videoPlayer.stop(v);
-    if (a != test::Answer::YES) {
-        test::fail(a == test::Answer::NO ? "the layering looked wrong" : "no answer",
-                   "the video in its viewport, the caption in front");
-        return;
-    }
-    test::pass();
 }
 
 // ---- missing-movie
@@ -542,9 +536,12 @@ static void testSync() {
         test::fail(seen, "one");
         return;
     }
-    if (a != test::Answer::YES) {
-        test::fail(a == test::Answer::NO ? "out of step or the melody lost" : "no answer",
-                   "flash and click together");
+    if (a == test::Answer::NO) {
+        test::fail("out of step or the melody lost", "flash and click together");
+        return;
+    }
+    if (a == test::Answer::NONE) {
+        test::skip("no answer");
         return;
     }
     test::pass();

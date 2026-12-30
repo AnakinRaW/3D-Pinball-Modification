@@ -107,8 +107,9 @@
 #include "host/video-player-access.h"
 #include "host/views/view-files.h"
 #include "logging/logger.h"
+#include "tests/support/machine-log.h"
+#include "tests/support/memory-card.h"
 #include <algorithm>
-#include <map>
 #include <stdio.h>
 #include <string>
 #include <unity.h>
@@ -121,84 +122,7 @@ constexpr uint16_t RIGHT = 1;
 constexpr uint16_t JACKPOT = 2;
 constexpr uint16_t STRIP_LEDS = 10;   // the left perimeter on chain B
 
-// A card in memory. Each file is a string, each slot names its file.
-struct FakeCard : CardFiles {
-    std::map<std::string, std::string> files;
-    std::string slotPath[SLOTS];
-
-    bool mount() override { return true; }
-    bool remount() override { return true; }
-    uint32_t failedTransfers() const override { return 0; }
-    uint32_t errorCode() const override { return 0; }
-    bool open(uint8_t slot, const char* path, bool writes) override {
-        if (files.count(path) == 0 && !writes) {
-            return false;
-        }
-        slotPath[slot] = path;
-        files[path];
-        return true;
-    }
-    void close(uint8_t) override {}
-    uint32_t size(uint8_t slot) override { return uint32_t(files[slotPath[slot]].size()); }
-    bool read(uint8_t slot, uint32_t at, uint8_t* to, size_t n, size_t& got) override {
-        const std::string& f = files[slotPath[slot]];
-        got = at >= f.size() ? 0 : std::min(n, f.size() - at);
-        f.copy(reinterpret_cast<char*>(to), got, at);
-        return true;
-    }
-    bool write(uint8_t slot, uint32_t at, const uint8_t* data, size_t n) override {
-        std::string& f = files[slotPath[slot]];
-        if (f.size() < at + n) {
-            f.resize(at + n);
-        }
-        f.replace(at, n, reinterpret_cast<const char*>(data), n);
-        return true;
-    }
-    bool cut(uint8_t slot, uint32_t size) override {
-        files[slotPath[slot]].resize(size);
-        return true;
-    }
-    bool commit(uint8_t) override { return true; }
-    bool list(const char*, uint32_t, uint8_t*, size_t, size_t& got) override {
-        got = 0;
-        return false;
-    }
-};
-
-// The service with the storage task played by the test.
-struct TestService : StorageService {
-    explicit TestService(FakeCard& card) : StorageService(card) {}
-    ~TestService() = default;
-
-    // A request that waits is served at once.
-    void pause() override { serveNext(); }
-
-    void serveAll() {
-        while (serveNext()) {
-        }
-    }
-};
-
-// A log file whose writes end at once.
-struct LogFile : AppendFile {
-    std::string content;
-    AppendStatus state = AppendStatus::IDLE;
-
-    void write(uint32_t at, const uint8_t* data, size_t n) override {
-        content.resize(at);
-        content.append(reinterpret_cast<const char*>(data), n);
-        state = AppendStatus::SUCCEEDED;
-    }
-
-    void rewrite(const uint8_t* data, size_t n) override {
-        content.clear();
-        write(0, data, n);
-    }
-
-    AppendStatus status() const override { return state; }
-};
-
-static FakeCard card;
+static MemoryCard card;
 static TestService service(card);
 static FileSystem files(service);
 static Display display;
@@ -210,10 +134,6 @@ static Lighting lighting;
 static Lamps lamps(lighting);
 static RotatingSeaLion seaLion;
 static Machine machine{screen, sounds, lamps, player, files, seaLion, viewFiles()};
-static LogFile logA;
-static LogFile logB;
-static uint8_t logBuffer[16384];
-static Logger logger(logA, logB, logBuffer, sizeof(logBuffer));
 
 const uint16_t LED_LEFT[] = {LEFT};
 const uint16_t LED_RIGHT[] = {RIGHT};

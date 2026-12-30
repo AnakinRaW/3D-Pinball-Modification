@@ -91,21 +91,6 @@ static Lighting fresh;   // begin: never configured
 static Lighting longChain;
 static CRGB layout[Lighting::CHAINS][LAYOUT_ROOM];
 
-// Asks a person and waits for y or n. The LEDs keep what they show meanwhile.
-static void ask(const char* question) {
-    switch (test::ask(question, ASK_TIMEOUT_MS)) {
-    case test::Answer::YES:
-        test::pass();
-        break;
-    case test::Answer::NO:
-        test::fail("n", "y");
-        break;
-    case test::Answer::NONE:
-        test::skip("no answer");
-        break;
-    }
-}
-
 // Starts the bench driver with the bench's LEDs on chain A. Every call adds chain A to FastLED
 // again, since another program's driver may have taken its pin since. Reports a failure and
 // returns false where begin() fails.
@@ -328,8 +313,9 @@ static void testColors() {
     }
     fill_rainbow(lighting.chain(0), BENCH_LEDS, 0, HUE_STEP);
     lighting.show();
-    ask("Did all LEDs show red, green, blue and white in turn, and do they now show "
-        "different colors of the rainbow?");
+    test::askVerdict("Did all LEDs show red, green, blue and white in turn, and do they now show "
+                     "different colors of the rainbow?",
+                     ASK_TIMEOUT_MS);
 }
 
 // limits: white at the profile's playfield brightness, then at the brightness the 6 A profile
@@ -355,8 +341,9 @@ static void testLimits() {
     lighting.show();
     Serial.printf("the profile: playfield %u, ambient %u of 255, perimeter step %u\n",
                   p.playfieldMax, ambientWhite, p.perimeterStep);
-    ask("Did the white LEDs step down to under half their brightness, and do now only "
-        "the first and the third light?");
+    test::askVerdict("Did the white LEDs step down to under half their brightness, and do now only "
+                     "the first and the third light?",
+                     ASK_TIMEOUT_MS);
 }
 
 // cap: under the profile's cap the bench LEDs at full white keep their brightness. Under a cap

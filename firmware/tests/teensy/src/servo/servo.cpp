@@ -25,21 +25,6 @@ static void moveAndSettle(ServoDriver& servo, ServoDriver::Position target) {
     delay(servo.travelMs() + SETTLE_MS);
 }
 
-// Gets the verdict from a person's answer.
-static void judge(test::Answer answer) {
-    switch (answer) {
-    case test::Answer::YES:
-        test::pass();
-        break;
-    case test::Answer::NO:
-        test::fail("n", "y");
-        break;
-    case test::Answer::NONE:
-        test::skip("no answer");
-        break;
-    }
-}
-
 // ends: a person watches the seesaw over several moves between the two default end positions,
 // the ones the machine uses.
 static void testEnds() {
@@ -52,9 +37,9 @@ static void testEnds() {
         moveAndSettle(endsServo, ServoDriver::Position::END);
         moveAndSettle(endsServo, ServoDriver::Position::START);
     }
-    judge(test::ask("Did the seesaw reach each extreme without the servo straining or humming "
-                    "against it?",
-                    ASK_TIMEOUT_MS));
+    test::askVerdict("Did the seesaw reach each extreme without the servo straining or humming "
+                     "against it?",
+                     ASK_TIMEOUT_MS);
 }
 
 // quick: a person watches the seesaw turn between the default end positions at the fastest speed,
@@ -75,9 +60,9 @@ static void testQuick() {
     delay(SETTLE_MS);
     moveAndSettle(quickServo, ServoDriver::Position::END);
     moveAndSettle(quickServo, ServoDriver::Position::START);
-    judge(test::ask("Did the seesaw first turn quickly between both extremes three times, then "
-                    "once out and back slowly?",
-                    ASK_TIMEOUT_MS));
+    test::askVerdict("Did the seesaw first turn quickly between both extremes three times, then "
+                     "once out and back slowly?",
+                     ASK_TIMEOUT_MS);
 }
 
 static const Test TESTS[] = {

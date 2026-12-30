@@ -32,13 +32,6 @@ static uint16_t get16(const uint8_t* at) {
     return uint16_t(at[0] | uint32_t(at[1]) << BITS_PER_BYTE);
 }
 
-/// Gets the distance of two points along the axis on which they lie further apart.
-static uint16_t distance(TouchPoint a, TouchPoint b) {
-    const uint16_t dx = a.x > b.x ? a.x - b.x : b.x - a.x;
-    const uint16_t dy = a.y > b.y ? a.y - b.y : b.y - a.y;
-    return dx > dy ? dx : dy;
-}
-
 FLASHMEM void Screen::begin() {
     if (begun) {
         return;

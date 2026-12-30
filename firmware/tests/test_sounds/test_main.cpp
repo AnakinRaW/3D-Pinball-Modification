@@ -30,14 +30,14 @@
 #include "components/sounds.h"
 #include "host/file-system-access.h"
 #include "host/sounds-access.h"
-#include "logging/logger.h"
-#include <map>
+#include "tests/support/machine-log.h"
+#include "tests/support/memory-card.h"
+#include "tests/support/wav-file.h"
 #include <string>
 #include <unity.h>
 #include <vector>
 
 constexpr uint32_t N = SOUND_BLOCK_SAMPLES;
-constexpr uint32_t RATE_HZ = 44100;
 constexpr uint32_t TRACK_BLOCKS = 40;   // a track's length, short enough to play out in a test
 constexpr uint32_t TRACK = TRACK_BLOCKS * N;
 constexpr uint32_t SETTLE = 4;   // glide out, start the card's read, glide in, one block at full
@@ -59,74 +59,6 @@ constexpr Layer HIGH_LAYER = {4, 255};
 
 constexpr char GAME[] = "a";
 
-// A card in memory. Each file is a string, each slot names the file it holds.
-struct FakeCard : CardFiles {
-    std::map<std::string, std::string> files;
-    std::string slotPath[SLOTS];
-
-    bool mount() override { return true; }
-    bool remount() override { return true; }
-    uint32_t failedTransfers() const override { return 0; }
-    uint32_t errorCode() const override { return 0; }
-    bool open(uint8_t slot, const char* path, bool) override {
-        if (files.count(path) == 0) {
-            return false;
-        }
-        slotPath[slot] = path;
-        return true;
-    }
-    void close(uint8_t) override {}
-    uint32_t size(uint8_t slot) override { return uint32_t(files[slotPath[slot]].size()); }
-    bool read(uint8_t slot, uint32_t at, uint8_t* to, size_t n, size_t& got) override {
-        const std::string& f = files[slotPath[slot]];
-        got = at >= f.size() ? 0 : std::min(n, f.size() - at);
-        f.copy(reinterpret_cast<char*>(to), got, at);
-        return true;
-    }
-    bool write(uint8_t, uint32_t, const uint8_t*, size_t) override { return false; }
-    bool cut(uint8_t, uint32_t) override { return false; }
-    bool commit(uint8_t) override { return false; }
-};
-
-// The service with the storage task played by the test.
-struct TestService : StorageService {
-    explicit TestService(FakeCard& card) : StorageService(card) {}
-    ~TestService() = default;
-
-    void pause() override { serveNext(); }
-
-    void serveAll() {
-        while (serveNext()) {
-        }
-    }
-};
-
-// A log file whose writes end at once.
-struct LogFile : AppendFile {
-    std::string content;
-    AppendStatus state = AppendStatus::IDLE;
-
-    void write(uint32_t at, const uint8_t* data, size_t n) override {
-        content.resize(at);
-        content.append(reinterpret_cast<const char*>(data), n);
-        state = AppendStatus::SUCCEEDED;
-    }
-
-    void rewrite(const uint8_t* data, size_t n) override {
-        content.clear();
-        write(0, data, n);
-    }
-
-    AppendStatus status() const override { return state; }
-};
-
-// The firmware's log for the test that reads it. It lives as long as the program, since
-// logWarning() keeps writing to the logger that began last.
-static LogFile logA;
-static LogFile logB;
-static uint8_t logBuffer[1024];
-static Logger logger(logA, logB, logBuffer, sizeof(logBuffer));
-
 // Plays a video's sound once, as the video player starts it.
 static void videoSound(Sounds& sounds, const char* name) {
     SoundsAccess::videoSound(sounds, name, false);
@@ -145,41 +77,16 @@ static bool videoPlaying(const Sounds& sounds) {
     return SoundsAccess::videoPlayed(sounds, samples);
 }
 
-static void put16(std::string& s, uint16_t v) {
-    s.push_back(char(v & 0xFF));
-    s.push_back(char(v >> 8));
-}
-
-static void put32(std::string& s, uint32_t v) {
-    put16(s, uint16_t(v & 0xFFFF));
-    put16(s, uint16_t(v >> 16));
-}
-
 // Gets a WAV file whose samples count up by one from a first sample.
-static std::string ramp(int16_t first, uint32_t samples = TRACK) {
-    std::string body = "WAVEfmt ";
-    put32(body, 16);
-    put16(body, 1);
-    put16(body, 1);
-    put32(body, RATE_HZ);
-    put32(body, RATE_HZ * 2);
-    put16(body, 2);
-    put16(body, 16);
-    body += "data";
-    put32(body, samples * 2);
-    for (uint32_t i = 0; i < samples; ++i) {
-        put16(body, uint16_t(int16_t(first + int(i))));
-    }
-    std::string file = "RIFF";
-    put32(file, uint32_t(body.size()));
-    return file + body;
+static std::string rampFile(int16_t first, uint32_t samples = TRACK) {
+    return wav(ramp(samples, first));
 }
 
 // A card, the storage service on it, the game's files, the fake driver and the sounds, with the
 // tracks and the effects on the card, the music at 1 and the effects at 0, so the music's samples
 // come out unchanged.
 struct Rig {
-    FakeCard card;
+    ReadOnlyCard card;
     TestService service{card};
     FileSystem files{service};
     AudioDriver audio;
@@ -197,10 +104,10 @@ struct Rig {
         const std::pair<const char*, int16_t> tracks[] = {{"a.wav", A}, {"b.wav", B}, {"c.wav", C},
                                                           {"d.wav", D}, {"v.wav", V}, {"t.wav", T}};
         for (const auto& t : tracks) {
-            card.files[std::string("/games/a/audio/") + t.first] = ramp(t.second);
+            card.files[std::string("/games/a/audio/") + t.first] = rampFile(t.second);
         }
         for (const char* e : {"e1.wav", "e2.wav", "e3.wav", "e4.wav", "e5.wav"}) {
-            card.files[std::string("/games/a/audio/") + e] = ramp(EFFECT, 4 * TRACK);
+            card.files[std::string("/games/a/audio/") + e] = rampFile(EFFECT, 4 * TRACK);
         }
     }
 
@@ -438,7 +345,7 @@ static void testMusicEnded() {
     expectTrack(rig, C);
 
     // The end of an effect makes no event.
-    rig.card.files["/games/a/audio/short.wav"] = ramp(EFFECT, N);
+    rig.card.files["/games/a/audio/short.wav"] = rampFile(EFFECT, N);
     rig.sounds.play("short.wav");
     rig.blocks(SETTLE);
     TEST_ASSERT_TRUE(rig.events.empty());
@@ -544,15 +451,7 @@ static void testMachineNames() {
 
 // Gets how many warnings of the sounds the log holds.
 static size_t soundsWarnings() {
-    logger.flush();
-    logger.update();
-    logger.update();
-    size_t count = 0;
-    for (size_t at = logA.content.find(" W sounds "); at != std::string::npos;
-         at = logA.content.find(" W sounds ", at + 1)) {
-        ++count;
-    }
-    return count;
+    return logCount(" W sounds ");
 }
 
 static void testFailedFiles() {

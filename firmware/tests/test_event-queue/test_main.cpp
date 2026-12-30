@@ -12,7 +12,7 @@
 // Run: pio test -e computer, which runs in CI as well.
 
 #include "core/event-queue.h"
-#include "logging/logger.h"
+#include "tests/support/machine-log.h"
 #include <string>
 #include <unity.h>
 
@@ -34,32 +34,6 @@ constexpr uint16_t TOUCH_Y = 0x00EF;    // y 239
 constexpr uint8_t SOURCE = 0xA5;
 constexpr uint32_t REFUSED_DEPTH = 2;
 constexpr uint32_t ODD_DEPTH = 3;   // a depth that is no power of two
-
-// A log file whose writes end at once.
-struct LogFile : AppendFile {
-    std::string content;
-    AppendStatus state = AppendStatus::IDLE;
-
-    void write(uint32_t at, const uint8_t* data, size_t n) override {
-        content.resize(at);
-        content.append(reinterpret_cast<const char*>(data), n);
-        state = AppendStatus::SUCCEEDED;
-    }
-
-    void rewrite(const uint8_t* data, size_t n) override {
-        content.clear();
-        write(0, data, n);
-    }
-
-    AppendStatus status() const override { return state; }
-};
-
-// The firmware's log for the test that reads it. It lives as long as the program, since
-// logWarning() keeps writing to the logger that began last.
-static LogFile logA;
-static LogFile logB;
-static uint8_t logBuffer[1024];
-static Logger logger(logA, logB, logBuffer, sizeof(logBuffer));
 
 void setUp() {}
 
@@ -155,12 +129,9 @@ static void testDropWarning() {
     DriverEvent out[FULL_DEPTH];
     queue.read(out, FULL_DEPTH);
     queue.read(out, FULL_DEPTH);
-    logger.flush();
-    logger.update();
-    logger.update();
-    TEST_ASSERT_NOT_EQUAL(std::string::npos,
-                          logA.content.find(" W events queue 0 dropped 2 events\n"));
-    TEST_ASSERT_EQUAL(logA.content.find("dropped"), logA.content.rfind("dropped"));
+    const std::string& log = logText();
+    TEST_ASSERT_NOT_EQUAL(std::string::npos, log.find(" W events queue 0 dropped 2 events\n"));
+    TEST_ASSERT_EQUAL(log.find("dropped"), log.rfind("dropped"));
 }
 
 static void testPayload() {

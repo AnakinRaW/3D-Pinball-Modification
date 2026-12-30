@@ -20,10 +20,10 @@
 #include "components/file-system.h"
 #include "drivers/ir-sensing.h"
 #include "host/ir-recorder.h"
-#include "logging/logger.h"
+#include "tests/support/machine-log.h"
+#include "tests/support/memory-card.h"
 #include <algorithm>
 #include <cmath>
-#include <map>
 #include <string>
 #include <unity.h>
 
@@ -43,84 +43,10 @@ constexpr char CONFIG[] = R"(ir:
     - {channel: 7, order: 2, sensor: scoop}
 )";
 
-// A card in memory that holds each file as a string.
-struct FakeCard : CardFiles {
-    std::map<std::string, std::string> files;
-    std::string slotPath[SLOTS];
-
-    bool mount() override { return true; }
-    bool remount() override { return true; }
-    uint32_t failedTransfers() const override { return 0; }
-    uint32_t errorCode() const override { return 0; }
-    bool open(uint8_t slot, const char* path, bool writes) override {
-        if (files.count(path) == 0) {
-            if (!writes) {
-                return false;
-            }
-            files[path] = "";
-        }
-        slotPath[slot] = path;
-        return true;
-    }
-    void close(uint8_t) override {}
-    uint32_t size(uint8_t slot) override { return uint32_t(files[slotPath[slot]].size()); }
-    bool read(uint8_t slot, uint32_t at, uint8_t* to, size_t n, size_t& got) override {
-        const std::string& f = files[slotPath[slot]];
-        got = at >= f.size() ? 0 : std::min(n, f.size() - at);
-        f.copy(reinterpret_cast<char*>(to), got, at);
-        return true;
-    }
-    bool write(uint8_t slot, uint32_t at, const uint8_t* data, size_t n) override {
-        std::string& f = files[slotPath[slot]];
-        if (f.size() < at + n) {
-            f.resize(at + n);
-        }
-        f.replace(at, n, reinterpret_cast<const char*>(data), n);
-        return true;
-    }
-    bool cut(uint8_t slot, uint32_t bytes) override {
-        files[slotPath[slot]].resize(bytes);
-        return true;
-    }
-    bool commit(uint8_t) override { return true; }
-};
-
-// The service with the storage task played by the test.
-struct TestService : StorageService {
-    explicit TestService(FakeCard& card) : StorageService(card) {}
-    ~TestService() = default;
-    void pause() override { serveNext(); }
-    void serveAll() {
-        while (serveNext()) {
-        }
-    }
-};
-
-// A log file whose writes end at once.
-struct LogFile : AppendFile {
-    std::string content;
-    AppendStatus state = AppendStatus::IDLE;
-    void write(uint32_t at, const uint8_t* data, size_t n) override {
-        content.resize(at);
-        content.append(reinterpret_cast<const char*>(data), n);
-        state = AppendStatus::SUCCEEDED;
-    }
-    void rewrite(const uint8_t* data, size_t n) override {
-        content.clear();
-        write(0, data, n);
-    }
-    AppendStatus status() const override { return state; }
-};
-
-static LogFile logA;
-static LogFile logB;
-static uint8_t logBuffer[16384];
-static Logger logger(logA, logB, logBuffer, sizeof(logBuffer));
-
 // The recorder over a driver on fake phases and a config on a card in memory. Each sensor reads
 // the value a test sets, lit over the room's light.
 struct Rig {
-    FakeCard card;
+    MemoryCard card;
     TestService storage{card};
     FileSystem files{storage};
     Config config{files, PATH};

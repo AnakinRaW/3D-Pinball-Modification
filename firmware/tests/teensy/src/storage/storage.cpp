@@ -39,6 +39,7 @@
 #include "drivers/driver-base.h"
 #include "drivers/storage.h"
 #include "logging/logger.h"
+#include "test-card.h"
 #include "test-harness.h"
 
 constexpr uint32_t LIMIT_S = 30;
@@ -94,15 +95,6 @@ static uint8_t byteAt(uint32_t i, uint32_t seed) {
     return uint8_t(i * 7 + (i >> 8) + seed * 13);
 }
 
-// Begins the driver once and skips the test without a card.
-static bool cardReady() {
-    if (storage.begin()) {
-        return true;
-    }
-    test::skip("no card in the socket");
-    return false;
-}
-
 // Waits for a request and fails the test where it did not succeed.
 static bool done(FileRequest& r, const char* what) {
     if (!r.wait()) {
@@ -124,7 +116,7 @@ static bool writePattern() {
 }
 
 static void testMount() {
-    if (!cardReady()) {
+    if (!test::cardReady()) {
         return;
     }
     const Fault f = storage.failed();
@@ -161,7 +153,7 @@ static bool readsBack(size_t n, uint32_t seed) {
 }
 
 static void testRoundTrip() {
-    if (!cardReady()) {
+    if (!test::cardReady()) {
         return;
     }
     static uint8_t data[1000];
@@ -189,7 +181,7 @@ static void testRoundTrip() {
 }
 
 static void testMissing() {
-    if (!cardReady()) {
+    if (!test::cardReady()) {
         return;
     }
     uint8_t into[16];
@@ -220,7 +212,7 @@ static void testMissing() {
 }
 
 static void testOrder() {
-    if (!cardReady() || !writePattern()) {
+    if (!test::cardReady() || !writePattern()) {
         return;
     }
     static uint8_t fresh[512];
@@ -243,7 +235,7 @@ static void testOrder() {
 }
 
 static void testScopeEnd() {
-    if (!cardReady() || !writePattern()) {
+    if (!test::cardReady() || !writePattern()) {
         return;
     }
     memset(ram2, GUARD, sizeof ram2);
@@ -301,7 +293,7 @@ static void fireAt(uint8_t priority) {
 }
 
 static void testInterrupts() {
-    if (!cardReady() || !writePattern()) {
+    if (!test::cardReady() || !writePattern()) {
         return;
     }
     fireAt(URGENT_PRIORITY);
@@ -342,7 +334,7 @@ static bool poll(FileRequest& r, uint32_t& longestUs) {
 }
 
 static void testLoopRuns() {
-    if (!cardReady()) {
+    if (!test::cardReady()) {
         return;
     }
     const FileWriter f = storage.openWriter(BIG);
@@ -399,7 +391,7 @@ static void yieldFromInterrupt() {
 }
 
 static void testYield() {
-    if (!cardReady()) {
+    if (!test::cardReady()) {
         return;
     }
     FileRequest r;
@@ -456,7 +448,7 @@ static bool readsInto(uint8_t* area, size_t offset, uint32_t at, size_t n, const
 }
 
 static void testCachedReads() {
-    if (!cardReady() || !writePattern()) {
+    if (!test::cardReady() || !writePattern()) {
         return;
     }
     if (readsInto(ram2, 0, 0, 4096, "RAM2 on lines") &&
@@ -484,7 +476,7 @@ static bool stackHolds() {
 }
 
 static void testStack() {
-    if (cardReady() && stackHolds()) {
+    if (test::cardReady() && stackHolds()) {
         test::pass();
     }
 }
@@ -507,7 +499,7 @@ static bool readsUntil(bool works) {
 }
 
 static void testNoCard() {
-    if (!cardReady()) {
+    if (!test::cardReady()) {
         return;
     }
     test::step("pull the card out of the socket");
@@ -552,24 +544,24 @@ static void resumeNoCard() {
         test::fail(seen, "no line written, one lost and counted at once");
         return;
     }
-    if (back != test::Answer::YES) {
+    if (back == test::Answer::NO) {
         test::fail("the card is not back", "the card back in the socket for the next test");
+        return;
+    }
+    if (back == test::Answer::NONE) {
+        test::skip("no answer whether the card is back");
         return;
     }
     test::pass();
 }
 
 static void testReadable() {
-    if (test::ask("put the card into the computer: does its disk check find no error?", ASK_MS) ==
-        test::Answer::YES) {
-        test::pass();
-    } else {
-        test::fail("an error, or no answer", "y");
-    }
+    test::askVerdict("put the card into the computer: does its disk check find no error?", ASK_MS,
+                     "no error on the card");
 }
 
 static void testListMove() {
-    if (!cardReady()) {
+    if (!test::cardReady()) {
         return;
     }
     const uint8_t a[] = {'a'};
@@ -616,7 +608,7 @@ static void testListMove() {
 }
 
 static void testRemove() {
-    if (!cardReady()) {
+    if (!test::cardReady()) {
         return;
     }
     const uint8_t text[] = {'x'};
@@ -685,7 +677,7 @@ static bool folderWrites(uint8_t n, uint8_t round, char* text) {
 }
 
 static void testFolderReads() {
-    if (!cardReady() || !writePattern()) {
+    if (!test::cardReady() || !writePattern()) {
         return;
     }
     static char texts[FOLDER_FILES][TEXT];

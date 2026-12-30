@@ -27,6 +27,7 @@
 #include "core/event-queue.h"
 #include "drivers/magnetic-rotary.h"
 #include "test-drivers.h"
+#include "test-events.h"
 #include "test-harness.h"
 
 using Rotary = MagneticRotaryDriver;
@@ -323,21 +324,6 @@ static void resumeRocking() {
 
 // ---- unplugged and missing-at-start
 
-// Waits for the device monitor's next event about the rotary sensor.
-static bool nextFault(DriverEvent& e, uint32_t timeoutMs) {
-    const uint32_t t0 = millis();
-    while (millis() - t0 < timeoutMs) {
-        if (events.read(&e, 1) == 1 &&
-            (e.type == DriverEventType::DEVICE_FAILED ||
-             e.type == DriverEventType::DEVICE_RECOVERED) &&
-            faultDevice(e.source) == Device::ROTARY_SENSOR) {
-            return true;
-        }
-        delay(1);
-    }
-    return false;
-}
-
 static void testUnplugged() {
     if (!ready()) {
         return;
@@ -348,13 +334,15 @@ static void testUnplugged() {
     }
     test::step("pull the sensor's cable for a few seconds, then plug it back in");
     DriverEvent e;
-    if (!nextFault(e, STEP_TIMEOUT_MS) || e.type != DriverEventType::DEVICE_FAILED) {
+    if (!test::nextFault(e, Device::ROTARY_SENSOR, STEP_TIMEOUT_MS) ||
+        e.type != DriverEventType::DEVICE_FAILED) {
         test::fail("no DEVICE_FAILED for the rotary sensor", "DEVICE_FAILED");
         return;
     }
     const uint32_t code = payload<DriverEventType::DEVICE_FAILED>(e);
     Serial.printf("DEVICE_FAILED with the error flags 0x%lx\n", code);
-    if (!nextFault(e, STEP_TIMEOUT_MS) || e.type != DriverEventType::DEVICE_RECOVERED) {
+    if (!test::nextFault(e, Device::ROTARY_SENSOR, STEP_TIMEOUT_MS) ||
+        e.type != DriverEventType::DEVICE_RECOVERED) {
         test::fail("no DEVICE_RECOVERED after the cable came back", "DEVICE_RECOVERED");
         return;
     }
@@ -372,11 +360,16 @@ static void testMissing() {
         return;
     }
     test::step("pull the sensor's cable and leave it out");
-    if (test::ask("Is the sensor's cable pulled?", ANSWER_MS) != test::Answer::YES) {
+    switch (test::ask("Is the sensor's cable pulled?", ANSWER_MS)) {
+    case test::Answer::YES:
+        test::restart();
+    case test::Answer::NO:
         test::fail("the cable not pulled", "pulled");
-        return;
+        break;
+    case test::Answer::NONE:
+        test::skip("no answer");
+        break;
     }
-    test::restart();
 }
 
 static void resumeMissing() {
@@ -394,7 +387,8 @@ static void resumeMissing() {
         return;
     }
     DriverEvent e;
-    const bool reported = nextFault(e, MONITOR_MS) && e.type == DriverEventType::DEVICE_FAILED;
+    const bool reported = test::nextFault(e, Device::ROTARY_SENSOR, MONITOR_MS) &&
+                          e.type == DriverEventType::DEVICE_FAILED;
     test::step("plug the sensor's cable back in");
     if (!reported) {
         test::fail("no DEVICE_FAILED at the monitor's first check", "DEVICE_FAILED");

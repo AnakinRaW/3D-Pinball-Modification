@@ -29,7 +29,7 @@
 
 #include "core/pins.h"
 #include "drivers/flipper-buttons.h"
-#include "logging/logger.h"
+#include "tests/support/machine-log.h"
 #include <string>
 #include <unity.h>
 
@@ -55,32 +55,6 @@ constexpr uint32_t TICK_MS = DriverTick::PERIOD_US / US_PER_MS;
 constexpr uint32_t BOUNCE_MS = 1;    // the step between two edges of a switch's bounce
 constexpr uint32_t LONG_MS = 1000;   // a button resting this long has closed every window
 constexpr uint32_t EVENTS = 8;
-
-// A log file whose writes end at once.
-struct LogFile : AppendFile {
-    std::string content;
-    AppendStatus state = AppendStatus::IDLE;
-
-    void write(uint32_t at, const uint8_t* data, size_t n) override {
-        content.resize(at);
-        content.append(reinterpret_cast<const char*>(data), n);
-        state = AppendStatus::SUCCEEDED;
-    }
-
-    void rewrite(const uint8_t* data, size_t n) override {
-        content.clear();
-        write(0, data, n);
-    }
-
-    AppendStatus status() const override { return state; }
-};
-
-// The firmware's log, begun before the first test. It lives as long as the program, since
-// logWarning() keeps writing to the logger that began last.
-static LogFile logA;
-static LogFile logB;
-static uint8_t logBuffer[1024];
-static Logger logger(logA, logB, logBuffer, sizeof(logBuffer));
 
 static io::I2cBus bus;
 static DriverTick ticker;
@@ -137,16 +111,7 @@ static void ticksUntil(uint32_t fromMs, uint32_t toMs) {
 
 // Gets how often the log holds a warning of the flipper button driver with the text given.
 static uint32_t warnings(const char* text) {
-    logger.flush();
-    logger.update();
-    logger.update();
-    const std::string line = std::string(" W flippers ") + text + "\n";
-    uint32_t count = 0;
-    for (size_t at = logA.content.find(line); at != std::string::npos;
-         at = logA.content.find(line, at + 1)) {
-        ++count;
-    }
-    return count;
+    return logCount(std::string(" W flippers ") + text + "\n");
 }
 
 // Gets the events published since the last call.
@@ -205,11 +170,8 @@ static void testTickFull() {
 
 // Gets whether the log holds the line of a machine without the buttons' chip.
 static bool noted() {
-    logger.flush();
-    logger.update();
-    logger.update();
-    return logA.content.find(" I flippers no MCP23008 reads E-9 and E-10, so there are no flipper "
-                             "buttons\n") != std::string::npos;
+    return logText().find(" I flippers no MCP23008 reads E-9 and E-10, so there are no flipper "
+                          "buttons\n") != std::string::npos;
 }
 
 static void testNoButtons() {

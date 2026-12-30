@@ -30,7 +30,7 @@
 
 #include "core/pins.h"
 #include "drivers/contacts.h"
-#include "logging/logger.h"
+#include "tests/support/machine-log.h"
 #include <string>
 #include <unity.h>
 
@@ -58,43 +58,10 @@ constexpr SwitchPins MOVED = {12, 9, 10};   // the toggle switch on E-12, E-3 le
 constexpr uint16_t MOVED_FREE = 0xF4FF;     // every pin but E-9, E-10 and E-12
 constexpr uint32_t EVENTS = 8;
 
-// A log file whose writes end at once.
-struct LogFile : AppendFile {
-    std::string content;
-    AppendStatus state = AppendStatus::IDLE;
-
-    void write(uint32_t at, const uint8_t* data, size_t n) override {
-        content.resize(at);
-        content.append(reinterpret_cast<const char*>(data), n);
-        state = AppendStatus::SUCCEEDED;
-    }
-
-    void rewrite(const uint8_t* data, size_t n) override {
-        content.clear();
-        write(0, data, n);
-    }
-
-    AppendStatus status() const override { return state; }
-};
-
-static LogFile logFirst;
-static LogFile logSecond;
-static uint8_t logBuffer[4096];
-static Logger logger(logFirst, logSecond, logBuffer, sizeof logBuffer);
-
 // Gets how often the log holds a line of the level with text, once the logger has written what it
 // holds.
 static uint32_t lines(const char* level, const char* who, const char* text) {
-    logger.flush();
-    logger.update();
-    logger.update();
-    const std::string line = std::string(" ") + level + " " + who + " " + text + "\n";
-    uint32_t n = 0;
-    for (size_t at = logFirst.content.find(line); at != std::string::npos;
-         at = logFirst.content.find(line, at + 1)) {
-        ++n;
-    }
-    return n;
+    return logCount(std::string(" ") + level + " " + who + " " + text + "\n");
 }
 
 // Gets how often the log holds a warning with text.

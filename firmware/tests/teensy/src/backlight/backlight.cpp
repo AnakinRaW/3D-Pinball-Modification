@@ -151,14 +151,9 @@ static void testDim() {
         delay(DIM_STEP_MS);
     }
     backlight.set(Backlight::FULL_PERCENT);
-    const test::Answer a =
-        test::ask("Did the screen get dimmer at each step without flicker, and go dark at the end?",
-                  ASK_TIMEOUT_MS);
-    if (a == test::Answer::YES) {
-        test::pass();
-    } else {
-        test::fail(a == test::Answer::NO ? "answered no" : "no answer", "yes");
-    }
+    test::askVerdict(
+        "Did the screen get dimmer at each step without flicker, and go dark at the end?",
+        ASK_TIMEOUT_MS);
 }
 
 static const Test TESTS[] = {

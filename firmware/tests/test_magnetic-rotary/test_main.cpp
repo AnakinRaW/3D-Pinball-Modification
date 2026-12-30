@@ -26,7 +26,7 @@
 // Run: pio test -e computer, which runs in CI as well.
 
 #include "drivers/magnetic-rotary.h"
-#include "logging/logger.h"
+#include "tests/support/machine-log.h"
 #include <string>
 #include <unity.h>
 
@@ -365,33 +365,10 @@ static void testRefusals() {
     }
 }
 
-// A log file whose writes end at once.
-struct LogFile : AppendFile {
-    std::string content;
-    AppendStatus state = AppendStatus::IDLE;
-
-    void write(uint32_t at, const uint8_t* data, size_t n) override {
-        content.resize(at);
-        content.append(reinterpret_cast<const char*>(data), n);
-        state = AppendStatus::SUCCEEDED;
-    }
-
-    void rewrite(const uint8_t* data, size_t n) override {
-        content.clear();
-        write(0, data, n);
-    }
-
-    AppendStatus status() const override { return state; }
-};
-
 // log-line: a silent AS5600, a full driver tick, a full event queue, a missing magnet, one too
 // weak and one too strong each give a warning, and a magnet at the right gap a line of the level
 // INFO with its gain.
 static void testLogLine() {
-    static LogFile first;
-    static LogFile second;
-    static uint8_t buffer[4096];
-    static Logger logger(first, second, buffer, sizeof buffer);
     logger.begin(LogFileStart{}, LogFileStart{});
     {
         Rig rig;
@@ -419,10 +396,7 @@ static void testLogLine() {
         Rig rig;
         rig.begin(0, status);
     }
-    logger.flush();
-    logger.update();
-    logger.update();
-    const std::string& log = first.content;
+    const std::string& log = logText();
     const char* const lines[] = {
         " W rotary the AS5600 does not answer, error 1024\n",
         " W rotary the driver tick refused the rotary reads\n",

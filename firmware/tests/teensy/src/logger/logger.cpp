@@ -24,6 +24,7 @@
 #include "drivers/storage.h"
 #include "logging/logger.h"
 #include "logging/warning-list.h"
+#include "test-card.h"
 #include "test-harness.h"
 
 constexpr uint32_t LIMIT_S = 20;
@@ -318,15 +319,6 @@ static uint8_t firstHead[Logger::HEAD_BYTES];
 static uint8_t secondHead[Logger::HEAD_BYTES];
 static char seenText[96];
 
-// Begins the driver once and skips the test without a card.
-static bool cardReady() {
-    if (storage.begin()) {
-        return true;
-    }
-    test::skip("no card in the socket");
-    return false;
-}
-
 // Reads the start of a file, as the main task does for the logger's begin().
 static LogFileStart startOf(const char* path, uint8_t (&head)[Logger::HEAD_BYTES]) {
     FileRequest r;
@@ -401,7 +393,7 @@ static uint32_t startsInLog(bool& inOrder) {
 }
 
 static void testOrder() {
-    if (!cardReady() || !put(ORDER_FIRST, "", 0) || !put(ORDER_SECOND, "", 0)) {
+    if (!test::cardReady() || !put(ORDER_FIRST, "", 0) || !put(ORDER_SECOND, "", 0)) {
         return;
     }
     beginOn(orderLog(), ORDER_FIRST, ORDER_SECOND);
@@ -410,7 +402,7 @@ static void testOrder() {
 }
 
 static void resumeOrder() {
-    if (!cardReady()) {
+    if (!test::cardReady()) {
         return;
     }
     beginOn(orderLog(), ORDER_FIRST, ORDER_SECOND);
@@ -464,7 +456,7 @@ static bool writeFullFile() {
 }
 
 static void testFiles() {
-    if (!cardReady()) {
+    if (!test::cardReady()) {
         return;
     }
     if (!writeFullFile()) {

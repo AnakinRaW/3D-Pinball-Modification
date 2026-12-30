@@ -23,9 +23,8 @@
 
 #include "drivers/ir-phase-plan.h"
 #include "drivers/ir-sensing.h"
-#include "logging/logger.h"
+#include "tests/support/machine-log.h"
 #include <cmath>
-#include <string>
 #include <unity.h>
 #include <vector>
 
@@ -44,49 +43,14 @@ constexpr uint32_t STOCK_US = 1500;
 constexpr uint32_t CYCLE_US = 2 * PHASE_US;
 constexpr uint8_t FIRST_REFUSED = 26;   // ir-reflective design: the phase holds 25 channels
 constexpr float CLOSE = 0.01f;          // steps, the tolerance of a calibrated figure
-constexpr size_t LOG_BYTES = 4096;
-constexpr uint32_t FILL_DEPTH = 2;   // begin-fails: each queue that fills the event queue
+constexpr uint32_t FILL_DEPTH = 2;      // begin-fails: each queue that fills the event queue
 
-// A log file whose writes end at once.
-struct LogFile : AppendFile {
-    std::string content;
-    AppendStatus state = AppendStatus::IDLE;
-
-    void write(uint32_t at, const uint8_t* data, size_t n) override {
-        content.resize(at);
-        content.append(reinterpret_cast<const char*>(data), n);
-        state = AppendStatus::SUCCEEDED;
-    }
-
-    void rewrite(const uint8_t* data, size_t n) override {
-        content.clear();
-        write(0, data, n);
-    }
-
-    AppendStatus status() const override { return state; }
-};
-
-// The firmware's log. It lives as long as the program, since logWarning() keeps writing to the
-// logger that began last.
-static LogFile logA;
-static LogFile logB;
-static uint8_t logBuffer[LOG_BYTES];
-static Logger logger(logA, logB, logBuffer, sizeof(logBuffer));
-
-// Gets whether the log holds a line, once its waiting lines have reached the file.
 // How far release lies under threshold: the release margin times the noise, or a quarter of the
 // gap between the clear value and the ball value where that is wider.
 static float releaseBack(const IrCalibration& c, float noise) {
     const float byNoise = float(irReleaseMargin(PHASE_US)) * noise;
     const float byGap = (c.ball - c.clear) * IrSensing::RELEASE_SHARE;
     return byGap > byNoise ? byGap : byNoise;
-}
-
-static bool logged(const char* line) {
-    logger.flush();
-    logger.update();
-    logger.update();
-    return logA.content.find(line) != std::string::npos;
 }
 
 // A driver on a fake IrPhases, with the sensors a test sets: each channel's dark level, its value

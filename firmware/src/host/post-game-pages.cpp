@@ -1,11 +1,11 @@
 #include "host/post-game-pages.h"
+#include "host/capitals.h"
 #include "game/card-games.h"
 #include "game/rules/interpreter/game-definition.h"
 #include "host/file-system-access.h"
 #include "logging/debug-log.h"
 #include "logging/logger.h"
 #include <Arduino.h>
-#include <ctype.h>
 #include <stdio.h>
 #include <string.h>
 
@@ -394,11 +394,7 @@ NameFor PostGamePages::asked() const {
             continue;
         }
         if (records == 0) {
-            size_t i = 0;
-            for (; r.title[i] != '\0' && i + 1 < sizeof who.record; ++i) {
-                who.record[i] = char(toupper(static_cast<unsigned char>(r.title[i])));
-            }
-            who.record[i] = '\0';
+            capitals(r.title, who.record, sizeof who.record);
         }
         ++records;
     }
@@ -548,11 +544,7 @@ void PostGamePages::showHighScores() {
     }
     // The band names the list the game played for, or the game where its setups share one list.
     const char* band = listText[0] != '\0' ? listText : ended->title();
-    size_t i = 0;
-    for (const char* c = band; *c != '\0' && i + 1 < sizeof gameName; ++c, ++i) {
-        gameName[i] = char(toupper(static_cast<unsigned char>(*c)));
-    }
-    gameName[i] = '\0';
+    capitals(band, gameName, sizeof gameName);
     scoresPage.build(layer, gameName, rows, scores.count(), records, scores.champions(), others,
                      scores.byTime(), PLAY_AGAIN_S, scoresPressed, this);
     secondsShown = PLAY_AGAIN_S;

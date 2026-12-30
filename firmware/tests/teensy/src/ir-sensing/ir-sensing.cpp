@@ -64,6 +64,7 @@
 #include "drivers/storage.h"
 #include "host/file-system-access.h"
 #include "test-drivers.h"
+#include "test-events.h"
 #include "test-harness.h"
 #include "test-media.h"
 
@@ -562,13 +563,6 @@ static const char* nameOf(DriverEventType type) {
     }
 }
 
-// Drops the events that wait.
-static void drain() {
-    DriverEvent e;
-    while (events.read(&e, 1) == 1) {
-    }
-}
-
 // Waits up to ms for the IR driver's next event of a kind, and gets whether it came.
 static bool nextOf(bool (*kind)(const DriverEvent&), DriverEvent& e, uint32_t ms) {
     const uint32_t t0 = millis();
@@ -820,7 +814,7 @@ static void testPass() {
     if (!sharedReady()) {
         return;
     }
-    drain();
+    test::dropEvents();
     if (stateNow(*sensing) != IrState::CLEAR) {
         test::skip("a ball lies on the sensor");
         return;
@@ -858,7 +852,7 @@ static void testDwell() {
     if (!sharedReady()) {
         return;
     }
-    drain();
+    test::dropEvents();
     if (stateNow(*sensing) != IrState::CLEAR) {
         test::skip("a ball lies on the sensor");
         return;
@@ -896,7 +890,7 @@ static void testRoomLight() {
     if (!sharedReady()) {
         return;
     }
-    drain();
+    test::dropEvents();
     if (stateNow(*sensing) != IrState::CLEAR) {
         test::skip("a ball lies on the sensor");
         return;
@@ -928,7 +922,7 @@ static void testBallAtStart() {
     if (!sharedReady()) {
         return;
     }
-    drain();
+    test::dropEvents();
     if (stateNow(*sensing) != IrState::BALL) {
         test::step("lay the ball on the track over the sensor");
         DriverEvent e;
@@ -974,7 +968,7 @@ static void testUnplugged() {
     if (!sharedReady()) {
         return;
     }
-    drain();
+    test::dropEvents();
     if (sensing->failed().parts != 0) {
         test::skip("the channel has failed already");
         return;
@@ -1000,7 +994,7 @@ static void testUnpluggedAtStart() {
     if (!sharedReady()) {
         return;
     }
-    drain();
+    test::dropEvents();
     if (sensing->failed().parts == 0) {
         test::step("pull the wire off pin 3 of the sensor's connector, its LED cathode, and "
                    "leave it off");

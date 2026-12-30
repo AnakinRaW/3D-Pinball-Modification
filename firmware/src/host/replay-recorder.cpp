@@ -773,24 +773,3 @@ void ReplayRecorder::endScan(bool succeeded) {
     pruneWanted = false;
     scan = Scan::NONE;
 }
-
-void ReplayRecorder::ReplayFile::write(uint32_t at, const uint8_t* data, size_t n) {
-    writer.write(at, data, n, request);
-}
-
-void ReplayRecorder::ReplayFile::rewrite(const uint8_t* data, size_t n) {
-    writer.rewrite(data, n, request);
-}
-
-AppendStatus ReplayRecorder::ReplayFile::status() const {
-    switch (request.status()) {
-    case FileStatus::IDLE:
-        return AppendStatus::IDLE;
-    case FileStatus::PENDING:
-        return AppendStatus::PENDING;
-    case FileStatus::SUCCEEDED:
-        return AppendStatus::SUCCEEDED;
-    default:
-        return AppendStatus::FAILED;
-    }
-}

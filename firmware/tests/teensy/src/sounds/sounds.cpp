@@ -11,7 +11,6 @@
 // files in /games/tests/audio/ on the card.
 
 #include <Arduino.h>
-#include <AudioStream.h>
 #include <math.h>
 #include <string.h>
 #include "components/file-system.h"
@@ -23,21 +22,17 @@
 #include "host/sounds-access.h"
 #include "test-drivers.h"
 #include "test-harness.h"
+#include "test-sound.h"
+
+using namespace sound;
 
 constexpr uint32_t LIMIT_S = 30;
 constexpr uint32_t BENCH_LIMIT_S = 300;
 constexpr uint32_t ASK_MS = 240000;
 constexpr size_t TEXT = 128;
-constexpr uint32_t N = SOUND_BLOCK_SAMPLES;
-constexpr uint32_t RATE_HZ = 44100;   // audio model: f_s
 constexpr uint32_t EVENTS = 16;
 
-// the master gain as the Audio library applies it: the sample times the gain in 16.16, cut down
-constexpr int32_t MULTIPLIER = int32_t(AudioDriver::MASTER_GAIN * 65536.0f);
-
 // the sounds of handover: a rising ramp as the track, a falling one as the video's sound
-constexpr uint32_t RAMP_FIRST = 1000;   // the ramp's first sample, which stays nonzero at the tap
-constexpr uint32_t RAMP_SAMPLES = 20000;   // one pass of the ramp, after which it starts over
 constexpr uint32_t TRACK_SAMPLES = RATE_HZ * 2;
 constexpr uint32_t VIDEO_SAMPLES = RATE_HZ / 4;
 constexpr uint32_t TRACK_MS = 300;   // how long the track plays before the video's sound
@@ -55,10 +50,7 @@ constexpr uint32_t REST_MS = 4000;     // the tone and the melody's return
 
 // the tap's record: 2^18 samples, 5.9 s
 constexpr uint32_t RECORD = 1u << 18;
-constexpr uint32_t RECORD_MASK = RECORD - 1;
 
-// a jump between neighbors larger than a glide's step from the loudest sample
-constexpr int32_t JUMP_MAX = 200;
 constexpr uint32_t SETTLE_MS = 30;   // longer than the card's first read and a few blocks
 
 constexpr char GAME[] = "tests";
@@ -76,52 +68,6 @@ static_assert(RECORD * sizeof(int16_t) + FILE_BYTES <= test::SCRATCH_BYTES, "the
 static int16_t* const samples = reinterpret_cast<int16_t*>(test::scratch());
 static uint8_t* const fileBuffer = test::scratch() + RECORD * sizeof(int16_t);
 
-// The audio program names its tap Tap as well, so this one stays inside this file.
-namespace {
-
-/// Records the blocks bound for the amplifier into a ring in the PSRAM, an update without a block
-/// as silence, so the record keeps time.
-class Tap : public AudioStream {
-public:
-    Tap() : AudioStream(1, inputs) {}
-
-    void update() override {
-        audio_block_t* b = receiveReadOnly(0);
-        if (recording) {
-            const uint32_t at = count;
-            for (uint32_t i = 0; i < N; ++i) {
-                samples[(at + i) & RECORD_MASK] = b != nullptr ? b->data[i] : 0;
-            }
-            count = at + N;
-        }
-        if (b != nullptr) {
-            release(b);
-        }
-    }
-
-    /// Starts the record from sample 0.
-    void start() {
-        recording = false;
-        count = 0;
-        recording = true;
-    }
-
-    void stop() { recording = false; }
-
-    /// Gets the samples recorded since start().
-    uint32_t recorded() const { return count; }
-
-    /// Gets a recorded sample, valid while fewer than RECORD samples have followed it.
-    int16_t at(uint32_t i) const { return samples[i & RECORD_MASK]; }
-
-private:
-    audio_block_t* inputs[1];
-    volatile bool recording = false;
-    volatile uint32_t count = 0;
-};
-
-}   // namespace
-
 using test::audio;
 using test::files;
 using test::sounds;
@@ -130,16 +76,6 @@ static bool written = false;
 static uint32_t musicEnded = 0;   // the MUSIC_ENDED events pump() saw
 static char seen[TEXT];
 static char wanted[TEXT];
-
-// Gets the rising ramp's sample i, which starts over after RAMP_SAMPLES.
-static int16_t rampAt(uint32_t i) {
-    return int16_t(RAMP_FIRST + i % RAMP_SAMPLES);
-}
-
-// Gets the falling ramp's sample i.
-static int16_t rampDownAt(uint32_t i) {
-    return int16_t(-int32_t(RAMP_FIRST) - int32_t(i % RAMP_SAMPLES));
-}
 
 // Gets a note of a fixed length with fades at either end.
 static int16_t note(float hz, uint32_t i, uint32_t length) {
@@ -162,52 +98,11 @@ static int16_t toneAt(uint32_t i) {
     return note(TONE_HZ, i, TONE_SAMPLES);
 }
 
-// Gets a sample as the master gain leaves it.
-static int16_t gained(int32_t s) {
-    return int16_t((s * MULTIPLIER) >> 16);
-}
-
-// Gets a sample of the first block of a sound, which glides in from 0 at full volume, as the
-// channel computes it.
-static int16_t glidedIn(int16_t s, uint32_t i) {
-    const float scaled = float(s) * float(i + 1) / float(N);
-    return int16_t(scaled < 0 ? scaled - 0.5f : scaled + 0.5f);
-}
-
-static void put16(uint8_t* p, uint16_t v) {
-    p[0] = uint8_t(v & 0xFF);
-    p[1] = uint8_t(v >> 8);
-}
-
-static void put32(uint8_t* p, uint32_t v) {
-    put16(p, uint16_t(v & 0xFFFF));
-    put16(p + 2, uint16_t(v >> 16));
-}
-
-// Writes a WAV file into the test game's audio directory, with samples from a function. Returns
-// false where the write fails.
-static bool writeWav(const char* name, uint32_t count, int16_t (*sample)(uint32_t)) {
-    uint8_t* p = fileBuffer;
-    memcpy(p, "RIFF", 4);
-    put32(p + 4, 36 + count * 2);
-    memcpy(p + 8, "WAVEfmt ", 8);
-    put32(p + 16, 16);
-    put16(p + 20, 1);
-    put16(p + 22, 1);
-    put32(p + 24, RATE_HZ);
-    put32(p + 28, RATE_HZ * 2);
-    put16(p + 32, 2);
-    put16(p + 34, 16);
-    memcpy(p + 36, "data", 4);
-    put32(p + 40, count * 2);
-    for (uint32_t i = 0; i < count; ++i) {
-        put16(p + 44 + 2 * i, uint16_t(sample(i)));
-    }
+// Writes a sound into the test game's audio directory. Returns false where the write fails.
+static bool writeSound(const char* name, uint32_t count, SampleAt sample) {
     char path[FILE_PATH_BYTES];
     snprintf(path, sizeof path, "%s%s", DIRECTORY, name);
-    FileRequest r;
-    storage.openWriter(path).rewrite(fileBuffer, 44 + count * 2, r);
-    return r.wait();
+    return writeWav(fileBuffer, path, count, sample);
 }
 
 // Begins the drivers and the sounds, writes the sounds once, and skips the test without a card.
@@ -223,14 +118,15 @@ static bool ready() {
     if (tap == nullptr) {
         // Made after the driver's stages, the tap is updated behind the master gain and gets each
         // block in the update that computed it.
-        static Tap made;
+        static Tap made(samples, RECORD);
         static AudioConnection wire(audio.output(), 0, made, 0);
         tap = &made;
     }
     if (!written) {
-        written =
-            writeWav(TRACK, TRACK_SAMPLES, rampAt) && writeWav(VIDEO, VIDEO_SAMPLES, rampDownAt) &&
-            writeWav(MELODY, MELODY_SAMPLES, melodyAt) && writeWav(TONE, TONE_SAMPLES, toneAt);
+        written = writeSound(TRACK, TRACK_SAMPLES, rampAt) &&
+                  writeSound(VIDEO, VIDEO_SAMPLES, rampDownAt) &&
+                  writeSound(MELODY, MELODY_SAMPLES, melodyAt) &&
+                  writeSound(TONE, TONE_SAMPLES, toneAt);
         if (!written) {
             test::fail("writing the sounds failed", "they reach the card");
             return false;
@@ -268,43 +164,6 @@ static void pump(uint32_t ms) {
     }
 }
 
-// Gets the first recorded sample at or after from that is not 0, or the end of the record.
-static uint32_t firstSound(uint32_t from) {
-    uint32_t i = from;
-    while (i < tap->recorded() && tap->at(i) == 0) {
-        i = i + 1;
-    }
-    return i;
-}
-
-// Checks that the record from at holds count samples of a sound that starts at sample first,
-// glides in across its first block and then follows sample, all behind the master gain.
-static bool follows(uint32_t at, uint32_t count, int16_t (*sample)(uint32_t), uint32_t first,
-                    const char* what) {
-    for (uint32_t i = 0; i < count; ++i) {
-        const int16_t s = sample(first + i);
-        const int16_t want = gained(i < N ? glidedIn(s, i) : s);
-        const int16_t got = tap->at(at + i);
-        if (got != want) {
-            snprintf(seen, sizeof seen, "%s: sample %lu is %d", what, i, got);
-            snprintf(wanted, sizeof wanted, "%d", want);
-            test::fail(seen, wanted);
-            return false;
-        }
-    }
-    return true;
-}
-
-// Gets the largest jump between neighbors in the record from from to to.
-static int32_t largestJump(uint32_t from, uint32_t to) {
-    int32_t most = 0;
-    for (uint32_t i = from + 1; i < to; ++i) {
-        const int32_t d = int32_t(tap->at(i)) - int32_t(tap->at(i - 1));
-        most = max(most, d < 0 ? -d : d);
-    }
-    return most;
-}
-
 static void testHandover() {
     if (!ready()) {
         return;
@@ -329,8 +188,8 @@ static void testHandover() {
         test::fail("the track ended", "the track playing on, and no MUSIC_ENDED");
         return;
     }
-    const uint32_t trackAt = firstSound(0);
-    if (!follows(trackAt, paused, rampAt, 0, "the track")) {
+    const uint32_t trackAt = tap->firstSound(0);
+    if (!tap->follows(trackAt, paused, rampAt, 0, "the track")) {
         return;
     }
     // The video's sound starts at the first negative sample.
@@ -338,7 +197,7 @@ static void testHandover() {
     while (videoAt < tap->recorded() && tap->at(videoAt) >= 0) {
         videoAt = videoAt + 1;
     }
-    if (!follows(videoAt, VIDEO_SAMPLES, rampDownAt, 0, "the video's sound")) {
+    if (!tap->follows(videoAt, VIDEO_SAMPLES, rampDownAt, 0, "the video's sound")) {
         return;
     }
     // The track goes on at the first positive sample behind the video's sound.
@@ -347,12 +206,12 @@ static void testHandover() {
         backAt = backAt + 1;
     }
     Serial.printf("paused at track sample %lu\n", paused);
-    if (!follows(backAt, 4 * N, rampAt, paused, "the track going on")) {
+    if (!tap->follows(backAt, 4 * N, rampAt, paused, "the track going on")) {
         return;
     }
     // follows() has checked every glide in sample by sample, so the glide out of the track is left,
     // up to the video's first block. The video's sound ends at the last sample of its file.
-    const int32_t jump = largestJump(trackAt + paused - 1, videoAt + N);
+    const int32_t jump = tap->largestJump(trackAt + paused - 1, videoAt + N);
     if (jump > JUMP_MAX) {
         snprintf(seen, sizeof seen, "a jump of %ld between neighbors", jump);
         snprintf(wanted, sizeof wanted, "at most %ld", JUMP_MAX);
@@ -371,16 +230,10 @@ static void testResume() {
     SoundsAccess::videoSound(sounds, TONE, false);
     pump(REST_MS);
     SoundsAccess::reset(sounds);
-    const test::Answer a = test::ask(
+    test::askVerdict(
         "did the melody stop for the high tone and go on from the note where it stopped, without "
         "a click?",
-        ASK_MS);
-    if (a != test::Answer::YES) {
-        test::fail(a == test::Answer::NO ? "a click or the wrong place heard" : "no answer",
-                   "the melody going on cleanly");
-        return;
-    }
-    test::pass();
+        ASK_MS, "the melody going on cleanly");
 }
 
 static const Test TESTS[] = {

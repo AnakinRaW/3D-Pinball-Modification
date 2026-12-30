@@ -18,6 +18,7 @@
 #include "drivers/flipper-buttons.h"
 #include "io/i2c-bus.h"
 #include "test-drivers.h"
+#include "test-events.h"
 #include "test-harness.h"
 
 constexpr uint8_t SECOND = 0x21;          // port-expander design: the second chip's A0 at VDD
@@ -57,13 +58,6 @@ static bool ready() {
     return begun;
 }
 
-// Drops every event the firmware's events hold.
-static void drain() {
-    DriverEvent e;
-    while (events.read(&e, 1) == 1) {
-    }
-}
-
 // Waits up to ms for the next FLIPPER_BUTTON, and gets whether it came.
 static bool nextButton(DriverEvent& e, uint32_t ms) {
     const uint32_t t0 = millis();
@@ -91,7 +85,7 @@ static void testAtRest() {
     if (!ready()) {
         return;
     }
-    drain();
+    test::dropEvents();
     DriverEvent e;
     if (nextButton(e, REST_MS)) {
         test::fail("a FLIPPER_BUTTON from buttons left alone", "none");
@@ -189,7 +183,7 @@ static void testPresses() {
     if (!ready()) {
         return;
     }
-    drain();
+    test::dropEvents();
     for (uint8_t b = 0; b < FlipperButtons::BUTTONS; ++b) {
         if (!slowPresses(b) || !fastPresses(b)) {
             return;

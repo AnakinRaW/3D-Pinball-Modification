@@ -10,6 +10,7 @@
 #include <Arduino.h>
 #include "drivers/storage.h"
 #include "io/file-channel.h"
+#include "test-card.h"
 #include "test-harness.h"
 
 constexpr uint32_t LIMIT_S = 30;
@@ -26,15 +27,6 @@ static uint8_t* const chunks = test::scratch();
 static uint8_t* const ring = test::scratch() + QUEUED * CHUNK_BYTES;
 static char seen[TEXT];
 
-// Begins the storage driver once and skips the test without a card.
-static bool cardReady() {
-    if (storage.begin()) {
-        return true;
-    }
-    test::skip("no card in the socket");
-    return false;
-}
-
 // Gets how many of the requests have ended.
 static uint8_t endedOf(FileRequest (&requests)[QUEUED]) {
     uint8_t n = 0;
@@ -45,7 +37,7 @@ static uint8_t endedOf(FileRequest (&requests)[QUEUED]) {
 }
 
 static void testHighFirst() {
-    if (!cardReady()) {
+    if (!test::cardReady()) {
         return;
     }
     FileRequest write;

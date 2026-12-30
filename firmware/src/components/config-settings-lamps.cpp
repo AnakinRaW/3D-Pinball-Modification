@@ -1,4 +1,5 @@
 #include "config-settings-lamps.h"
+#include "components/left-out.h"
 #include "components/config-keys.h"
 #include "logging/debug-log.h"
 #include "logging/logger.h"
@@ -260,18 +261,6 @@ public:
 private:
     static constexpr uint16_t TEXT = 0xFFFF;   // name() reads the text under the key
 
-    /// Counts the entries of one kind it leaves out, and keeps the key of the first.
-    struct LeftOut {
-        uint16_t count = 0;
-        char first[KEY_BYTES] = {};
-
-        void add(const char* key) {
-            if (count++ == 0) {
-                snprintf(first, sizeof first, "%s", key);
-            }
-        }
-    };
-
     /// Copies a name of a section, or the text under a key, into the room for names.
     ///
     /// @param i  The entry's place in the section, or TEXT for the text under @p key.
@@ -296,10 +285,10 @@ private:
     uint16_t numberCount = 0;
     uint16_t memberCount = 0;
     size_t textBytes = 0;
-    LeftOut longName;
-    LeftOut noPair;
-    LeftOut noShare;
-    LeftOut no3a;
+    LeftOut<KEY_BYTES> longName;
+    LeftOut<KEY_BYTES> noPair;
+    LeftOut<KEY_BYTES> noShare;
+    LeftOut<KEY_BYTES> no3a;
 };
 
 /// Gets the chain a letter names, or @p none for any other text.

@@ -56,6 +56,7 @@
 #include "components/players-widget.h"
 #include "components/slide-reader.h"
 #include "components/slide.h"
+#include "tests/support/lvgl-screen.h"
 #include <Arduino.h>
 #include <stdio.h>
 #include <string.h>
@@ -63,8 +64,6 @@
 
 constexpr int32_t W = 320;
 constexpr int32_t H = 240;
-constexpr uint32_t STEP_MS = 5;   // one pass of LVGL's timers
-constexpr uint32_t BUFFER_ROWS = 10;
 constexpr uint16_t ENTRIES = 512;
 constexpr size_t TREE_TEXT_BYTES = 8192;
 constexpr uint16_t WIDGETS = 64;
@@ -74,8 +73,6 @@ constexpr size_t PROBLEM_BYTES = 128;
 constexpr size_t FILE_BYTES = 2048;
 constexpr uint8_t MOVES = 5;
 
-static uint8_t buffer[W * BUFFER_ROWS * 2];
-static bool started = false;
 static YamlTree::Entry entries[ENTRIES];
 static char treeText[TREE_TEXT_BYTES];
 static YamlTree tree(entries, ENTRIES, treeText, TREE_TEXT_BYTES);
@@ -84,27 +81,6 @@ static char layoutText[LAYOUT_TEXT_BYTES];
 static SlideTransition moves[MOVES];
 static SlideLayout layout(widgets, WIDGETS, layoutText, LAYOUT_TEXT_BYTES, moves, MOVES);
 static Slide slide;
-
-static uint32_t tick() {
-    return fakeMillis;
-}
-
-static void flush(lv_display_t* d, const lv_area_t*, uint8_t*) {
-    lv_display_flush_ready(d);
-}
-
-// Runs LVGL's timers for @p ms and lays the objects out, so their coordinates hold.
-static void run(uint32_t ms) {
-    for (uint32_t t = 0; t < ms; t += STEP_MS) {
-        fakeMillis += STEP_MS;
-        lv_timer_handler();
-    }
-    lv_obj_update_layout(lv_screen_active());
-}
-
-static uint32_t hex(lv_color_t c) {
-    return lv_color_to_u32(c) & 0xFFFFFF;
-}
 
 // Collects what the reader and the tree report.
 struct Collected : FileReport, YamlTree::Report {
@@ -214,14 +190,7 @@ static void expectProblem(uint8_t i, uint16_t line, uint16_t column, const char*
 }
 
 void setUp() {
-    if (!started) {
-        lv_init();
-        lv_tick_set_cb(tick);
-        lv_display_t* d = lv_display_create(W, H);
-        lv_display_set_buffers(d, buffer, nullptr, sizeof buffer, LV_DISPLAY_RENDER_MODE_PARTIAL);
-        lv_display_set_flush_cb(d, flush);
-        started = true;
-    }
+    startDisplay();
 }
 
 void tearDown() {}
@@ -639,7 +608,7 @@ void testBuild() {
     Rig rig;
     TEST_ASSERT_TRUE(read(BUILD));
     TEST_ASSERT_EQUAL_UINT16(6, slide.build(rig.parent, layout, context));
-    run(STEP_MS);
+    settle(STEP_MS);
     lv_obj_t* box = slide.object("box");
     TEST_ASSERT_NOT_NULL(box);
     TEST_ASSERT_EQUAL_PTR(rig.parent, lv_obj_get_parent(box));
@@ -796,7 +765,7 @@ void testPictures() {
     TEST_ASSERT_EQUAL_UINT32(3, lv_obj_get_child_count(spin));
     TEST_ASSERT_FALSE(lv_obj_is_hidden(lv_obj_get_child(spin, 0)));
     TEST_ASSERT_TRUE(lv_obj_is_hidden(lv_obj_get_child(spin, 1)));
-    run(150);
+    settle(150);
     TEST_ASSERT_TRUE(lv_obj_is_hidden(lv_obj_get_child(spin, 0)));
     TEST_ASSERT_FALSE(lv_obj_is_hidden(lv_obj_get_child(spin, 1)));
     TEST_ASSERT_TRUE(lv_obj_is_hidden(lv_obj_get_child(spin, 2)));
@@ -812,9 +781,9 @@ void testAnimate() {
     slide.build(rig.parent, layout, context);
     lv_obj_t* mover = slide.object("mover");
     TEST_ASSERT_EQUAL_INT32(0, lv_obj_get_x(mover));
-    run(100);
+    settle(100);
     TEST_ASSERT_INT32_WITHIN(20, 50, lv_obj_get_x(mover));
-    run(150);
+    settle(150);
     TEST_ASSERT_EQUAL_INT32(100, lv_obj_get_x(mover));
 }
 
@@ -830,10 +799,10 @@ void testEase() {
     TEST_ASSERT_TRUE(layout[0].animate.ease == Ease::IN);
     TEST_ASSERT_TRUE(layout[1].animate.ease == Ease::OUT);
     slide.build(rig.parent, layout, context);
-    run(100);
+    settle(100);
     TEST_ASSERT_TRUE(lv_obj_get_x(slide.object("in")) < 40);
     TEST_ASSERT_TRUE(lv_obj_get_x(slide.object("out")) > 55);
-    run(150);
+    settle(150);
     TEST_ASSERT_EQUAL_INT32(100, lv_obj_get_x(slide.object("in")));
     TEST_ASSERT_EQUAL_INT32(100, lv_obj_get_x(slide.object("out")));
 }
@@ -933,18 +902,18 @@ void testTransitions() {
     // The door closes from where it stands and tells once both have ended.
     uint8_t done = 0;
     slide.play("close", false, countDone, &done);
-    run(100);
+    settle(100);
     TEST_ASSERT_INT32_WITHIN(10, 52, lv_obj_get_x(door));
     TEST_ASSERT_EQUAL_UINT8(0, done);
-    run(150);
+    settle(150);
     TEST_ASSERT_EQUAL_INT32(100, lv_obj_get_x(door));
     TEST_ASSERT_EQUAL_UINT8(0, lv_obj_get_style_opa(lamp, LV_PART_MAIN));
     TEST_ASSERT_EQUAL_UINT8(1, done);
     // A transition with a start stands there through its delay.
     slide.play("open");
-    run(50);
+    settle(50);
     TEST_ASSERT_EQUAL_INT32(50, lv_obj_get_x(door));
-    run(200);
+    settle(200);
     TEST_ASSERT_EQUAL_INT32(0, lv_obj_get_x(door));
     // Now puts the door at its target and tells at once, as does a name without transitions.
     slide.play("close", true, countDone, &done);
@@ -954,15 +923,15 @@ void testTransitions() {
     TEST_ASSERT_EQUAL_UINT8(3, done);
     // A later play stops the door, and the earlier play tells no one.
     slide.play("open", false, countDone, &done);
-    run(150);
+    settle(150);
     slide.play("close");
-    run(300);
+    settle(300);
     TEST_ASSERT_EQUAL_INT32(100, lv_obj_get_x(door));
     TEST_ASSERT_EQUAL_UINT8(3, done);
     // The lamp's earlier play waits on and tells no one after a play that moves only the door.
     slide.play("close", false, countDone, &done);
     slide.play("open");
-    run(300);
+    settle(300);
     TEST_ASSERT_EQUAL_UINT8(3, done);
     // The animations of a list run together.
     slide.play("swing", true);
@@ -971,11 +940,11 @@ void testTransitions() {
     // A stop leaves the door where the play has moved it, and the play tells no one.
     slide.play("open", true);
     slide.play("close", false, countDone, &done);
-    run(100);
+    settle(100);
     slide.stop("close");
     const int32_t stopped = lv_obj_get_style_x(door, LV_PART_MAIN);
     TEST_ASSERT_TRUE(stopped > 0 && stopped < 100);
-    run(300);
+    settle(300);
     TEST_ASSERT_EQUAL_INT32(stopped, lv_obj_get_style_x(door, LV_PART_MAIN));
     TEST_ASSERT_EQUAL_UINT8(3, done);
 }
@@ -1039,7 +1008,7 @@ void testControls() {
                           "              - button: {name: yes, plaque: red, text: YES, "
                           "width: 90, h_align: center, v_align: bottom, margin: [0, 0, 0, 8]}\n"));
     TEST_ASSERT_EQUAL_UINT16(5, slide.build(rig.parent, layout, context));
-    run(STEP_MS);
+    settle(STEP_MS);
     lv_obj_t* cover = slide.object("cover");
     TEST_ASSERT_EQUAL_INT32(W, lv_obj_get_width(cover));
     TEST_ASSERT_EQUAL_INT32(H, lv_obj_get_height(cover));
@@ -1083,7 +1052,7 @@ void testInputs() {
              "  - label: {name: icon, symbol: volume, text: Sound, scale: 200}\n"
              "  - touch_mark: {name: mark}\n"));
     TEST_ASSERT_EQUAL_UINT16(8, slide.build(rig.parent, layout, context));
-    run(STEP_MS);
+    settle(STEP_MS);
     lv_obj_t* row = slide.object("row");
     TEST_ASSERT_EQUAL_INT32(300, lv_obj_get_width(row));
     TEST_ASSERT_EQUAL_INT32(controls::TARGET_PX, lv_obj_get_height(row));
@@ -1192,7 +1161,7 @@ void testKeys() {
              "  - button: {name: again, plaque: gold, text: AGAIN, recolor: true, "
              "width: 100}\n"));
     TEST_ASSERT_EQUAL_UINT16(10, slide.build(rig.parent, layout, context));
-    run(STEP_MS);
+    settle(STEP_MS);
     lv_obj_t* key = slide.object("key");
     lv_obj_t* other = slide.object("other");
     TEST_ASSERT_EQUAL_INT32(44, lv_obj_get_width(key));
@@ -1241,7 +1210,7 @@ void testStage() {
                           "  - rect: {name: board, width: 128, height: 48, color: "
                           "gold_light, gradient: gold_dark}\n"));
     TEST_ASSERT_EQUAL_UINT16(5, slide.build(rig.parent, layout, context));
-    run(STEP_MS);
+    settle(STEP_MS);
     lv_obj_t* curtain = slide.object("curtain");
     TEST_ASSERT_EQUAL_INT32(34, lv_obj_get_width(curtain));
     TEST_ASSERT_EQUAL_INT32(H, lv_obj_get_height(curtain));
@@ -1303,7 +1272,7 @@ void testMenu() {
              "  - rect: {name: rim, width: 40, height: 40, border_width: 2, border_side: "
              "left}\n"));
     TEST_ASSERT_EQUAL_UINT16(9, slide.build(rig.parent, layout, context));
-    run(STEP_MS);
+    settle(STEP_MS);
     lv_obj_t* title = lv_obj_get_child(lv_obj_get_child(slide.object("header"), 0), 0);
     TEST_ASSERT_EQUAL_HEX32(controls::color::NEON_TITLE,
                             hex(lv_obj_get_style_text_color(title, LV_PART_MAIN)));
@@ -1366,7 +1335,7 @@ void testScroll() {
                           "            children:\n"
                           "              - rect: {width: 40, height: 300}\n"));
     slide.build(rig.parent, layout, context);
-    run(STEP_MS);
+    settle(STEP_MS);
     lv_obj_t* fixed = slide.object("fixed");
     TEST_ASSERT_TRUE(lv_obj_is_scrollable(fixed));
     TEST_ASSERT_EQUAL_INT32(60, lv_obj_get_height(fixed));
@@ -1540,7 +1509,7 @@ void testPage() {
              "        - label: {name: line, text: Config}\n"
              "  - scroll_list: {name: list, y: 46, height: 194}\n"));
     TEST_ASSERT_EQUAL_UINT16(9, slide.build(rig.parent, layout, context));
-    run(STEP_MS);
+    settle(STEP_MS);
     lv_obj_t* band = lv_obj_get_child(slide.object("header"), 0);
     TEST_ASSERT_EQUAL_PTR(band, lv_obj_get_parent(slide.object("back")));
     TEST_ASSERT_EQUAL_PTR(band, lv_obj_get_parent(slide.object("total")));
@@ -1678,7 +1647,7 @@ void testPlacement() {
                           "        - rect: {name: third, width: 20, height: 10, margin: [2, 0, 0, "
                           "0]}\n"));
     slide.build(rig.parent, layout, context);
-    run(STEP_MS);
+    settle(STEP_MS);
     const auto at = [](const char* name) {
         lv_area_t a;
         lv_obj_get_coords(slide.object(name), &a);
@@ -1879,7 +1848,7 @@ void testCompass() {
     TEST_ASSERT_TRUE(read("page:\n"
                           "  - compass: {name: needle, width: 90, value: 1275, x: 10, y: 20}\n"));
     TEST_ASSERT_EQUAL_UINT16(1, slide.build(rig.parent, layout, context));
-    run(STEP_MS);
+    settle(STEP_MS);
     lv_obj_t* c = slide.object("needle");
     TEST_ASSERT_NOT_NULL(c);
     TEST_ASSERT_EQUAL_INT32(90, lv_obj_get_width(c));
@@ -1919,7 +1888,7 @@ void testStates() {
     TEST_ASSERT_EQUAL_STRING("turn", layout[1].state);
     TEST_ASSERT_EQUAL_UINT16(4, layout[0].end);
     TEST_ASSERT_EQUAL_UINT16(2, slide.build(rig.parent, layout, context));
-    run(STEP_MS);
+    settle(STEP_MS);
     TEST_ASSERT_EQUAL_HEX32(controls::color::COAL,
                             hex(lv_obj_get_style_bg_color(slide.object("slot"), LV_PART_MAIN)));
     TEST_ASSERT_EQUAL_HEX32(controls::color::GOLD,
@@ -1927,7 +1896,7 @@ void testStates() {
     context.turned = "slot";
     lv_obj_clean(rig.parent);
     TEST_ASSERT_EQUAL_UINT16(2, slide.build(rig.parent, layout, context));
-    run(STEP_MS);
+    settle(STEP_MS);
     lv_obj_t* slot = slide.object("slot");
     TEST_ASSERT_EQUAL_HEX32(controls::color::BULB,
                             hex(lv_obj_get_style_bg_color(slot, LV_PART_MAIN)));
@@ -1938,7 +1907,7 @@ void testStates() {
     context.turned = "number";
     lv_obj_clean(rig.parent);
     TEST_ASSERT_EQUAL_UINT16(2, slide.build(rig.parent, layout, context));
-    run(STEP_MS);
+    settle(STEP_MS);
     TEST_ASSERT_EQUAL_HEX32(controls::color::COAL,
                             hex(lv_obj_get_style_bg_color(slide.object("slot"), LV_PART_MAIN)));
     TEST_ASSERT_EQUAL_HEX32(controls::color::CREAM,
@@ -2015,7 +1984,7 @@ void testTemplates() {
     TEST_ASSERT_EQUAL_STRING("turn", layout[3].state);
     TEST_ASSERT_EQUAL_STRING("{score_1}", layout.named(players::SCORE[0])->text);
     TEST_ASSERT_EQUAL_UINT16(5, slide.build(rig.parent, layout, context));
-    run(STEP_MS);
+    settle(STEP_MS);
     lv_obj_t* s = slide.object(players::STRIP);
     TEST_ASSERT_EQUAL_INT32(W, lv_obj_get_x(s) + lv_obj_get_width(s));
     TEST_ASSERT_EQUAL_INT32(10, lv_obj_get_y(s));

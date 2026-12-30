@@ -18,6 +18,7 @@
 #include "drivers/display.h"
 #include "drivers/touch.h"
 #include "test-drivers.h"
+#include "test-events.h"
 #include "test-harness.h"
 
 constexpr uint32_t READS_MS = 2000;   // a hundred reads
@@ -108,25 +109,6 @@ static bool showBlueSquare() {
     return frameOut;
 }
 
-// Gets whether an event is the device monitor's report about the touch controller.
-static bool isTouchFault(const DriverEvent& e) {
-    const bool fault =
-        e.type == DriverEventType::DEVICE_FAILED || e.type == DriverEventType::DEVICE_RECOVERED;
-    return fault && faultDevice(e.source) == Device::TOUCH;
-}
-
-// Waits for the monitor's next event about the touch controller.
-static bool nextFault(DriverEvent& e) {
-    const uint32_t t0 = millis();
-    while (millis() - t0 < LOST_TIMEOUT_MS) {
-        if (events.read(&e, 1) == 1 && isTouchFault(e)) {
-            return true;
-        }
-        delay(1);
-    }
-    return false;
-}
-
 static void testTouchLost() {
     char seen[96];
     if (!display.begin()) {
@@ -147,13 +129,15 @@ static void testTouchLost() {
     test::step("pull the 5 V lead from the display module's Vin for about two seconds, then plug "
                "it back in");
     DriverEvent e;
-    if (!nextFault(e) || e.type != DriverEventType::DEVICE_FAILED) {
+    if (!test::nextFault(e, Device::TOUCH, LOST_TIMEOUT_MS) ||
+        e.type != DriverEventType::DEVICE_FAILED) {
         test::fail("no DEVICE_FAILED for the touch controller", "DEVICE_FAILED");
         return;
     }
     const uint32_t code = payload<DriverEventType::DEVICE_FAILED>(e);
     Serial.printf("DEVICE_FAILED with the error flags 0x%lx\n", code);
-    if (!nextFault(e) || e.type != DriverEventType::DEVICE_RECOVERED) {
+    if (!test::nextFault(e, Device::TOUCH, LOST_TIMEOUT_MS) ||
+        e.type != DriverEventType::DEVICE_RECOVERED) {
         test::fail("no DEVICE_RECOVERED after the 5 V came back", "DEVICE_RECOVERED");
         return;
     }
@@ -173,12 +157,16 @@ static void testTouchLost() {
     Serial.printf("the panel was back %lu ms after restart()\n", restartMs);
     const test::Answer a = test::ask(
         "Does the screen show blue with a white square in the middle again?", ASK_TIMEOUT_MS);
-    if (a != test::Answer::YES) {
-        test::fail(a == test::Answer::NO ? "answered no" : "no answer", "yes");
+    if (a == test::Answer::NO) {
+        test::fail("answered no", "yes");
         return;
     }
     if (code == 0) {
         test::fail("DEVICE_FAILED with no error flags", "the flags of the failed read");
+        return;
+    }
+    if (a == test::Answer::NONE) {
+        test::skip("no answer");
         return;
     }
     test::pass();

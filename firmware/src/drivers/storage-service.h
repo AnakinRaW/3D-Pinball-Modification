@@ -210,10 +210,21 @@ public:
 /// A file on the card as the card appender writes it.
 class CardFile : public AppendFile {
 public:
+    /// Creates the appender's file without a file on the card, which use() names later.
+    CardFile() = default;
+
     /// Creates the appender's file.
     ///
     /// @param file  The file on the card the appender writes into.
     explicit CardFile(const FileWriter& file) : file(file) {}
+
+    /// Turns to another file on the card.
+    ///
+    /// @note  Callable once the last write has ended, which busy() tells.
+    void use(const FileWriter& next) { file = next; }
+
+    /// Gets whether a write still runs.
+    bool busy() const { return request.status() == FileStatus::PENDING; }
 
 private:
     void write(uint32_t at, const uint8_t* data, size_t n) override;

@@ -38,8 +38,7 @@
 #include "core/pins.h"
 #include "drivers/solenoid-driver.h"
 #include "core/clock.h"
-#include "logging/logger.h"
-#include <string>
+#include "tests/support/machine-log.h"
 #include <unity.h>
 
 constexpr uint8_t COILS = SolenoidDriver::COILS;
@@ -67,31 +66,6 @@ constexpr uint32_t PHASES_US[] = {0, 1, PERIOD_US / 2, PERIOD_US - 1};
 constexpr uint32_t TOO_SHORT_MS = 0;
 constexpr uint32_t TOO_LONG_MS = 1000;
 constexpr uint32_t INSIDE_MS = 12;
-
-// A log file whose writes end at once.
-struct LogFile : AppendFile {
-    std::string content;
-    AppendStatus state = AppendStatus::IDLE;
-
-    void write(uint32_t at, const uint8_t* data, size_t n) override {
-        content.resize(at);
-        content.append(reinterpret_cast<const char*>(data), n);
-        state = AppendStatus::SUCCEEDED;
-    }
-
-    void rewrite(const uint8_t* data, size_t n) override {
-        content.clear();
-        write(0, data, n);
-    }
-
-    AppendStatus status() const override { return state; }
-};
-
-constexpr size_t LOG_BYTES = 4096;
-static LogFile logA;
-static LogFile logB;
-static uint8_t logBuffer[LOG_BYTES];
-static Logger logger(logA, logB, logBuffer, sizeof logBuffer);
 
 static EventQueue queue;
 static DriverTick tick;
@@ -687,14 +661,6 @@ static void testSecondDriver() {
     fakePins[pins::SOLENOID_SENSES[0]].level = LOW;
     // The first driver keeps the pins.
     pullAt(GPT2_CNT + LONG_US, 3);
-}
-
-// Gets whether the log holds the line, after the level's letter.
-static bool logged(const char* line) {
-    logger.flush();
-    logger.update();
-    logger.update();
-    return logA.content.find(line) != std::string::npos;
 }
 
 // The lines the program's earlier tests made the driver write.
